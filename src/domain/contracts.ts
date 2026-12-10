@@ -1,0 +1,167 @@
+import { z } from "zod";
+
+const labelSchema = z.discriminatedUnion("origin", [
+  z.object({
+    origin: z.literal("source"),
+    value: z.string().min(1),
+    reference: z.url(),
+    version: z.string().min(1),
+  }),
+  z.object({
+    origin: z.literal("estimate"),
+    value: z.string().min(1),
+    method: z.string().min(1),
+  }),
+  z.object({ origin: z.literal("unknown") }),
+]);
+
+export const requestSchema = z.object({
+  version: z.literal(1),
+  requestId: z.string().min(1).max(100),
+  source: z.discriminatedUnion("kind", [
+    z.object({
+      kind: z.literal("text"),
+      text: z.string().trim().min(20).max(7000),
+    }),
+    z.object({
+      kind: z.literal("url"),
+      url: z.url({ protocol: /^https?$/ }).max(2048),
+    }),
+  ]),
+  target: z.literal("en"),
+  native: z.literal("es"),
+  level: z.enum(["A1", "A2", "B1", "B2", "C1", "C2"]),
+  maxCards: z.number().int().min(1).max(12),
+});
+
+export const visualDirectionSchema = z.object({
+  senseId: z.string().min(1).max(120),
+  concept: z.string().min(1).max(300),
+  searchQuery: z.string().min(1).max(120),
+  alternatives: z.array(z.string().min(1).max(120)).max(3),
+  generationPrompt: z.string().min(1).max(800),
+  relevanceCriteria: z.array(z.string().min(1).max(200)).min(1).max(4),
+  suitability: z.enum(["recommended", "optional", "omit"]),
+});
+
+export const imageSchema = z.object({
+  source: z.enum(["commons", "openverse", "generated", "manual"]),
+  sourceUrl: z.url({ protocol: /^https$/ }),
+  imageUrl: z.url({ protocol: /^https$/ }),
+  creator: z.string().min(1),
+  title: z.string().min(1),
+  license: z.string().min(1),
+  licenseUrl: z.url({ protocol: /^https?$/ }).optional(),
+  retrievedAt: z.iso.datetime(),
+});
+
+const translatedSentenceSchema = z.object({
+  text: z.string().min(1).max(600),
+  translation: z.string().min(1).max(600),
+});
+
+export const cardSchema = z
+  .object({
+    id: z.string().min(1).max(120),
+    senseId: z.string().min(1).max(120),
+    lemma: z.string().min(1).max(120),
+    originalForm: z.string().min(1).max(120),
+    partOfSpeech: z.string().min(1).max(60),
+    gloss: z.string().min(1).max(500),
+    translation: z.string().min(1).max(500),
+    evidence: translatedSentenceSchema.extend({
+      sentenceId: z.string().min(1),
+      start: z.number().int().nonnegative(),
+    }),
+    examples: z.array(translatedSentenceSchema).min(1).max(3),
+    classification: z.object({
+      cefr: labelSchema,
+      frequency: labelSchema,
+      register: labelSchema,
+      priority: labelSchema,
+      ipa: labelSchema,
+    }),
+    visual: visualDirectionSchema.optional(),
+    image: imageSchema.optional(),
+    audio: z
+      .array(
+        z.object({
+          role: z.enum(["word", "source", "example"]),
+          exampleIndex: z.number().int().nonnegative().optional(),
+          assetKey: z.string().min(1),
+          locale: z.enum(["en-US", "en-GB"]),
+          voice: z.string().min(1),
+          speed: z.number().positive(),
+          provider: z.string().min(1),
+        }),
+      )
+      .max(5)
+      .optional(),
+    revision: z.number().int().min(1),
+  })
+  .superRefine((card, ctx) => {
+    if (card.visual && card.visual.senseId !== card.senseId) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["visual", "senseId"],
+        message: "Visual plan must describe this sense",
+      });
+    }
+    if (!card.evidence.text.includes(card.originalForm)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["originalForm"],
+        message: "Original form must occur in evidence",
+      });
+    }
+  });
+
+export const deckResultSchema = z.object({
+  version: z.literal(1),
+  requestId: z.string().min(1).max(100),
+  cards: z.array(cardSchema).min(1).max(12),
+});
+
+export type GenerationRequest = z.infer<typeof requestSchema>;
+export type DeckResult = z.infer<typeof deckResultSchema>;
+export type Card = z.infer<typeof cardSchema>;
+export type VisualDirection = z.infer<typeof visualDirectionSchema>;
+export type ImageAsset = z.infer<typeof imageSchema>;
+
+export function validateDeckResult(
+  request: GenerationRequest,
+  sourceText: string,
+  value: unknown,
+): DeckResult {
+  const result = deckResultSchema.parse(value);
+  if (
+    result.requestId !== request.requestId ||
+    result.cards.length > request.maxCards
+  ) {
+    throw new Error("Result does not match the request");
+  }
+
+  const senses = new Set<string>();
+  const ids = new Set<string>();
+  for (const card of result.cards) {
+    const { start, text } = card.evidence;
+    if (sourceText.slice(start, start + text.length) !== text) {
+      throw new Error("Card evidence does not match the source");
+    }
+    if (senses.has(card.senseId) || ids.has(card.id)) {
+      throw new Error("Duplicate sense or card id");
+    }
+    if (
+      Object.values(card.classification).some(
+        (label) => label.origin === "source",
+      )
+    ) {
+      throw new Error(
+        "Source-backed labels require independent lexical verification",
+      );
+    }
+    senses.add(card.senseId);
+    ids.add(card.id);
+  }
+  return result;
+}

@@ -1,0 +1,6 @@
+.next/
+data/local/
+generated-media/
+next-env.d.ts
+*.md
+package-lock.json

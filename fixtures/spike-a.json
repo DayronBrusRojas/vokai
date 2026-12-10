@@ -1,0 +1,120 @@
+{
+  "request": {
+    "version": 1,
+    "requestId": "spike-a-20261210",
+    "source": {
+      "kind": "text",
+      "text": "Mara drew her sword as the gate swung open. She caught a glimpse of a lantern beyond the threshold."
+    },
+    "target": "en",
+    "native": "es",
+    "level": "B1",
+    "maxCards": 3
+  },
+  "result": {
+    "version": 1,
+    "requestId": "spike-a-20261210",
+    "cards": [
+      {
+        "id": "draw-01",
+        "senseId": "en:draw:unsheathe",
+        "lemma": "draw",
+        "originalForm": "drew",
+        "partOfSpeech": "verb",
+        "gloss": "pull a weapon out of its sheath",
+        "translation": "desenvainar",
+        "evidence": {
+          "sentenceId": "s1",
+          "start": 0,
+          "text": "Mara drew her sword as the gate swung open.",
+          "translation": "Mara desenvainó su espada cuando la puerta se abrió."
+        },
+        "examples": [
+          {
+            "text": "The guard drew his sword when he heard footsteps.",
+            "translation": "El guardia desenvainó su espada al oír pasos."
+          }
+        ],
+        "classification": {
+          "cefr": {
+            "origin": "unknown"
+          },
+          "frequency": {
+            "origin": "unknown"
+          },
+          "register": {
+            "origin": "estimate",
+            "value": "neutral",
+            "method": "deska-agent-spike-v1"
+          },
+          "priority": {
+            "origin": "estimate",
+            "value": "high",
+            "method": "deska-agent-spike-v1"
+          },
+          "ipa": {
+            "origin": "estimate",
+            "value": "/druː/",
+            "method": "deska-agent-spike-v1"
+          }
+        },
+        "visual": {
+          "senseId": "en:draw:unsheathe",
+          "concept": "One hand pulls a sword partly out of its visible scabbard.",
+          "searchQuery": "unsheathing sword filetype:bitmap",
+          "alternatives": ["infantryman drawing his sword filetype:bitmap"],
+          "generationPrompt": "A clear side view of two hands and a sword halfway out of a scabbard, isolated against a plain background. The scabbard mouth and emerging blade are visible. No attack, lettering or writing tools.",
+          "relevanceCriteria": [
+            "Scabbard and partly exposed blade are both visible",
+            "The pose shows withdrawal rather than holding a fully drawn weapon"
+          ],
+          "suitability": "recommended"
+        },
+        "revision": 1
+      },
+      {
+        "id": "glimpse-01",
+        "senseId": "en:catch-a-glimpse:see-briefly",
+        "lemma": "catch a glimpse",
+        "originalForm": "caught a glimpse",
+        "partOfSpeech": "verb phrase",
+        "gloss": "see someone or something briefly or partly",
+        "translation": "vislumbrar",
+        "evidence": {
+          "sentenceId": "s2",
+          "start": 44,
+          "text": "She caught a glimpse of a lantern beyond the threshold.",
+          "translation": "Al otro lado del umbral, vislumbró un farol."
+        },
+        "examples": [
+          {
+            "text": "I caught a glimpse of the lake between the trees.",
+            "translation": "Vislumbré el lago entre los árboles."
+          }
+        ],
+        "classification": {
+          "cefr": {
+            "origin": "unknown"
+          },
+          "frequency": {
+            "origin": "unknown"
+          },
+          "register": {
+            "origin": "estimate",
+            "value": "neutral",
+            "method": "deska-agent-spike-v1"
+          },
+          "priority": {
+            "origin": "estimate",
+            "value": "high",
+            "method": "deska-agent-spike-v1"
+          },
+          "ipa": {
+            "origin": "unknown"
+          }
+        },
+        "revision": 1
+      }
+    ]
+  }
+}
