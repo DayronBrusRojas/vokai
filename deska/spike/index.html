@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Prueba de deck</title>
+    <script type="module" src="panel.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Prueba de deck</h1>
+      <form>
+        <label for="source">Fragmento en inglés</label><br />
+        <textarea
+          id="source"
+          required
+          minlength="20"
+          maxlength="6500"
+          rows="6"
+          cols="32"
+        >
+Mara drew her sword as the gate swung open. She caught a glimpse of a lantern beyond the threshold.</textarea
+        ><br />
+        <button type="submit">Preparar para la tarea</button>
+      </form>
+      <p role="status"></p>
+      <ul aria-label="Tarjetas"></ul>
+    </main>
+  </body>
+</html>

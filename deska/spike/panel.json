@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "id": "lemavela-deck-spike",
+  "name": "Lemavela · Prueba de deck",
+  "version": "0.1.0",
+  "description": "Prueba local de entrega estructurada de vocabulario desde una tarea.",
+  "author": "Lemavela",
+  "category": "dev",
+  "sdk": 8,
+  "permissions": ["agent"],
+  "contributes": {
+    "panel": {
+      "entry": "index.html",
+      "scope": "workspace",
+      "size": {
+        "width": 440,
+        "height": 420
+      }
+    }
+  },
+  "agent": {
+    "summary": "Accepts a small vocabulary result for an offered request and saves it on this computer.",
+    "actions": [
+      {
+        "name": "submit_deck",
+        "kind": "write",
+        "description": "Returns vocabulary for the matching offered request. Use exact source sentences and Spanish translations.",
+        "input": {
+          "type": "object",
+          "properties": {
+            "requestId": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "cards": {
+              "type": "array",
+              "maxItems": 3,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "lemma": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "originalForm": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "sense": {
+                    "type": "string",
+                    "maxLength": 240
+                  },
+                  "sentence": {
+                    "type": "string",
+                    "maxLength": 350
+                  },
+                  "translation": {
+                    "type": "string",
+                    "maxLength": 250
+                  }
+                },
+                "required": [
+                  "lemma",
+                  "originalForm",
+                  "sense",
+                  "sentence",
+                  "translation"
+                ]
+              }
+            }
+          },
+          "required": ["requestId", "cards"]
+        }
+      }
+    ]
+  }
+}
