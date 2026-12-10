@@ -3,8 +3,25 @@ import test from "node:test";
 import { createDeckSchema } from "../src/domain/decks.ts";
 import { requestSchema } from "../src/domain/contracts.ts";
 import { nextReview } from "../src/domain/review.ts";
+import { sharesVisualSubject } from "../src/domain/visuals.ts";
 import { pronunciationInput } from "../src/providers/kokoro.ts";
 import { extractSource } from "../src/workflow/source.ts";
+
+test("an unrelated image cannot match the vocabulary subject", () => {
+  assert.equal(
+    sharesVisualSubject("telescope", "Enbrighten LED Camping Lantern"),
+    false,
+  );
+  assert.equal(
+    sharesVisualSubject("telescope", "Astronomical telescopes"),
+    true,
+  );
+  assert.equal(sharesVisualSubject("red fox", "Fox drinking by a lake"), false);
+  assert.equal(
+    sharesVisualSubject("red fox", "Red Fox drinking from a lake"),
+    true,
+  );
+});
 
 test("the 12-card experiment is a product input limit", () => {
   const input = {

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { setTimeout } from "node:timers/promises";
 import type { DeckDetail } from "../src/domain/decks.ts";
+import { sharesVisualSubject } from "../src/domain/visuals.ts";
 
 const origin = process.argv[2] || "http://127.0.0.1:3000";
 const endpoint = origin + "/api/decks";
@@ -53,6 +54,16 @@ for (const clip of card.audio) {
       .toString(),
     "RIFF",
   );
+}
+if (card.imageStatus === "attached") {
+  assert.ok(card.image?.assetKey);
+  assert.ok(card.image.license && card.image.creator);
+  assert.ok(sharesVisualSubject(card.lemma, card.image.title));
+  const image = await fetch(deckEndpoint + "/media/" + card.image.assetKey, {
+    headers,
+  });
+  assert.equal(image.status, 200);
+  assert.match(image.headers.get("content-type") ?? "", /^image\//);
 }
 assert.equal((await fetch(deckEndpoint)).status, 404);
 const eventId = randomUUID();

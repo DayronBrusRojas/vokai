@@ -18,7 +18,7 @@ import {
   type LanguageModelProvider,
 } from "../domain/providers.ts";
 import { normalizePassage } from "../domain/stages.ts";
-import { resolveVisual } from "../domain/visuals.ts";
+import { resolveVisual, sharesVisualSubject } from "../domain/visuals.ts";
 import { commonsSearch } from "../providers/commons.ts";
 import {
   pronunciationInput,
@@ -215,7 +215,7 @@ export async function generateDeck(
       [
         common,
         ...enrichment,
-        "Return one entry per numbered candidate and copy its candidate number. Work only in English in this pass. Write a new example that uses the same word or expression in the same sense. Keep visualQuery short (e.g. 'camping lantern') and focused on the concrete concept. For abstract senses use empty concept and visualQuery.",
+        "Return one entry per numbered candidate and copy its candidate number. Work only in English in this pass. Write a new example that uses the same word or expression in the same sense. For a concrete noun use a short visualQuery with that noun and a disambiguating detail from its sense. For other senses leave concept and visualQuery empty.",
       ].join("\n"),
       {
         level: input.level,
@@ -355,6 +355,13 @@ export async function generateDeck(
     await report("images", { done: index, total: cards.length });
     if (!card.visual) continue;
     const direction = card.visual;
+    if (
+      card.partOfSpeech !== "noun" ||
+      !sharesVisualSubject(card.lemma, direction.searchQuery)
+    ) {
+      card.imageStatus = "unavailable";
+      continue;
+    }
     const tokens =
       direction.searchQuery
         .toLowerCase()
@@ -377,6 +384,7 @@ export async function generateDeck(
       approve: async (asset) => {
         const title = asset.title.toLowerCase().replace(/[_-]/g, " ");
         return (
+          sharesVisualSubject(card.lemma, title) &&
           tokens.length > 0 &&
           tokens.every((token) =>
             new RegExp("\\b" + token + "s?\\b").test(title),

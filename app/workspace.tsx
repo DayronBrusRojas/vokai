@@ -241,7 +241,8 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
                         <strong>{item.title}</strong>
                         <small>
                           {item.stage === "completed"
-                            ? item.total + " tarjetas"
+                            ? item.total +
+                              (item.total === 1 ? " tarjeta" : " tarjetas")
                             : stages[item.stage]}
                         </small>
                       </span>
@@ -534,7 +535,8 @@ function DeckView({
       <div className="intro detail-head">
         <div>
           <p className="eyebrow">
-            NIVEL {deck.level} · {deck.total} TARJETAS
+            NIVEL {deck.level} · {deck.total}{" "}
+            {deck.total === 1 ? "TARJETA" : "TARJETAS"}
           </p>
           <h1>{deck.title}</h1>
           <p className="muted">
@@ -815,7 +817,10 @@ function Study({ deck, onBack }: { deck: DeckDetail; onBack: () => void }) {
           <h1>
             Repaso terminado<span className="dot">.</span>
           </h1>
-          <p>{index} tarjetas registradas.</p>
+          <p>
+            {index}{" "}
+            {index === 1 ? "tarjeta registrada." : "tarjetas registradas."}
+          </p>
           <button className="primary" onClick={onBack}>
             Volver al deck
           </button>

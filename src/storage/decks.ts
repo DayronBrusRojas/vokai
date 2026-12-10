@@ -275,6 +275,6 @@ export async function recordReview(
        ON CONFLICT (owner_id,deck_id,card_id) DO UPDATE SET due_at=excluded.due_at, interval_days=excluded.interval_days`,
       [owner, deck, card, next.dueAt, next.intervalDays],
     );
-    return next;
+    return { dueAt: next.dueAt, intervalDays: next.intervalDays };
   });
 }

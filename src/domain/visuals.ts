@@ -4,6 +4,18 @@ import type {
   ImageSearchProvider,
 } from "./providers.ts";
 
+export function sharesVisualSubject(lemma: string, text: string) {
+  const subject = lemma.toLowerCase().match(/[a-z]{3,}/g) ?? [];
+  const words = new Set(text.toLowerCase().match(/[a-z]+/g) ?? []);
+  return (
+    subject.length > 0 &&
+    subject.every(
+      (word) =>
+        words.has(word) || words.has(word + "s") || words.has(word + "es"),
+    )
+  );
+}
+
 export async function resolveVisual(
   direction: VisualDirection,
   options: {
