@@ -1,0 +1,53 @@
+# Local environment and credentials
+.env*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+credentials*.json
+service-account*.json
+secrets/
+.npmrc
+.pypirc
+
+# Dependencies, environments and tooling
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.turbo/
+*.tsbuildinfo
+
+# Build, test and runtime output
+dist/
+build/
+out/
+.next/
+coverage/
+.vercel/
+tmp/
+temp/
+*.tmp
+*.log
+*.sqlite*
+*.db
+*.db-*
+/data/local/
+/uploads/
+/generated-media/
+/exports/
+
+# Private workspace state
+.vscode/
+.idea/
+*.suo
+*.user
+.DS_Store
+Thumbs.db

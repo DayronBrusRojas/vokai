@@ -1,0 +1,84 @@
+# Conceptual data model
+
+Use stable IDs, UTC timestamps, and BCP 47 language tags. Models below describe logical records. Phase 1 can merge related storage fields until there is a second source type or a need for distinct tables.
+
+| Entity | Core fields and relationships |
+| --- | --- |
+| User | `id, nativeLanguage, targetLanguage, learnerLevel, locale`. Owns sources, decks and jobs. P0 can represent an anonymous session. |
+| Language | `tag, displayName, script`. Configures segmentation, text direction and speech locale. |
+| Source | `id, userId, kind, canonicalUrl?, title?, createdAt`. One source has one or more document versions. |
+| Document | `id, sourceId, contentHash, targetLanguage, extractionVersion`. One document contains chapters or a single default section. |
+| Chapter | `id, documentId, ordinal, title?, sentences[]`. A sentence stores stable ID, normalized text, offsets and optional page or locator. |
+| Deck | `id, userId, documentId, targetLanguage, nativeLanguage, learnerLevel, title, revision`. Has many flashcards. |
+| VocabularyItem | `id, language, lemma, normalizedLemma, partOfSpeech, type`. Has multiple senses, including idiomatic uses. |
+| WordSense | `id, vocabularyItemId, senseKey, gloss, labels, provenance`. Many cards can link the same sense. |
+| Flashcard | `id, deckId, wordSenseId, ordinal, surfaceForm, evidenceRefs, localizedFields, ipa?, tags, revision, archivedAt?`. Has examples, role-based media links and review history. |
+| ExampleSentence | `id, flashcardId, targetText, translation, origin, mediaAssetId?`. Generated or user-authored. |
+| MediaAsset | `id, kind, contentHash, cacheKey, mimeType, storageKey, provenance, license?, attribution?`. A card attachment records role and optional example ID. |
+| Review | `id, userId, flashcardId, ratedAt, rating, dueBefore, dueAfter, schedulerVersion`. Unique event ID supports retry. Keep current due time with per-user card review state. |
+| GenerationJob | `id, userId, documentId?, deckId?, status, stage, attempts, leaseUntil?, checkpointVersion, idempotencyKey, warnings, errorCode?`. Owns checkpoints and links the published result. |
+
+## Invariants
+
+- Use language, normalized lemma, and part of speech to find vocabulary candidates. Use a versioned semantic key or manually confirmed equivalence for senses. Keep uncertain matches distinct. Prevent duplicate senses within one deck while retaining supporting evidence references.
+- Keep immutable extracted text per document version. Save chapter and sentence IDs plus offsets, page or locator, and a short quote snapshot on the card. Proof survives display changes and manual edits.
+- Store generated fields and a user override layer with optimistic card revisions. Archive removed cards so prior reviews remain valid. Keep manual overrides during job retry.
+- Reuse media by content hash or scoped cache key. Include locale, provider, voice, model, normalized input and pronunciation configuration in audio keys. Use a stable image fingerprint plus rights metadata and check access before cross-user reuse.
+- Job states are `queued`, `running`, `completed`, `completed_with_warnings`, and `failed`. Persist a terminal reason for a deck with zero usable results. A unique user/idempotency key and atomic publication prevent duplicate decks.
+- Store immutable review events and a versioned scheduling state with the next due time. A later FSRS adapter can evolve scheduling without rewriting events. Export versioned content with stable note IDs and a media manifest when export is enabled. Review history is optional in an export.
+
+## Example records
+
+```json
+{
+  "id": "card-01",
+  "deckId": "deck-01",
+  "wordSenseId": "bank-n-river-edge",
+  "ordinal": 1,
+  "surfaceForm": "bank",
+  "lemma": "bank",
+  "partOfSpeech": "noun",
+  "languages": { "target": "en", "native": "es" },
+  "meaning": { "gloss": "land beside a river", "translation": "orilla" },
+  "evidence": {
+    "documentId": "doc-01",
+    "chapterId": "ch-01",
+    "sentenceId": "s-04",
+    "quote": "They sat on the bank and watched the river.",
+    "translation": "Se sentaron en la orilla y miraron el río."
+  },
+  "examples": [
+    { "targetText": "A heron stood on the muddy bank.", "translation": "Una garza estaba de pie en la orilla fangosa." }
+  ],
+  "labels": {
+    "difficulty": { "value": "medium", "origin": "model_estimate", "methodVersion": "v1" },
+    "cefr": { "value": null, "origin": "unknown" },
+    "frequency": { "value": null, "origin": "unknown" },
+    "priority": { "value": "high", "origin": "model_estimate", "methodVersion": "v1" }
+  },
+  "revision": 1
+}
+```
+
+```json
+{
+  "generationJob": {
+    "id": "job-01",
+    "status": "completed_with_warnings",
+    "stage": "assembly",
+    "attempts": 2,
+    "deckId": "deck-01",
+    "warnings": ["IMAGE_SKIPPED"]
+  },
+  "review": {
+    "id": "review-01",
+    "flashcardId": "card-01",
+    "rating": "remembered",
+    "ratedAt": "2026-12-11T19:00:00Z",
+    "dueAfter": "2026-12-12T19:00:00Z",
+    "schedulerVersion": "fixed-demo-v1"
+  }
+}
+```
+
+A source-backed label carries such fields as dataset, release/version, matching lemma or sense, and reference. A model estimate carries the method and version. Word-form frequency and sense-level CEFR are different claims and should be stored and displayed accordingly.
