@@ -85,7 +85,7 @@ test("selects a compatible provider without entering paid usage", () => {
 
 test("persists a contextual card to PostgreSQL storage across instance reopen", async () => {
   const started = performance.now();
-  const directory = await mkdtemp(join(tmpdir(), "lemavela-pg-"));
+  const directory = await mkdtemp(join(tmpdir(), "vokai-pg-"));
   let database: PGlite | undefined;
   try {
     const ddl = await readFile(

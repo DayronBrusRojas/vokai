@@ -31,7 +31,7 @@ export const requestSchema = z.object({
   target: z.literal("en"),
   native: z.literal("es"),
   level: z.enum(["A1", "A2", "B1", "B2", "C1", "C2"]),
-  maxCards: z.number().int().min(1).max(12),
+  maxCards: z.number().int().min(1),
 });
 
 export const visualDirectionSchema = z.object({
@@ -48,6 +48,10 @@ export const imageSchema = z.object({
   source: z.enum(["commons", "openverse", "generated", "manual"]),
   sourceUrl: z.url({ protocol: /^https$/ }),
   imageUrl: z.url({ protocol: /^https$/ }),
+  assetKey: z
+    .string()
+    .regex(/^[a-f0-9]{64}\.(jpeg|png|webp)$/)
+    .optional(),
   creator: z.string().min(1),
   title: z.string().min(1),
   license: z.string().min(1),
@@ -119,7 +123,7 @@ export const cardSchema = z
 export const deckResultSchema = z.object({
   version: z.literal(1),
   requestId: z.string().min(1).max(100),
-  cards: z.array(cardSchema).min(1).max(12),
+  cards: z.array(cardSchema).min(1),
 });
 
 export type GenerationRequest = z.infer<typeof requestSchema>;
