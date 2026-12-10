@@ -1,0 +1,31 @@
+{
+  "platform": "win32",
+  "cpu": "Intel(R) Core(TM) 5 210H",
+  "availableCores": 12,
+  "machineRamBytes": 16784982016,
+  "rssBefore": 100118528,
+  "rssLoaded": 272584704,
+  "rssPeak": 407105536,
+  "processLifetimePeakRssBytes": 409100288,
+  "cpuMs": 593031,
+  "averageCpuPercentOfOneCore": 423,
+  "initMs": 1710,
+  "meanWordMs": 3359,
+  "meanSentenceMs": 5236,
+  "synthesisMs": 138571,
+  "elapsed": 140281,
+  "modelCacheBytes": 92364770,
+  "wavBytes": 6130920,
+  "timings": [
+    [1883, 2896, 2822],
+    [1471, 2457, 7393],
+    [8125, 10707, 3822],
+    [2563, 4231, 2960],
+    [1486, 2319, 2554],
+    [1368, 4430, 10516],
+    [7093, 12241, 10063],
+    [1989, 2612, 4028],
+    [2056, 2552, 3217],
+    [5555, 9379, 3513]
+  ]
+}

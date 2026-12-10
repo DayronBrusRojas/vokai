@@ -88,3 +88,7 @@ A source-backed label carries such fields as dataset, release/version, matching 
 The migration in `db/001_contextual_card.sql` stores a validated card as PostgreSQL JSONB. The primary key combines owner and card ID. The first write wins on retry, and reads validate the stored schema again. The physical slice keeps asset references rather than byte payloads. It includes visual direction, selected asset rights, audio role, voice, source offset and classification provenance. A scoped test reopens a disk-backed PostgreSQL engine and confirms a complete card and owner separation in 4.7–7.0 seconds across the final local runs. The native server, deck grouping, mutable revision history, jobs and review events still need integration.
 
 The Deska probe keeps a narrow request/result document in `deska.storage`. A full panel should keep compatible IDs, use per-deck storage and store authorized assets in `deska.files`. Preserve provenance and versions for a later import or export.
+
+## Phase 2 physical workflow
+
+The second migration adds vokai_deck, vokai_review_state and vokai_review_event. A deck row owns input, stage and a lease, exact passage evidence within the published card array, and the source URL where applicable. Card edits increment revisions and invalidate a changed example's audio. Owner, deck and card identify the schedule. A review event's UUID makes retry idempotent. Clips and thumbnails are files on the shared volume, referenced by opaque asset keys and served only after verifying ownership through the deck.

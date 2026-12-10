@@ -22,3 +22,7 @@ Next.js controls account scope, jobs, adapters and PostgreSQL reads and writes. 
 The local package is in [deska/spike](../deska/spike). No panel with MCP was installed and allowed in this session, and the available tools enumerate and call installed panels without a load/install operation. The protocol test invokes a fake host and verifies matching request, evidence rejection and idempotent replay. It does not verify desktop transport.
 
 For the live check, load `deska/spike` in **Build a panel → Load a folder**, use the documented action test, and allow MCP before trying a supervised task. Prepare the sample, send it with the Deska confirmation, then submit the result through `submit_deck`. Reopen the panel and verify persisted content. Record the live trace separately. Distribution is via the Community Panels review flow with screenshots and version increments. The Deska documentation artifact is separate from the panel package and MCP.
+
+## Phase 2 status
+
+Vokai is standalone. The prototype keeps its existing panel identifier and uses the Vokai display name. No MCP-enabled panel was installed and authorized in the session, so live transport remains untested. Local browser study was verified through Deska's browser, separately from the panel protocol. Deska did not return a screenshot of the workspace panel during validation.

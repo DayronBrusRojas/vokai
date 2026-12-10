@@ -1,15 +1,11 @@
 # Roadmap
 
-| Phase | Outcome |
+| Phase | Status |
 | --- | --- |
-| 0 | Repository, initial product context, and public documentation. |
-| 1 | Validate technology with agent JSON, Kokoro WAVs, licensed visual retrieval, an isolated Deska protocol and a PostgreSQL disk round trip. Set up Next.js, contracts, migrations, prompts and tests. |
-| 2 | Wire pasted text → authorized language provider → validated card → persisted PostgreSQL lookup. Bring up a native test server and verify the `pg` adapter. |
-| 3 | Add bounded public URL extraction, language/sense QA, permission and retry handling. |
-| 4 | Wire local speech and visual retrieval. Verify contextual pronunciations by listening, cache assets and support manual replacement. |
-| 5 | Assemble editable decks, add organization, and preserve manual overrides. |
-| 6 | Connect the Spanish review loop with the simple scheduler. |
-| 7 | Validate the installed Deska panel as early as the host allows. Add Anki export only after the main loop is stable. |
-| 8 | Rehearse, record and deliver the demo. Keep PDF, EPUB and extended analytics out of the critical path. |
+| 0 | Repo and initial context completed under the working identity. |
+| 1 | Contracts, provider registry, Kokoro and Wikimedia spikes, PostgreSQL engine test and Deska protocol prototype. |
+| 2 | Vokai rename, standalone web and worker, local structured model, P0 deck/review flow, real PostgreSQL, local Kokoro, Wikimedia and a small optional URL path. |
+| Next | Run the same audio and model resource checks on the existing Oracle VPS. Add stronger image QA, media regeneration and an access strategy for hosting publicly. |
+| Later | Activate complementary Deska panel and run live MCP test. Add provider onboarding, wider URL extraction, batch scheduling, Anki export and PDF/EPUB. |
 
-Critical path: Phase 2 vertical slice → URL ingestion → audio and imagery QA → edit and reopen → review → rehearse and publish. Retain the December 12 noon Peru internal cutoff and a 60-minute delivery buffer. See [Deskathon](HACKATHON.md).
+Prioritize the demo from real passage to a saved review. Keep noon Peru as the internal cutoff. [Deskathon](HACKATHON.md)

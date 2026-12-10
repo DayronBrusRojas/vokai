@@ -2,30 +2,25 @@
 
 ```mermaid
 flowchart LR
-  Intake[Standalone Next.js · Spanish UI] --> Contracts[Shared TypeScript contracts]
-  Intake --> DB[(PostgreSQL)]
-  DB --> Worker[Bounded worker · planned]
-  Worker --> Contracts
-  Worker --> AI[Authorized provider adapter]
-  Worker --> Media[Local audio and licensed images]
-  Panel[Deska-native panel] -->|User confirms Send to task| Task[Authorized task]
-  Task -->|Structured MCP write| Panel
-  Panel --> Local[(Deska storage and files)]
-  Task -. same contract .-> Contracts
+  UI[Next.js Spanish UI] --> API[Session-scoped API]
+  API --> DB[(PostgreSQL)]
+  DB --> W[Single leased worker]
+  W --> LL[llama.cpp structured generation]
+  W --> KO[Kokoro CPU]
+  W --> WC[Wikimedia Commons]
+  W --> FS[(Durable media volume)]
+  API --> FS
+  Panel[Optional Deska panel] -. Independent task handoff .-> Agent[Authorized Deska task]
 ```
 
-## Standalone mode
+Next.js validates requests and reports job state. One worker claims queued jobs through PostgreSQL row locking and a lease. It renews the lease, updates actual stages, and publishes the final card array atomically. A lost worker can replay generation after lease expiry. Audio and thumbnails reuse files by cache keys. Session-scoped reads, revision-checked edits, and idempotent review events use PostgreSQL. Review writes lock the deck and update the event and due state in one transaction.
 
-One Next.js App Router application and one eventual worker process, with domain contracts independent of both. A route validates input and creates a job. A long-lived worker on the same host as the demo claims a PostgreSQL job using transactional row locking, a lease and a checkpoint version. Keep provider requests bounded, resume after transient failure, and publish decks transactionally. Use an owner scope on job, card and asset access. No durable queue provider is required for the MVP.
+The initial deployment is the founder's existing Oracle Cloud VPS and Dokku. Keep web and worker on the same host, and use an independently installed PostgreSQL service. Oracle Database is a separate engine. Use a private endpoint for llama.cpp and benchmark Kokoro on the actual VPS before choosing production placement.
 
-The initial migration and `pg` adapter persist a card with JSONB and scalar identity fields. PGlite exercises the actual PostgreSQL engine locally, including close and reopen on disk. A standalone PostgreSQL server connection, migration runner, queue, URL ingestion and session handling remain to be integrated. Consider [local Windows PostgreSQL](https://www.postgresql.org/download/windows/) first. Docker is an option on a host where it is installed and available. Both were absent in the observed shell. [PGlite](https://pglite.dev/docs/) is an embedded development and test option. PostgreSQL is a different database engine from Oracle Database.
+## Dokku preparation
 
-Store media in a private durable directory for the first local demo. A deployment needs persistent storage across restarts, an audio worker with enough RAM and disk, and a TLS PostgreSQL connection. Managed PostgreSQL and object storage are options once eligibility is verified. A free request-based Next.js host may run the UI, while long jobs still need a durable worker and storage.
+The [Procfile](../Procfile) declares web and worker processes. [app.json](../app.json) runs idempotent SQL migrations at predeploy. The VPS operator links PostgreSQL so both processes receive `DATABASE_URL`, mounts a durable writable directory for `APP_DATA_DIR`, configures `VOKAI_LLM_URL` and `VOKAI_LLM_MODEL`, and scales web and worker to one each. Set `VOKAI_SECURE_COOKIE=1` behind TLS. Keep the model endpoint private and the study app access-restricted for a demo. The anonymous workspace cookie scopes deck access without a login UI. Provisioning, resource placement and multi-user operating limits should be verified before public deployment. No VPS commands were run in Phase 2. [Dokku deployment](https://dokku.com/docs/deployment/application-deployment/)
 
-## Deska-native mode
+## Source and media boundaries
 
-The desktop panel offers a typed request and waits for the user to approve the task handoff. The agent can use authorized tools inside the task, then deliver normalized vocab fields with a panel action. The panel uses SDK storage and bundled code. Its no-network sandbox cannot mount Next.js or connect to a database. Domain IDs and validation policy travel through the message, while UI and storage adapters remain separate. The prototype accepts paste and uses a narrower action schema. See [integration](DESKA_INTEGRATION.md).
-
-## Trust boundaries and cost
-
-Only the orchestrator can choose a provider, budget or tool. Separate model instructions from passage data. URL ingestion must pin validated destinations, refuse private or reserved networks and enforce redirect, size and time limits. Require a rights-cleared input before public demonstrations. Escape text at render time, scope access, preserve provenance, and log timing and error codes without excerpts. See [providers](AI_PROVIDERS.md), [multimedia](MULTIMEDIA.md), and [costs](COST_MODEL.md).
+The URL path accepts operator-approved public HTTPS hostnames, no redirects, with bounded download and extraction. Keep the list to vetted hosts and do not add internal or user-controlled domains. Imported passages and model output are data. The worker computes evidence from source slices before accepting cards. Wikimedia asset downloads are restricted to Wikimedia thumbnail/upload hosts and expected media types. Media reads require a reference in an owned deck. Require the vocabulary noun in the proposed query and in the candidate title, along with matching query terms. This catches unrelated subjects but cannot establish visual or sense accuracy from pixels. A failed match leaves the card without an image.
