@@ -1,9 +1,7 @@
+import { Workspace } from "./workspace";
 export default function Home() {
   return (
-    <main>
-      <h1>Lemavela</h1>
-      <p>De la lectura a tarjetas listas para estudiar.</p>
-      <p>Fundamentos técnicos en desarrollo.</p>
-    </main>
+    <Workspace urlEnabled={Boolean(process.env.VOKAI_ARTICLE_HOSTS?.trim())} />
   );
 }
+export const dynamic = "force-dynamic";
