@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "id": "lemavela-deck-spike",
-  "name": "Lemavela · Prueba de deck",
+  "name": "Vokai · Prueba de deck",
   "version": "0.1.0",
   "description": "Prueba local de entrega estructurada de vocabulario desde una tarea.",
-  "author": "Lemavela",
+  "author": "Vokai",
   "category": "dev",
   "sdk": 8,
   "permissions": ["agent"],

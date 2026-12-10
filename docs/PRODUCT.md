@@ -16,11 +16,11 @@ A learner pastes an English web-novel excerpt or submits a supported public arti
 
 ## Differentiation and hypotheses
 
-Existing products cover sentence mining, multimedia card generation, editable review, or document-to-deck workflows. The positioning to test is how much time Lemavela saves when it selects and interprets useful vocabulary across a full passage in one run, while preserving evidence for each meaning. No competitive advantage has been validated. See the [competitor evidence](RESEARCH.md).
+Existing products cover sentence mining, multimedia card generation, editable review, or document-to-deck workflows. The positioning to test is how much time Vokai saves when it selects and interprets useful vocabulary across a full passage in one run, while preserving evidence for each meaning. No competitive advantage has been validated. See the [competitor evidence](RESEARCH.md).
 
 | Hypothesis | Validation |
 | --- | --- |
-| Learners reach a usable deck faster than with their usual workflow | Time the same excerpt by hand and with Lemavela, including corrections. |
+| Learners reach a usable deck faster than with their usual workflow | Time the same excerpt by hand and with Vokai, including corrections. |
 | Preserved source sentences make contextual meanings easier to trust | Ask bilingual reviewers to judge the chosen sense and Spanish rendering without seeing generation notes. |
 | Level-aware selection produces enough worthwhile cards | Observe keep, edit, and discard counts across several A2–B2 readers and passages. |
 

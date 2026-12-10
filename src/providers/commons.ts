@@ -59,8 +59,7 @@ export const commonsSearch: ImageSearchProvider = {
     const response = await fetch(endpoint, {
       signal,
       headers: {
-        "User-Agent":
-          "Lemavela/0.1 (https://github.com/DayronBrusRojas/lemavela)",
+        "User-Agent": "Vokai/0.2 (https://github.com/DayronBrusRojas/vokai)",
       },
     });
     if (!response.ok)
