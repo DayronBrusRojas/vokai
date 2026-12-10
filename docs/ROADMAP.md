@@ -1,17 +1,15 @@
 # Roadmap
 
-| Phase | Hackathon milestone | Later work |
-| --- | --- | --- |
-| 0. Initialization | Identity, context, contracts, priorities and a public repo when credentials allow. | Revisit positioning after learner tests. |
-| 1. Technical foundation | One runnable app, durable storage and versioned contracts. Prove a real structured model call and one review against a small, rights-cleared text. | Hosting and auth changes justified by use. |
-| 2. Ingestion | Paste first, then one supported public article URL with exact sentence provenance and error recovery. | PDF text extraction if time permits. EPUB, OCR and wider URL coverage later. |
-| 3. Language processing | Select, disambiguate, translate and validate vocabulary. Freeze a bilingual sense fixture. | More language pairs and vetted frequency and CEFR datasets. |
-| 4. Multimedia | Demonstrate browser English speech for the word, source sentence and example. | Downloadable TTS and licensed images, subject to quality and time. |
-| 5. Deck building | Persist deck, edit, delete, reorder, reload and retry without duplication. | Reusable templates and deck sharing. |
-| 6. Study | Reveal, rate, persist due dates and resume. | FSRS, analytics, and additional study modes. |
-| 7. Integrations and export | Consider Anki and Deska only after a full demo rehearsal. | Ship portable media in Anki and panel actions as the budget allows. |
-| 8. Finish and deliver | Run P0 acceptance, capture video, link a public commit and submit before internal cutoff. | Improve robustness based on feedback. |
+| Phase | Outcome |
+| --- | --- |
+| 0 | Repository, initial product context, and public documentation. |
+| 1 | Validate technology with agent JSON, Kokoro WAVs, licensed visual retrieval, an isolated Deska protocol and a PostgreSQL disk round trip. Set up Next.js, contracts, migrations, prompts and tests. |
+| 2 | Wire pasted text → authorized language provider → validated card → persisted PostgreSQL lookup. Bring up a native test server and verify the `pg` adapter. |
+| 3 | Add bounded public URL extraction, language/sense QA, permission and retry handling. |
+| 4 | Wire local speech and visual retrieval. Verify contextual pronunciations by listening, cache assets and support manual replacement. |
+| 5 | Assemble editable decks, add organization, and preserve manual overrides. |
+| 6 | Connect the Spanish review loop with the simple scheduler. |
+| 7 | Validate the installed Deska panel as early as the host allows. Add Anki export only after the main loop is stable. |
+| 8 | Rehearse, record and deliver the demo. Keep PDF, EPUB and extended analytics out of the critical path. |
 
-**Critical path** Durable job and model spike → pasted text with exact source sentences → bilingual QA → deck assembly → edit and review → add and verify public URL → check audio on the recording device → rehearse and submit.
-
-**Timeboxes (Peru)** December 10 establishes the local vertical slice and a permitted demo fixture. December 11 adds public URL, complete card editing and reviews, then freezes the P0 flow by evening. December 12 is for reruns, recording and submission by 12:00 p.m. Keep the remaining hour before the official close for delivery issues. A P1 integration must fit after a green rehearsal and before recording.
+Critical path: Phase 2 vertical slice → URL ingestion → audio and imagery QA → edit and reopen → review → rehearse and publish. Retain the December 12 noon Peru internal cutoff and a 60-minute delivery buffer. See [Deskathon](HACKATHON.md).

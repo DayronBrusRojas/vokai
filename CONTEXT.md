@@ -1,21 +1,18 @@
 # Project context
 
-## Origin
+The founder learned English by reading Korean web novels translated into English. For each unfamiliar expression, he copied the source sentence, investigated its exact sense, translated it into Spanish, made examples, found a representative image, generated word and sentence audio, and assembled the flashcard. A chapter could mean repeating the process one hundred times.
 
-The founder learned English by reading Korean web novels translated into English. For each unfamiliar word, he copied the word and its original sentence, looked up the meaning specific to that context, translated it into Spanish, found a representative image, wrote examples, generated pronunciation and sentence audio for the original and examples, and arranged everything into flashcards. A single chapter could mean repeating that process up to one hundred times. The idea came from wanting to spend that time reading and studying.
+Lemavela prepares a contextual multimedia deck from what a reader chooses. The MVP serves Spanish-speaking English learners, roughly A2–B2, from public URLs and pasted English. The UI is Spanish, deck creation is automatic, and review is practical and editable. The app retains original evidence, separates different senses of a word, and distinguishes verified lexical data from estimates. Audio is core. Use a conceptual image when it accurately clarifies the sense.
 
-## Product goal
+## Founder decisions
 
-Lemavela prepares an editable, contextual multimedia vocabulary deck from material the learner chooses. The primary audience is Spanish-speaking English learners who read for enjoyment or work. A learner supplies content and a level, receives a complete deck, and controls what goes into review. Preserve original context, prioritize natural language and intelligible audio, and attach visuals only when they clarify the specific meaning. Keep setup short. The study experience draws on Anki's practicality and flexibility and uses Lemavela's own visual identity. There is no chat interaction in the product flow.
+Next.js and TypeScript, PostgreSQL for the standalone app, replaceable authorized AI providers, local neural speech with a fallback, hybrid visual retrieval and generation, and a simple versioned scheduler. Start with URL and pasted text. Defer PDF, EPUB, Anki export, and video. Preserve language extensibility. The budget for additional API spend is USD 0. No paid billing. The project name and repository stay Lemavela until the founder approves a change.
 
-## Scope and priorities
+## Phase 1 status
 
-Phase 0 covers documentation and repo setup. For the demo, prioritize paste or public article URL, level-aware English-to-Spanish generation, source-linked cards, pronunciation playback, editing, and a review session. Keep the internal cutoff of December 12, 2026 at noon in Peru. PDF, EPUB, Anki export, image assets, and a Deska community panel follow the priorities in the [roadmap](docs/ROADMAP.md).
+The standalone foundation provides process health, Zod contracts, a provider registry, versioned prompts, a review interval function, a first PostgreSQL migration, and a Commons search adapter. The Deska-native protocol skeleton uses a user-confirmed offer and a typed write. Keep the standalone PostgreSQL and Deska-local storage boundaries. Read the spike outcomes before making integration claims. The next product objective is a vertical slice from one source to a generated card and a persisted review.
 
-Confirmed decisions include the name, initial language pair, passage-first workflow, editable cards, separate word senses, source provenance, and the distinction between cited classifications and model estimates. The framework, persistence implementation, hosting, model, voice, source datasets, output budgets, and optional integrations remain proposals or decisions for Phase 1. Use permitted source material and avoid transmitting or logging unnecessary user data.
-
-## Where to look
-
-- User needs and acceptance [Product](docs/PRODUCT.md), [Requirements](docs/REQUIREMENTS.md), [Design](docs/DESIGN.md)
-- System and contracts [Architecture](docs/ARCHITECTURE.md), [Workflow](docs/WORKFLOW.md), [Data model](docs/DATA_MODEL.md)
-- Delivery and evidence [Roadmap](docs/ROADMAP.md), [Decision log](docs/DECISIONS.md), [Research](docs/RESEARCH.md), [Deskathon](docs/HACKATHON.md)
+- [Architecture](docs/ARCHITECTURE.md) and [decisions](docs/DECISIONS.md)
+- [Requirements](docs/REQUIREMENTS.md), [workflow](docs/WORKFLOW.md), and [data model](docs/DATA_MODEL.md)
+- [Deska](docs/DESKA_INTEGRATION.md), [AI providers](docs/AI_PROVIDERS.md), [multimedia](docs/MULTIMEDIA.md), and [cost model](docs/COST_MODEL.md)
+- [Research](docs/RESEARCH.md), [roadmap](docs/ROADMAP.md), and [Deskathon](docs/HACKATHON.md)

@@ -82,3 +82,9 @@ Use stable IDs, UTC timestamps, and BCP 47 language tags. Models below describe 
 ```
 
 A source-backed label carries such fields as dataset, release/version, matching lemma or sense, and reference. A model estimate carries the method and version. Word-form frequency and sense-level CEFR are different claims and should be stored and displayed accordingly.
+
+## Phase 1 physical slice
+
+The migration in `db/001_contextual_card.sql` stores a validated card as PostgreSQL JSONB. The primary key combines owner and card ID. The first write wins on retry, and reads validate the stored schema again. The physical slice keeps asset references rather than byte payloads. It includes visual direction, selected asset rights, audio role, voice, source offset and classification provenance. A scoped test reopens a disk-backed PostgreSQL engine and confirms a complete card and owner separation in 4.7–7.0 seconds across the final local runs. The native server, deck grouping, mutable revision history, jobs and review events still need integration.
+
+The Deska probe keeps a narrow request/result document in `deska.storage`. A full panel should keep compatible IDs, use per-deck storage and store authorized assets in `deska.files`. Preserve provenance and versions for a later import or export.

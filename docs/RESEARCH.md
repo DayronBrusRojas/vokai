@@ -1,33 +1,15 @@
-# Research notes
+# Research
 
-Sources consulted on **2026-12-10**. Product sites establish what vendors advertise. Comparative timings, language quality, and learner benefit still need tests.
+Sources reviewed 2026-12-10. [AI providers](AI_PROVIDERS.md), [Deska](DESKA_INTEGRATION.md), [media](MULTIMEDIA.md), and [infrastructure](COST_MODEL.md) have separate evidence notes.
 
-## Technical research
-
-| Topic | Evidence and open work |
+| Topic | Evidence and next check |
 | --- | --- |
-| Web and document extraction | [Mozilla Readability](https://github.com/mozilla/readability) extracts article content from a DOM. Test clean text, source offsets, navigation noise and rejection cases. [PDF.js](https://mozilla.github.io/pdf.js/) is a PDF parser candidate. Check selectable text and reading order. [EPUB 3.3](https://www.w3.org/TR/epub-33/) defines a reading order for future chapter extraction. |
-| Contextual meaning | [OpenAI structured outputs](https://developers.openai.com/api/docs/guides/structured-outputs) and [Gemini structured output](https://ai.google.dev/gemini-api/docs/structured-output) are provider candidates. Test polysemy, word forms and phrases across short and long contexts. Schema validity alone cannot establish correctness. Use hand-reviewed English/Spanish examples and require source evidence. |
-| Frequency | [wordfreq](https://github.com/rspeer/wordfreq) provides multilingual frequency estimates from corpora. Verify redistribution terms, release age, normalization and phrasal coverage. Record the dataset, version and match granularity. Avoid inferring sense-specific frequency from a token score. |
-| CEFR | The [English Vocabulary Profile research](https://www.cambridge.org/core/journals/english-profile-journal/article/completing-the-english-vocabulary-profile-c1-and-c2-vocabulary/418955FC7ED2455E98A499BC40C2C816) supports investigating meaning-specific levels. Verify permitted reuse and access. A model label remains an estimate unless matched to a cited source. |
-| Speech | [MDN SpeechSynthesis](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesis) documents browser speech and voice discovery. [Azure Speech](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/text-to-speech) is an optional TTS candidate. Compare voice availability, intelligibility, heteronyms in context, playback latency, usage terms and exported media. |
-| Images | [Wikimedia Commons reuse guidance](https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia) describes file-specific rights and attribution. Compare licensed search with generation on concrete and abstract senses. Check relevance, rights, latency and cost. |
-| Anki and scheduling | [Anki export documentation](https://docs.ankiweb.net/manual/exporting) describes packaged decks with media. The [text import guide](https://docs.ankiweb.net/manual/importing/text-files) covers UTF-8 and field mapping. Test candidate writers by importing and reimporting actual cards. [Anki deck options](https://docs.ankiweb.net/manual/deck-options) documents FSRS. Measure the benefit before switching from a simple demo scheduler. |
-| Persistence | [SQLite deployment guidance](https://sqlite.org/whentouse.html) supports evaluating a single-host demo. Check host volume, concurrent claims, process restarts and backups before selecting deployment. |
-| Deska | [Community panel documentation](https://www.deska.dev/docs/community-panels) covers permissions and review. [MCP for panels](https://www.deska.dev/docs/panel-mcp) covers agent-facing actions. Verify current submission and installation instructions and test the same app flow from the desktop panel. |
+| Web extraction | [Mozilla Readability](https://github.com/mozilla/readability) parses article DOMs. Test noisy sites, exact normalized evidence, and access failures without bypassing controls. [PDF.js](https://mozilla.github.io/pdf.js/) and [EPUB 3.3](https://www.w3.org/TR/epub-33/) are later paths. |
+| Frequency | [wordfreq](https://github.com/rspeer/wordfreq) publishes code and dataset-specific rights. Check release and attribution before redistribution. A form's frequency does not establish sense-specific frequency. |
+| Dictionary, idioms and phrasal verbs | [Wiktionary data rights](https://en.wiktionary.org/wiki/Wiktionary:Copyrights) warrant attribution, share-alike and individual entry review. Keep granular citations and verify rights prior to reuse for expressions and phrasal verbs. |
+| Pronunciation | [CMUdict](https://github.com/cmusphinx/cmudict) provides US pronunciations with its license. ARPAbet needs an explicit IPA mapping. Multiple variants need a sense- or grammar-specific choice. Wiktionary IPA can be sourced with matching dialect, sense and license after review. |
+| CEFR | [English Vocabulary Profile research](https://www.cambridge.org/core/journals/english-profile-journal/article/completing-the-english-vocabulary-profile-c1-and-c2-vocabulary/418955FC7ED2455E98A499BC40C2C816) supports sense-level evidence. Verify access and reuse rights. A model band remains an estimate. |
+| Export and review | [Anki packaging](https://docs.ankiweb.net/manual/exporting) and [deck options](https://docs.ankiweb.net/manual/deck-options) inform future media export and FSRS testing. Preserve review timestamps for migration. |
+| Similar products | [Migaku](https://migaku.com/), [LingQ](https://www.lingq.com/en/), [Misu](https://misu.io/) and [AnkiDecks](https://www.anki-decks.com/) show overlap. Test whether whole-passage mining with precise meanings and editability saves time. No superiority has been verified. |
 
-## Competitor observations
-
-| Reference | Observed overlap |
-| --- | --- |
-| [Anki](https://docs.ankiweb.net/manual/deck-options) | Configurable reviews and scheduling. Its media packages set an interoperability target. |
-| [Migaku](https://migaku.com/) | Learners use real content for sentence mining and card creation. |
-| [LingQ](https://www.lingq.com/en/) | Learners import content and learn vocabulary while reading and listening. |
-| [Misu](https://misu.io/) | Advertises automatic artwork, examples, meaning and audio, plus text scanning, retention of an original sentence, editing and spaced review. |
-| [AnkiDecks](https://www.anki-decks.com/) | Advertises automated card generation from materials including documents and notes, with export to Anki. |
-
-Test whether passage-level vocabulary selection with source evidence saves effort after edits, yields relevant words for the learner level, and delivers trustworthy bilingual cards. Individual features in this combination already have precedents.
-
-## Rights, privacy and extraction
-
-Prefer team-written, appropriately licensed, or verified public-domain demo materials. Public access alone does not grant republication rights. Record source permission and attribution, keep source quotes relevant to study, and avoid publicly redistributing learner documents by default. Respect site access rules, robots policies and rate limits. When extraction fails, accept only paste or upload from material the user is allowed to use. Document retention and deletion for source text and media. Show when excerpts go to third-party services and scope network input, provider payloads, and logs to the minimum needed.
+Use rights-cleared media and passages in Git and the demo. Explain outbound data use, especially on free provider tiers. Record publisher, source URL, license, version and scope for every source-backed lexical label and visual asset.

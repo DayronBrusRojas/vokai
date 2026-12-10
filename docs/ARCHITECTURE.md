@@ -1,37 +1,31 @@
-# Proposed architecture
-
-Use one TypeScript app with a browser UI, a server API, and one background job runner under the same deployable service. A local or hosted single-instance deployment needs a durable volume. Revisit this design if the selected host cannot keep the process and volume alive. There is no implementation or provider selection in Phase 0.
+# Architecture
 
 ```mermaid
 flowchart LR
-  UI[Browser UI] --> API[Application API]
-  API --> DB[(SQLite on durable volume)]
-  Runner[Job runner] --> DB
-  Runner --> Extract[Web and document extraction]
-  Runner --> Agents[Structured language reasoning]
-  Runner --> Media[Optional media providers]
-  Runner --> Store[(Private media directory)]
-  API --> Store
-  UI --> Speech[Browser speech playback]
+  Intake[Standalone Next.js · Spanish UI] --> Contracts[Shared TypeScript contracts]
+  Intake --> DB[(PostgreSQL)]
+  DB --> Worker[Bounded worker · planned]
+  Worker --> Contracts
+  Worker --> AI[Authorized provider adapter]
+  Worker --> Media[Local audio and licensed images]
+  Panel[Deska-native panel] -->|User confirms Send to task| Task[Authorized task]
+  Task -->|Structured MCP write| Panel
+  Panel --> Local[(Deska storage and files)]
+  Task -. same contract .-> Contracts
 ```
 
-## Technology trade-offs
+## Standalone mode
 
-| Concern | Start here | Alternative and trigger |
-| --- | --- | --- |
-| Frontend and backend | React with Vite plus a small Node HTTP server, served together for the demo. Use typed request and response validation. | A full-stack framework such as Next.js is reasonable if deployment and team familiarity save time. Serverless request handlers still need durable background execution. |
-| Persistence | SQLite with migrations, scoped ownership, and local files for optional media. A signed or opaque browser session is enough for a private single-instance demo. | Managed Postgres and object storage when sharing, multiple replicas, or a host without a persistent volume justify operational overhead. |
-| Jobs | A SQLite job table with atomic claim, lease expiration, heartbeat, bounded retries and per-stage checkpoints. Poll progress through the API. | A managed queue if concurrent jobs outgrow a single worker or the web host cannot run a persistent worker. |
-| Extraction | Plain text first. Parse bounded public HTML with a DOM parser and Mozilla Readability. Use PDF.js for a later text-based PDF spike and EPUB spine order for a later EPUB spike. | Use paste for inaccessible or poorly extracted pages. Defer OCR and rendered-page crawling. |
-| Reasoning | One structured-output adapter. Compare OpenAI and Gemini with the same bilingual examples and validate responses against an app schema. Use an explicit state machine with a selection pass and a sense/enrichment pass. | Add another model only when benchmark results or an approved provider limit justify it. |
-| Speech | Start with browser speech and test English voices on the recording device. Pronunciation gets the resolved sense and part of speech where the available engine supports it. | Provider TTS such as Azure Speech for reproducible audio, cacheable files, control over pronunciation, and portable export. |
-| Images | Keep optional. Compare licensed search, such as Wikimedia Commons, with generation for a few concrete senses. | Omit when unavailable, abstract, misleading, or commercially unclear. Keep attribution alongside every selected asset. |
-| Anki | Prototype a packaged deck in Phase 7 using a maintained writer selected by an actual Desktop import. | UTF-8 TSV is a simpler text-only fallback with clear media limitations. |
+One Next.js App Router application and one eventual worker process, with domain contracts independent of both. A route validates input and creates a job. A long-lived worker on the same host as the demo claims a PostgreSQL job using transactional row locking, a lease and a checkpoint version. Keep provider requests bounded, resume after transient failure, and publish decks transactionally. Use an owner scope on job, card and asset access. No durable queue provider is required for the MVP.
 
-## Runtime and failure boundaries
+The initial migration and `pg` adapter persist a card with JSONB and scalar identity fields. PGlite exercises the actual PostgreSQL engine locally, including close and reopen on disk. A standalone PostgreSQL server connection, migration runner, queue, URL ingestion and session handling remain to be integrated. Consider [local Windows PostgreSQL](https://www.postgresql.org/download/windows/) first. Docker is an option on a host where it is installed and available. Both were absent in the observed shell. [PGlite](https://pglite.dev/docs/) is an embedded development and test option. PostgreSQL is a different database engine from Oracle Database.
 
-The API accepts a source, level and idempotency key, returns a job ID, and exposes job and deck status to the owner. Stages validate payloads and write checkpoints with versioned contracts. Workers process within budgets for input length, output cards, provider calls and elapsed time. A worker that loses its lease discards pending writes. Publish the deck and final job state in one transaction. An explicit regeneration creates a separate job or an editable draft.
+Store media in a private durable directory for the first local demo. A deployment needs persistent storage across restarts, an audio worker with enough RAM and disk, and a TLS PostgreSQL connection. Managed PostgreSQL and object storage are options once eligibility is verified. A free request-based Next.js host may run the UI, while long jobs still need a durable worker and storage.
 
-Resolve public HTTP(S) destinations before fetching, recheck redirects, and block private and reserved networks. Cap content size, redirects, parse time, and file expansion. Disable document scripts. Treat extracted text as untrusted input to providers, with no model access to credentials, arbitrary network calls, or operations on other decks. Scope all writes and media reads to the owner and escape rendered text.
+## Deska-native mode
 
-Retry timeouts and rate limits with backoff within a job deadline. Report invalid sources as actionable errors. For a usable deck, publish one consistent text result and show degraded components separately. Collect stage durations, attempt counts, stable error codes and usage totals by job ID. Avoid logging URLs with query strings, user passages or prompts. Measure p50 and p95 latency and per-deck provider usage before choosing provider budgets. Use no paid service without authorization.
+The desktop panel offers a typed request and waits for the user to approve the task handoff. The agent can use authorized tools inside the task, then deliver normalized vocab fields with a panel action. The panel uses SDK storage and bundled code. Its no-network sandbox cannot mount Next.js or connect to a database. Domain IDs and validation policy travel through the message, while UI and storage adapters remain separate. The prototype accepts paste and uses a narrower action schema. See [integration](DESKA_INTEGRATION.md).
+
+## Trust boundaries and cost
+
+Only the orchestrator can choose a provider, budget or tool. Separate model instructions from passage data. URL ingestion must pin validated destinations, refuse private or reserved networks and enforce redirect, size and time limits. Require a rights-cleared input before public demonstrations. Escape text at render time, scope access, preserve provenance, and log timing and error codes without excerpts. See [providers](AI_PROVIDERS.md), [multimedia](MULTIMEDIA.md), and [costs](COST_MODEL.md).

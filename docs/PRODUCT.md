@@ -26,7 +26,7 @@ Existing products cover sentence mining, multimedia card generation, editable re
 
 ## Scope
 
-- **P0** Pasted English and supported public article URLs, Spanish output, learner level, contextual vocabulary, pronunciation playback, editable decks, and saved review progress.
-- **P1** Downloadable Anki package, richer speech files, semantic visuals where useful, text-based PDF where time permits, and an optional Deska panel.
-- **P2** EPUB, other language pairs, advanced scheduling, learning analytics, and broader extraction.
+- **P0** Pasted English and supported public article URLs, Spanish output, learner level, contextual vocabulary, pronunciation audio for the word, source sentence and example, relevant licensed imagery with a manual fallback, editable decks, and saved review progress.
+- **P1** Downloadable Anki package after the functional MVP and an optional Deska panel. Phase 1 investigates panel integration.
+- **P2** PDF, EPUB, other language pairs, advanced scheduling, learning analytics, and broader extraction.
 - **Out of scope** Chat, full document translation, unrestricted scraping, paywall circumvention, social features, a marketplace, and imitation of Anki branding.
