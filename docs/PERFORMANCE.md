@@ -81,3 +81,38 @@ The generation recorded 13 successful ACP executions. Contextual lookups in the 
 Verified on the local app with PostgreSQL and the private ACP pilot. A saved word and expression returned from the contextual cache, and the reader served a valid Kokoro WAV. TXT, DOCX, EPUB, PDF and paste used original test text for adapter checks. A separate isolated fixture verified that resaving the same sense preserves the edited gloss, another sense of the same lemma stays independent and an older position update leaves the latest saved position intact.
 
 All 100 card references matched the original form at the stored paragraph offset and kept their exact citations. Chromium measured 408 ms from the end of the word audio to the start of the source sentence. A **Bien** rating on the benchmark deck persisted a one-day interval. At 320 and 390 CSS pixels, the navigation stayed inside the viewport and the contextual panel opened as a bottom sheet.
+
+## Phase 5.1 · Smart Reader
+
+### Diagnosis
+
+The worker already kept one Kokoro model promise in its process and synthesized clips serially. It did not start a process per clip. Phase 5's `audioMs` included the audio-stage database update, phonetic planning, queue waits and synthesis. Its `phoneticsMs` included a database update for each card. The 3,199.5 s cannot be attributed entirely to inference or isolated to one change from Phase 4.4. Kokoro measurements now split queue, phonetic planning, cache lookup, model load, synthesis and WAV writing. The worker publishes the linguistic stage per batch and checkpoints audio and images independently. The same CPU process serves queued reader audio and deck audio, with interactive requests ahead of queued background clips.
+
+The recorded warm cue was a 2.9 s word clip, and the warm sentence was 8.15 s. The table compares the same real-chapter utterances, voice, q8 model and playback speed on the local machine in two separate Node processes. Sentence values are medians of two clips. Desktop load was present and no host-level contention trace was taken.
+
+| Kokoro measurement | ONNX runtime default | Two intra-op threads, idle spinning off |
+| --- | ---: | ---: |
+| Model load from local cache | 4.01 s | 2.06 s |
+| Warm word synthesis | 7.63 s | 3.95 s |
+| Warm sentence synthesis | 16.50 s | 11.68 s |
+| CPU time per warm sentence | 43.38 s | 14.80 s |
+| RSS at end of the probe | 448 MiB | 398 MiB |
+
+The warm-word result remained above the 3 s target. The worker defaults to two intra-op threads. Set `VOKAI_KOKORO_THREADS=0` to select the original defaults when profiling a different host. The CPU evidence supports reducing ONNX contention. It does not isolate the source of every historical delay. [ONNX thread settings](https://onnxruntime.ai/docs/performance/tune-performance/threading.html)
+
+### Translation experiment
+
+A fresh import of the [same Indra Translations chapter](https://indratranslations.com/a-space-marine-got-a-status-window/a-space-marine-got-a-status-window-chapter-16-vs-psyker-1/) opened in 3.46 s, preserving 2,941 words and 259 paragraphs. The deterministic import used zero agent requests. One controlled comparison sent the same ten sentences to Gemini 4 Hydrogen at low effort. The runtime delivered a validated batch atomically. Time to the first usable sentence therefore equals batch latency.
+
+| Strategy | First available / batch | JSON bytes | Agent requests | Exact term hits on 20 sampled taps |
+| --- | ---: | ---: | ---: | ---: |
+| Sentences only | 7.79 s | 1,383 | 1 | 0 |
+| Sentences plus compact alignments | 10.50 s | 5,297 | 1 | 4 |
+
+The aligned batch produced 35 grounded alignments. The test sampled the first two written forms of at least five letters in each sentence. It estimates availability for that sample. Vokai ships one aligned pipeline, validates exact English spans and falls back to the translated sentence when it lacks a reliable term match. A deeper consultation requires an explicit action. Provider token counts and incremental quota were unavailable. The observed quota snapshot was approximately 59% weekly and 77% in the five-hour window.
+
+### Progressive reading and five-card check
+
+The browser moved through the opening paragraphs, saved five meanings, then jumped to paragraph 90 and requested an unprepared term. The scripted interaction spanned 209 s with pauses between steps. The five prepared requests took 32–110 ms (median 54 ms, nearest-rank p95 110 ms). Saving took 30–53 ms (median 37 ms, p95 53 ms). The cold request took 4.47 s and returned the sentence translation. A cached reader WAV returned valid bytes in 254 ms when the browser made two requests. The direct cache path took 32–106 ms over five requests (median 47 ms). That measures download completion. The snapshot at deck creation recorded 43 translated sentences, four prepared linguistic entries and five prepared word audios. The trial also recorded interrupted and unavailable speculative requests during position changes. The viewport now keeps its window across small scroll movements and lets a cached lookup finish without aborting the in-flight batch. The lookup sheet and navigation fit at 320 and 390 CSS pixels.
+
+The five-card deck published its first card in 7.06 s, finished linguistic work in 7.20 s and finished multimedia in 49.17 s. Four entries were reused. Kokoro supplied all 15 valid WAVs, including 11 cache hits from this reading and earlier runs. First deck audio was available at 19.14 s in this run. Newly enqueued decks can now publish a compatible saved word WAV alongside the card. The five-card run had zero attached images and three pending illustrations. The historical 100-card deck and its 299 WAVs were retained. The mixed-cache trial is too small to project 30–100 card times or infer the quota needed for a fresh run. The cumulative large run remains unmeasured.

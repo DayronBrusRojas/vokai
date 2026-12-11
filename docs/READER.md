@@ -17,3 +17,11 @@ La migración `011_reader.sql` guarda lecturas, posición, consultas contextuali
 El worker recupera las importaciones y mazos pendientes mediante sus registros de trabajo. La escritura lleva la identidad de espacio de trabajo de Vokai. La implementación local usa esa identidad para autorizar el acceso a capítulos y WAV. El piloto compartido de Antigravity sigue siendo de un solo usuario.
 
 Los PDF escaneados requieren OCR antes de subirlos. El lector usa el orden de texto del PDF y su presentación puede ser parcial en diseños de varias columnas. El EPUB sigue el orden de lectura del manifiesto y admite publicaciones sin DRM. Para DOCX se conservan los párrafos y los encabezados principales reconocidos.
+
+## Traducción anticipada
+
+El texto en inglés se abre al terminar la extracción. Con el lector visible, Vokai solicita ventanas de hasta 12 oraciones en el capítulo activo. **Lectura** permite pausar esa preparación. El porcentaje muestra las oraciones preparadas del capítulo. **Datos de la lectura → Traducción y consumo** presenta ejecuciones, consultas atendidas desde la caché y solicitudes agrupadas. Los tokens aparecen como no disponibles cuando el agente no los informa.
+
+Una correspondencia preparada puede dar un significado al instante. Cuando falta o es ambigua aparece la traducción de la oración y **Consultar este significado** permite pedir una segunda resolución. **Mi vocabulario** distingue las selecciones de las tarjetas cuyo ejemplo y traducción ya están preparados. El audio se prepara con Kokoro al guardarlo o al pulsar **Escuchar**. El mazo se publica al confirmarlo.
+
+Aplica las migraciones `012` a `014` y actualiza el piloto privado antes de iniciar el worker. La caché se identifica por lectura, capítulo, párrafo, desplazamiento y versión. Los lotes con concesión vencida quedan disponibles después de un reinicio. La cola del worker sirve las pronunciaciones interactivas primero. [Mediciones](PERFORMANCE.md#phase-51--smart-reader)

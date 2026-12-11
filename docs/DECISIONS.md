@@ -35,5 +35,6 @@
 | D30 · 2026-12-11 | Accepted | Store attempt-level execution metadata independently of study activity. Surface unknown token counts as unavailable. Keep the private ACP pilot and require a reviewed Sign in with ChatGPT client for a commercial or hosted Codex integration. |
 | D31 · 2026-12-11 | Accepted | Keep imported readings independent of decks. Store source positions, occurrence-specific consultations and user-edited selections. A manual deck compiles its plan directly from the selected senses. The same study scheduler and media pipeline apply. |
 | D32 · 2026-12-11 | Accepted | Enable native visual generation after the authorized ACP session returns verifiable image bytes. The installed Antigravity 1.5.28 probe produced no tool events. Preserve licensed retrieval, reviewable pending illustrations and manual replacement. |
+| D33 · 2026-12-11 | Accepted | Prepare sentence translations and exact lexical alignments in the active reading window. A missing alignment falls back to the sentence, with explicit lookup available. Prepare saved senses separately and publish only on confirmation. Share prioritized Kokoro synthesis in the worker and retain compatible disk cache keys. |
 
 See [design](DESIGN.md) for the naming review, [costs](COST_MODEL.md) for candidates, and [workflow](WORKFLOW.md) for implementation details.
