@@ -17,6 +17,11 @@
 | D13 | Superseded | Phase 1 naming, hosting and provider research. D14–D16 establish Phase 2 decisions and open checks. |
 | D14 | Accepted | Rename Lemavela to Vokai under the same GitHub repository ID. Standalone web is primary and Deska is a complementary integration. |
 | D15 | Accepted | Use the founder’s existing Oracle VPS with Dokku and PostgreSQL. Validate locally first. Compare VPS and local media costs only after the VPS benchmark. |
-| D16 | Accepted | Local llama.cpp with Qwen is the first verified adapter. It needs no key. Kokoro WAV generation runs in a single worker. Hosting load, contextual pronunciation coverage, visual QA and Deska installation remain open. |
+| D16 | Superseded | Local llama.cpp with Qwen is the first verified adapter. D17–D21 record Phase 3 phonetic, multimedia, provider and scope updates. |
+| D17 | Accepted | Founder approved Kokoro perceived audio quality. Retain Kokoro CPU across four voices (`af_heart`, `am_michael`, `bf_emma`, `bm_george`) and contextual phoneme splicing for heteronyms; keep Oracle VPS benchmark open. |
+| D18 | Accepted | Resolve `en-US` IPA, stress and heteronym candidates locally through `cmu-pronouncing-dictionary` (`en-US` only, never labeled `en-GB`). Keep Spanish approximations clearly labeled as approximate. |
+| D19 | Accepted | Retrieve conceptual images from Wikimedia Commons (`filetype:bitmap`), Wikipedia PageImages and Openverse (3.5 s timeout + 60 s 504 breaker) using conservative title/metadata scoring, safety filtering, `vokai_approved_visual` reuse, optional Vision checks and user uploads. Never fill unrelated images. |
+| D20 | Accepted | Add Gemini Developer API (free tier) and OpenRouter (`:free` / `openrouter/free` only) alongside local `llama.cpp`, storing keys server-side under `APP_DATA_DIR` and honoring `VOKAI_LOCK_PROVIDER_CONFIG=1`. Local PostgreSQL requires UTF-8 encoding (`vokai` DB) to persist IPA strings. |
+| D21 | Accepted | Suspend additional Deska panel/MCP work from the Phase 3 critical path while preserving `deska/spike`. Enforce SSRF-safe public HTTPS checks for arbitrary URL extraction (`VOKAI_STRICT_ARTICLE_HOSTS=1` optional). |
 
 See [design](DESIGN.md) for the naming review, [costs](COST_MODEL.md) for candidates, and [workflow](WORKFLOW.md) for implementation details.

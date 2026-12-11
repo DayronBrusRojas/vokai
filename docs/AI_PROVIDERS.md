@@ -1,14 +1,27 @@
 # Authorized AI providers
 
-Vokai runs a local llama.cpp HTTP server through its [OpenAI-compatible web server API](https://github.com/ggml-org/llama.cpp/tree/master/tools/server). The adapter submits structured JSON Schema for vocabulary mining, English contextual enrichment, and a distinct Spanish translation pass, validates the result with Zod, and keeps provider selection separate from deck logic. The browser can check the active connection, model and capabilities. The deployment operator configures the endpoint and model alias. Additional provider connection and credential management can be added here once providers are enabled. The local route has no API key and makes no metered calls.
+Vokai uses a server-side provider registry (`src/providers/registry.ts` + `src/storage/settings.ts`) decoupled from domain logic. Supported routes operate within USD 0 additional API budget, never use unofficial web scraping or browser session cookies, and never activate paid billing automatically. Settings persist locally in `APP_DATA_DIR/provider-config.json` (gitignored), returning only masked API key hints to the browser (`VOKAI_LOCK_PROVIDER_CONFIG=1` disables runtime edits from **Ajustes**).
 
-| Candidate | Decision |
-| --- | --- |
-| llama.cpp | Phase 2 integration. Qwen3-4B-Instruct-2507 Q4_K_M is accessed through an operator-controlled endpoint. Keep it private and bounded to one initial worker. |
-| [Gemini Developer API](https://ai.google.dev/gemini-api/docs/pricing) | Possible developer-key adapter on a project with an eligible free model and confirmed quotas. The Gemini consumer subscription does not establish API eligibility. |
-| [OpenRouter free models](https://openrouter.ai/collections/free-models/) | Possible when a particular route is expressly free and can stop at quota. |
-| [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) | Possible with confirmed model and account eligibility. No Cloudflare service was configured. |
-| [OpenAI Codex authentication](https://developers.openai.com/codex/auth/) | Separate official product surface. Existing plan usage requires applicable eligibility and explicit grants. Ordinary API billing remains separate. |
-| [Deska agent tasks](DESKA_INTEGRATION.md) | Complementary desktop integration. A user can authorize a deck request to an existing task through the panel. This does not give the web app access to those credentials. |
+| Provider | Role & Capabilities | Free-tier / Local Guarantee |
+| --- | --- | --- |
+| `llama.cpp` (Local) | Structured JSON Schema via OpenAI-compatible `/v1/chat/completions`. Default local model: `Qwen3-4B-Instruct-2507-Q4_K_M` (`qwen3-4b-q4`). | 100% local, zero API key, private passages. |
+| Gemini Developer API (`gemini`) | Official Google AI Studio REST API with JSON Schema output (`responseJsonSchema`, stripping unsupported `$schema`) + multimodal `VisionProvider` check (`assess` thumbnails for conceptual fit). Tested adapter logic; **live remote test pending user API key**. | Free-tier quota without billing attached (`gemini-2.5-flash`, `gemini-2.5-flash-lite`). Explains quota/429 and key errors clearly. |
+| OpenRouter (`openrouter`) | Official OpenRouter OpenAI-compatible API strictly restricted by `isGuaranteedFreeOpenRouterModel`: accepts only `openrouter/free` or `:free` models and refreshes `:free` models live. **Live remote test pending user API key**. | Rejects any paid/non-`:free` model ID before sending a request. |
+| [Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/) | Future candidate; not configured. | — |
+| [Deska agent tasks](DESKA_INTEGRATION.md) | Paused from Phase 3 critical path (`deska/spike` preserved). | — |
 
-Operator variables are `VOKAI_PROVIDER=llama.cpp`, `VOKAI_LLM_URL`, and `VOKAI_LLM_MODEL`. The endpoint must match the installed model alias. Configure a free remote adapter only after verifying official access, account eligibility and current data-use terms. The application does not scrape chat UIs or read agent credential stores.
+## Obtaining and configuring free API keys (no secrets in Git)
+
+- **Local `llama.cpp` (no key required)**:
+  1. Run `llama-server -m data/local/llm/Qwen_Qwen3-4B-Instruct-2507-Q4_K_M.gguf --host 127.0.0.1 --port 8081 --alias qwen3-4b-q4 -c 8192 -np 1`.
+  2. Set `VOKAI_LLM_URL` and `VOKAI_LLM_MODEL` in `.env.local` (or confirm directly in **Ajustes** -> **Probar conexión**; verified locally at 24 ms).
+- **Gemini Developer API (free tier)**:
+  1. Open [Google AI Studio](https://aistudio.google.com/apikey), sign in with your Google account, and generate an API key on a project **without paid billing linked**.
+  2. Paste the key in **Ajustes -> Gemini Developer API -> Clave API**, click **Activar proveedor y comprobar**, OR set `GEMINI_API_KEY` + `GEMINI_MODEL=gemini-2.5-flash` in `.env.local` (never commit `.env.local`).
+- **OpenRouter (`:free` strict)**:
+  1. Open [OpenRouter Keys](https://openrouter.ai/keys), sign in, and create a free API key (zero credit card needed for `:free` models).
+  2. Paste the key in **Ajustes -> OpenRouter (:free) -> Clave API**, pick `openrouter/free` or any `:free` model, and click **Activar proveedor y comprobar**, OR set `OPENROUTER_API_KEY` + `OPENROUTER_MODEL=openrouter/free` in `.env.local`.
+
+## Honest status note
+
+`llama.cpp` (`qwen3-4b-q4`) is live-verified end-to-end (Ajustes health check + chapter generation). Gemini and OpenRouter request builders, `:free` guardrails, schema sanitization, quota/auth error mapping, and `VisionProvider` parsing are implemented and unit-tested (`tests/phase3.test.ts`), while live remote HTTP calls remain **pending** a user-supplied `GEMINI_API_KEY` or `OPENROUTER_API_KEY`.

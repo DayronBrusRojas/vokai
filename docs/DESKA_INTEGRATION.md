@@ -23,6 +23,6 @@ The local package is in [deska/spike](../deska/spike). No panel with MCP was ins
 
 For the live check, load `deska/spike` in **Build a panel → Load a folder**, use the documented action test, and allow MCP before trying a supervised task. Prepare the sample, send it with the Deska confirmation, then submit the result through `submit_deck`. Reopen the panel and verify persisted content. Record the live trace separately. Distribution is via the Community Panels review flow with screenshots and version increments. The Deska documentation artifact is separate from the panel package and MCP.
 
-## Phase 2 status
+## Phase 2 and Phase 3 status
 
-Vokai is standalone. The prototype keeps its existing panel identifier and uses the Vokai display name. No MCP-enabled panel was installed and authorized in the session, so live transport remains untested. Local browser study was verified through Deska's browser, separately from the panel protocol. Deska did not return a screenshot of the workspace panel during validation.
+Vokai is standalone (`Next.js` + `PostgreSQL` + `worker`). In Phase 3, additional Deska panel, Community Panels or live MCP integration work is **paused from the critical path** so effort stays focused on phonetic precision, hybrid conceptual visuals, editorial UI, and free-tier provider flexibility. The existing `deska/spike` package, manifest and protocol unit test remain intact and untouched for future Phase 4 reactivation. Local browser verification uses `deska_runtime` (`preview_*`), separately from the panel protocol.

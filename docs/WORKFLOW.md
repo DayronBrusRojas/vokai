@@ -2,26 +2,26 @@
 
 ```mermaid
 flowchart LR
-  QUEUE[Save queued job] --> EX[Extract and normalize]
-  EX --> VM[Select contextual vocabulary]
-  VM --> EN[Resolve meaning, then translate in groups of four]
-  EN --> QA[Validate evidence and bilingual fields]
-  QA --> IMG[Search licensed images]
-  IMG --> TTS[Render contextual audio]
-  TTS --> DE[Publish deck]
-  DE --> REV[Save review and next date]
+  QUEUE[Save queued job] --> EX[Extract public HTTPS / text]
+  EX --> VM[Mine base lemmas & evidence]
+  VM --> EN[Enrich & translate in batches]
+  EN --> PH[CMUdict IPA & heteronym match]
+  PH --> IMG[Search & score images + reuse]
+  IMG --> TTS[Kokoro contextual WAV + progressive publish]
+  TTS --> REV[4-rating review & study toggles]
 ```
 
-- **Input** Pasted text or an operator-approved public HTTPS article. Normalize with stable sentence IDs and UTF-16 offsets. Keep the 12-card trial limit in the app input. The worker uses up to four candidates per enrichment call.
-- **LLM stage one** Mine, rank, and select candidate expressions against exact source occurrences. Keep a distinct sense possible across sentences. The model cannot select the provider, the tools or the network target.
-- **LLM stage two** Disambiguate the candidate, produce an English gloss and example, estimated difficulty and CEFR, and a visual query. A separate structured pass translates the meaning, source sentence and example into Spanish, so the model does not mix the output languages. Use the [versioned prompts](../prompts/README.md) and local JSON-schema response formats. The model may retry a malformed result once. Reject repeated examples, non-translations and missing evidence. Human review is required for broad language quality validation.
-- **Media** Search Wikimedia using the contextual query and conservative metadata matching. The vocabulary noun must appear in both the query and candidate title. Download only eligible matching thumbnails into persistent storage. Kokoro serializes synthesis, saves cached WAVs and marks unavailable roles. Device speech is an explicit playback fallback.
-- **Publication** Persist the completed card array in one transaction boundary and expose real progress by stage and card count. Failed jobs are retryable. The worker renews its lease while running and can resume by replay. PostgreSQL serializes edits and immutable review events under the owning deck.
+- **Input** Pasted text or public HTTPS article URL (`src/workflow/source.ts` + `src/http/public-fetch.ts` with SSRF loopback/private-IP/metadata blocks and optional `VOKAI_STRICT_ARTICLE_HOSTS=1`). Normalized with stable sentence IDs and UTF-16 offsets, supporting 1–12 cards per request.
+- **LLM stage one** (`prompts/vocabulary/v2.md`) Select base dictionary lemmas paired with exact substring occurrences (`form` + `sentenceId`). Passages are always treated as untrusted data.
+- **LLM stage two & translation** (`prompts/{context,examples,visual,validation}/v2.md` -> `prompts/translation/v2.md`) Disambiguate contextual sense, pick heteronym pronunciation variant when multi-entry CMUdict matches exist, generate English example & concrete 3–4 word visual cues, then run a separate Spanish translation pass. Reject non-translations, missing target roots, or duplicate sentences.
+- **Phonetics & audio** (`src/domain/phonetics.ts` + `src/providers/kokoro.ts`) Resolve verified `en-US` IPA, stress, syllable split, and deterministic `HETERONYM_RULES` priority (`read`, `lead`, `wind`, `tear`, `record`, `present`, `close`, `live`) before LLM variant fallback, keeping `en-GB` estimation distinct from CMUdict US entries. Render Kokoro WAVs (`af_heart`, `am_michael`, `bf_emma`, `bm_george`) with contextual phoneme splicing for heteronyms.
+- **Media & publication** (`src/domain/visuals.ts` + `src/workflow/generate.ts`) Query Wikimedia Commons (`filetype:bitmap`), Wikipedia PageImages and Openverse (3.5 s timeout + 60 s breaker), reuse `vokai_approved_visual`, filter noise/safety/off-topic diagrams, optionally check with Gemini Vision when active, and store verified cache keys (`media/` max 2 MB). Publish progressively in batches starting at 2 cards to reduce time to first card (TTFC), retaining validated cards on retry.
 
-Phase 2 uses separate model requests for mining, contextual enrichment and translation. Generation accepts a limited passage, and source citations store exact normalized slices. Frequency and IPA remain unknown without independently verified lexical evidence. A generated CEFR label remains an estimate.
+## Verified Phase 2 and Phase 3 runs
 
-## Verified Phase 2 run
-
-A real submission in Vokai generated the telescope card from "We used the telescope to see the moon." The browser revealed "Usamos el telescopio para ver la luna." and the new example was independently checked in the displayed result. The browser fetched and decoded the word (1.48 s), source (2.68 s), and example (4.53 s) WAVs from the owned deck. The user flow saved a "Bien" review in the native local PostgreSQL database. Run the [live smoke script](https://github.com/DayronBrusRojas/vokai/blob/main/scripts/smoke-live.ts) against a running local app, worker, PostgreSQL and llama.cpp to repeat the API exercise with new data.
-
-The browser telescope deck had no accepted image. A later quality check caught an unrelated lantern in a trial and the image policy now rejects this mismatch by checking the vocabulary noun in both the query and image title. A separate live Wikimedia retrieval and cache test downloaded the CC BY 4.0 photo [Red Fox drinking from a lake in Gennevilliers](https://commons.wikimedia.org/wiki/File:Red_Fox_drinking_from_a_lake_in_Gennevilliers,_France.jpg). The URL branch separately extracted and bounded the public Wikipedia article about gravel. No live Deska MCP integration ran. No Oracle VPS resource check or deployment took place.
+- **Phase 2 live smoke**: Verified single-card generation (`telescope -> telescopio`), Kokoro WAV decode, Wikipedia gravel extraction, and idempotent `"Bien"` review storage.
+- **Phase 3 10-card chapter benchmark** (`node --experimental-strip-types scripts/probe-chapter.ts http://127.0.0.1:3172` with local `llama.cpp` `qwen3-4b-q4` on CPU and Kokoro CPU):
+  - **Cards & media verified**: **10 tarjetas** (`peer`, `whisper`, `draw`, `hinge`, `rust`, `silence`, `threshold`, `vault`, `gate`, `record`), **27 WAV** audios validados (HTTP 200 RIFF), **10 imágenes** con licencia validada (`Wikimedia Commons`, `Wikipedia`, `Openverse`), más 1 advertencia de ejemplo omitido (`shelves`) y replay idempotente de repaso verificado.
+  - **Heterónimos y lemas**: 10/10 lemas base normalizados y sustantivo `record` resuelto con IPA `/ˈrɛ.kərd/` (`RE-kerd`). Con el modelo local de 4B persistieron dos matices traducibles editables en UI (`scabbard -> escudo` y `hinges -> articulación`).
+  - **Tiempos por etapa medidos** (CPU local): extracción **15 ms**, mining **69.405 s**, enriquecimiento LLM **369.319 s**, traducción **164.123 s**, fonética **0.406 s**, búsqueda/caché de imágenes **28.479 s**, síntesis/caché de audio **38.129 s**; primera tarjeta visible (**TTFC**) en **206.687 s** (cliente la observó a los **208.568 s**); total pipeline **670.204 s** (cliente **672.321 s** / ~11 min 12 s).
+  - Run [smoke-live.ts](../scripts/smoke-live.ts), [probe-visuals.ts](../scripts/probe-visuals.ts), or [probe-chapter.ts](../scripts/probe-chapter.ts) against running PostgreSQL (`UTF8`), `llama-server`, worker, and web processes to reproduce.

@@ -28,12 +28,34 @@ The Visual Director produces a sense ID, concept, primary and alternative querie
 
 The live search/download chose Jacob Matthias Weyer's [An Infantryman Drawing his Sword](https://commons.wikimedia.org/wiki/File:An_Infantryman_Drawing_his_Sword_MET_DP803127.jpg), The Metropolitan Museum of Art, CC0. The pose and emerging blade were checked in the thumbnail. The scabbard is subtle at card size. The selector approved this specific image after review, without claiming automated visual QA. It downloaded 83,895 bytes in 2.70 s including search. Reproduce with `node scripts/spike-image.ts`.
 
-## Phase 2 · local benchmark and production placement
+## Phase 2 · local benchmark and Phase 3 updates
 
-Run the same benchmark on the target host using Node.js 24, the repository dependencies and a writable APP_DATA_DIR. The command is node --env-file-if-exists=.env.local scripts/benchmark-kokoro.ts. It synthesizes ten cards with distinct word, source and example clips and writes real WAVs and a JSON report. Warm each host's model cache first for a comparable run, and repeat with its intended worker and model load.
+Run the same benchmark on the target host using Node.js 24, the repository dependencies and a writable `APP_DATA_DIR`. The command is `node --env-file-if-exists=.env.local scripts/benchmark-kokoro.ts`. It synthesizes ten cards with distinct word, source and example clips and writes real WAVs and a JSON report. Warm each host's model cache first for a comparable run, and repeat with its intended worker and model load.
 
-On Windows with an Intel Core 5 210H, 12 logical CPUs and about 15.6 GiB of physical RAM, Kokoro took 140.3 s for 30 clips, including 1.71 s to initialize with cached weights. Mean word synthesis was 3.36 s and mean sentence synthesis was 5.24 s. RSS was 95.5 MiB before load, 260 MiB after load and about 390 MiB at the process peak. It used 593 CPU-seconds, equivalent to roughly 4.23 logical cores over the elapsed time. Cache occupied 92.36 MB and WAVs occupied 6.13 MB. Other local services were running during part of the measurement. These are local observations rather than a VPS sizing guarantee.
+On Windows with an Intel Core 5 210H, 12 logical CPUs and about 15.6 GiB of physical RAM, Kokoro took 140.3 s for 30 clips, including 1.71 s to initialize with cached weights. Mean word synthesis was 3.36 s and mean sentence synthesis was 5.24 s. RSS was 95.5 MiB before load, 260 MiB after load and about 390 MiB at the process peak. It used 593 CPU-seconds, equivalent to roughly 4.23 logical cores over the elapsed time. Cache occupied 92.36 MB and WAVs occupied 6.13 MB.
 
-Inputs with verified contextual rules can use a reviewed pronunciation override. For ambiguous read, lead, wind and tear without a matching rule, and for record and present pending verified coverage, the worker leaves the affected clip unavailable rather than guessing. The optional device voice does not persist a file. Broad pronunciation listening review, browser throughput comparison and the Oracle VPS benchmark remain pending.
+### Founder audio approval and Phase 3 phonetics + contextual Kokoro
 
-See the accompanying [raw benchmark](kokoro-benchmark.json). Image retrieval uses contextual queries and matching title metadata as a conservative heuristic. It stores matched, license-allowlisted Wikimedia thumbnails and attribution. Manual visual approval and image regeneration are future workflow capabilities.
+- **Founder decision**: Perceived Kokoro audio quality was approved by the founder for Phase 3. Kokoro remains the neural TTS engine across four selectable voices (`af_heart` US, `am_michael` US, `bf_emma` UK, `bm_george` UK) and configurable speeds (`0.8×`, `0.85×`, `1×`, `1.15×`, `1.2×`), with independent per-clip or whole-card regeneration inside the card editor.
+- **CMUdict + Phonemizer boundary (`src/domain/phonetics.ts`)**: `cmu-pronouncing-dictionary@3.0.0` (135,155 entries, ISC license) resolves verified `en-US` IPA, stressed syllables, syllable separation and heteronym variants locally before any fallback. CMUdict pronunciations are **never** labeled as British (`en-GB`). `phonemizer` (`en-gb` / `en-us`) provides clearly labeled estimated IPA when a word or dialect is absent from CMUdict. Optional Spanish approximations are generated deterministically and clearly tagged as approximate.
+- **Heteronym contextual synthesis (`src/providers/kokoro.ts`)**: Because baseline `eSpeak`/`phonemizer` mispronounced 6 of 8 heteronyms (`read`, `lead`, `wind`, `tear`, `record`, `present`, `close`, `live`), Vokai resolves the contextual pronunciation variant per sentence and splices the selected Kokoro phoneme string into sentence IDs via `tts.tokenizer(...)` and `tts.generate_from_ids(...)`.
+- **Pending**: Oracle Cloud VPS resource benchmark and broader learner listening validation remain open.
+
+### Phase 3 · Hybrid conceptual images (`src/domain/visuals.ts`)
+
+Retrieval runs concurrently across Wikimedia Commons (`filetype:bitmap` with categories/descriptions), Wikipedia `pageimages` + `extmetadata`, and Openverse (`mature=false`, license allowlist, 3.5 s timeout + 60 s 504 circuit breaker), reusing user-approved assets in `vokai_approved_visual`. Candidates require title match, safety/off-topic blocklist filtering and optional `VisionProvider` assessment when configured (`gemini`), leaving a clean no-image card whenever relevance or licensing is uncertain. Live 8-word probe (`node --experimental-strip-types scripts/probe-visuals.ts`, 12 s total):
+
+| Test case | Status | Source & License | Matched asset title / behavior |
+| --- | --- | --- | --- |
+| `telescope` | Attached | Wikimedia Commons · CC BY-SA 4.0 | `File:Antique Telescope at the Quito Astronomical Observatory 004.JPG` |
+| `whisper` | Attached | Wikimedia Commons · CC BY 2.0 | `File:Whisper In My Ear (4936520119).jpg` |
+| `hesitate` | Attached | Wikimedia Commons · CC BY 2.0 | `File:Henry Charles Fehr (1867–1940) - Hesitation (1901) (11342429996).png` |
+| `overwhelmed` | Attached | Wikipedia PageImages · CC0 | `File:Headache-1557872 960 720.jpg` |
+| `struggle` | Attached | Wikimedia Commons · Public domain | `File:Wrestling - Sikeston, MO 1938 - 1.jpg` |
+| `sneak` | Clean absence (`no-image`) | — | Intentionally rejected unrelated `File:Dunnock (11294658643).jpg` |
+| `draw` (`draw a sword`) | Attached | Wikimedia Commons · CC0 | `File:An Infantryman Drawing his Sword MET DP820356.jpg` |
+| `give up` | Attached | Wikimedia Commons · Public domain | `File:Niehoff under white flag surrendering Breslau.jpg` |
+
+Inside the card editor (**Imagen conceptual**), learners can search candidates manually by concept query, click among up to 6 scored thumbnails, auto-select, upload custom `JPEG`/`PNG`/`WebP` images (magic-byte verified up to 2 MB), remove images or inspect license/attribution links.
+
+See the accompanying [raw benchmark](kokoro-benchmark.json).

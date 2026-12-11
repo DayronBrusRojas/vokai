@@ -91,4 +91,14 @@ The Deska probe keeps a narrow request/result document in `deska.storage`. A ful
 
 ## Phase 2 physical workflow
 
-The second migration adds vokai_deck, vokai_review_state and vokai_review_event. A deck row owns input, stage and a lease, exact passage evidence within the published card array, and the source URL where applicable. Card edits increment revisions and invalidate a changed example's audio. Owner, deck and card identify the schedule. A review event's UUID makes retry idempotent. Clips and thumbnails are files on the shared volume, referenced by opaque asset keys and served only after verifying ownership through the deck.
+The second migration (`db/002_deck_workflow.sql`) adds `vokai_deck`, `vokai_review_state` and `vokai_review_event`. A deck row owns input, stage and a lease, exact passage evidence within the published card array, and the source URL where applicable. Card edits increment revisions and invalidate changed audio. Owner, deck and card identify the schedule. A review event's UUID makes retry idempotent. Clips and thumbnails are files on the shared volume, referenced by opaque asset keys and served only after verifying ownership through the deck.
+
+## Phase 3 extensions
+
+The third migration (`db/003_phase3_features.sql`) adds `vokai_approved_visual (owner_id, sense_id, asset, updated_at)` to reuse user-selected or approved images per linguistic sense across cards cleanly. PostgreSQL databases must use `UTF8` server encoding (verified in `scripts/migrate.ts`) so Unicode IPA glyphs (such as stress mark `ˈ`) store directly inside JSONB.
+
+Phase 3 cards add:
+- `phonetics`: `{ ipa, accent, spanishApprox?, syllables?, stressedSyllable?, origin, verification, variants[] }`
+- `examples`: array of examples (`{ text, translation, origin }`)
+- `visualCandidates`: up to 6 scored candidate thumbnails (`source, imageUrl, pageUrl, title, license, attribution, score`) for quick re-selection inside the editor
+- `metrics` and `newCount`/`newIds` on `DeckSummary` and `DeckDetail` so progressive batch publication (`cardsCompleted`, `extractMs`, `miningMs`, `llmEnrichMs`, `translationMs`, `phoneticsMs`, `imageMs`, `audioMs`, `timeToFirstCardMs`) and `Nuevas` vs `Por repasar` filters stay accurate across reloads.

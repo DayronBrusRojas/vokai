@@ -6,9 +6,9 @@ Vokai prepares a contextual multimedia deck from reading a learner chooses. The 
 
 ## Confirmed architecture
 
-Vokai is a standalone Next.js and TypeScript web app with PostgreSQL, a generation worker, Kokoro as the first speech option, Wikimedia retrieval, and a simple four-rating scheduler. The founder's existing Oracle Cloud VPS with Dokku is the deployment destination, subject to a resource benchmark. Deska is complementary. Additional API spend is USD 0.
+Vokai is a standalone Next.js and TypeScript web app with UTF-8 PostgreSQL, a background generation worker, founder-approved Kokoro local speech (`en-US` and `en-GB`), CMUdict + IPA phonetics, hybrid conceptual image retrieval (Wikimedia Commons, Wikipedia PageImages, Openverse and user uploads), and a four-rating study scheduler. The founder's existing Oracle Cloud VPS with Dokku remains the deployment destination, pending a VPS resource benchmark. Deska integration (`deska/spike`) is paused from the critical path in Phase 3 without deleting the prototype. Additional API spend is USD 0.
 
-The implemented provider is local llama.cpp using a replaceable adapter. URL extraction is scoped to configured public HTTPS hosts. Later work covers general URL extraction, media regeneration, additional providers, imports and Anki export.
+The app supports local `llama.cpp` (`Qwen3-4B-Instruct-2507`), Gemini Developer API (free tier without billing, including optional visual suitability verification), and OpenRouter strictly scoped to `:free` / `openrouter/free` models. URL extraction enforces SSRF-safe public HTTPS boundaries with optional strict host allowlists.
 
 - [Architecture](docs/ARCHITECTURE.md), [thread-safe workflow](docs/WORKFLOW.md) and [decisions](docs/DECISIONS.md)
 - [Requirements](docs/REQUIREMENTS.md), [roadmap](docs/ROADMAP.md) and [Deskathon](docs/HACKATHON.md)
