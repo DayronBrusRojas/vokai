@@ -85,6 +85,7 @@ export type ReadingTerm = {
   status: "consulted" | "known" | "saved" | "learning" | "learned";
   meaning?: string;
   audio?: boolean;
+  prepared?: boolean;
   cached?: boolean;
 };
 

@@ -28,6 +28,10 @@ import {
 } from "../src/storage/analysis.ts";
 import { analyzeUrl, emptyAnalysis } from "../src/workflow/analyze.ts";
 import { getKnownReadingSenses } from "../src/storage/readings.ts";
+import {
+  prepareReaderAudio,
+  prepareSavedTerms,
+} from "../src/workflow/reader-preparation.ts";
 
 const controller = new AbortController();
 process.once("SIGINT", () => controller.abort());
@@ -43,6 +47,14 @@ const healthTimer = heartbeatPath
       void writeHealth().catch(() => {});
     }, 5000)
   : undefined;
+const readerAudio = (async () => {
+  while (!controller.signal.aborted) {
+    const active = await prepareReaderAudio(
+      AbortSignal.any([controller.signal, AbortSignal.timeout(35_000)]),
+    ).catch(() => false);
+    if (!active) await sleep(350);
+  }
+})();
 try {
   while (!controller.signal.aborted) {
     const job = await claimJob();
@@ -97,6 +109,9 @@ try {
         }
         continue;
       }
+      await prepareSavedTerms(
+        AbortSignal.any([controller.signal, AbortSignal.timeout(28_000)]),
+      ).catch(() => {});
       await sleep(1000);
       continue;
     }
@@ -191,6 +206,8 @@ try {
     }
   }
 } finally {
+  controller.abort();
+  await readerAudio;
   clearInterval(healthTimer);
   await database().end();
 }

@@ -41,7 +41,11 @@ import {
   speechLocale,
 } from "../providers/kokoro.ts";
 import { getImageSearchProviders } from "../providers/registry.ts";
-import { cacheImage, persistRetrievedImage } from "../storage/media.ts";
+import {
+  cacheImage,
+  persistRetrievedImage,
+  readMedia,
+} from "../storage/media.ts";
 import { extractSource } from "./source.ts";
 import {
   candidateKey,
@@ -147,6 +151,26 @@ const combinedEnvelope = z.object({ entries: z.array(z.unknown()).max(8) });
 const combinedOutputSchema = z.toJSONSchema(combinedSchema, {
   target: "draft-07",
 });
+
+export function requestCombinedEntries(
+  provider: LanguageModelProvider,
+  candidates: object[],
+  level: DeckInput["level"],
+  signal: AbortSignal,
+) {
+  return runStructured(
+    provider,
+    combinedEnvelope,
+    `${COMMON_SYSTEM_PROMPT} Give the contextual English gloss and example, with natural Spanish translations.`,
+    { level, candidates },
+    signal,
+    combinedOutputSchema,
+  );
+}
+
+export function parseCombinedEntry(entry: unknown) {
+  return combinedSchema.shape.entries.element.safeParse(entry);
+}
 
 const noLabel = { origin: "unknown" } as const;
 const estimateLabel = (value: string) =>
@@ -371,6 +395,15 @@ export async function generateDeck(
     cacheAvoidedGenerations:
       hooks?.previousMetrics?.visualMetrics?.cacheAvoidedGenerations ?? 0,
     additionalCostUsd: 0,
+    queries: {
+      requests: 0,
+      candidates: 0,
+      rejected: 0,
+      providerErrors: 0,
+      timeouts: 0,
+      downloadErrors: 0,
+      ...hooks?.previousMetrics?.visualMetrics?.queries,
+    },
   };
   for (const prev of existingCards) {
     if (prev.imageStatus === "attached") {
@@ -392,6 +425,17 @@ export async function generateDeck(
     phoneticsMs: hooks?.previousMetrics?.phoneticsMs ?? 0,
     imageMs: hooks?.previousMetrics?.imageMs ?? 0,
     audioMs: hooks?.previousMetrics?.audioMs ?? 0,
+    audioCached: hooks?.previousMetrics?.audioCached ?? 0,
+    audioStages: {
+      queueMs: 0,
+      planMs: 0,
+      cacheMs: 0,
+      loadMs: 0,
+      synthesisMs: 0,
+      writeMs: 0,
+      ...hooks?.previousMetrics?.audioStages,
+    },
+    preparedEntriesReused: hooks?.previousMetrics?.preparedEntriesReused ?? 0,
     timeToFirstCardMs: hooks?.previousMetrics?.timeToFirstCardMs,
     timeToFirstAudioMs: hooks?.previousMetrics?.timeToFirstAudioMs,
     timeToFirstImageMs: hooks?.previousMetrics?.timeToFirstImageMs,
@@ -436,7 +480,11 @@ export async function generateDeck(
         failedCandidateKeys: [...failedCandidates],
         totalMs: elapsed(),
         milestonesMs: { ...metrics.milestonesMs },
-        visualMetrics: { ...visualMetrics },
+        visualMetrics: {
+          ...visualMetrics,
+          queries: { ...visualMetrics.queries! },
+        },
+        audioStages: metrics.audioStages && { ...metrics.audioStages },
       },
     };
   };
@@ -639,7 +687,24 @@ export async function generateDeck(
 
     async function images() {
       // Stage: Hybrid conceptual images for this batch (cache -> strategy search/generate -> fallback/pending)
-      const searchProviders = hooks?.searches ?? getImageSearchProviders();
+      const queries = visualMetrics.queries!;
+      const searchProviders = (
+        hooks?.searches ?? getImageSearchProviders()
+      ).map((provider) => ({
+        ...provider,
+        async search(query: string, signal: AbortSignal) {
+          queries.requests++;
+          try {
+            const assets = await provider.search(query, signal);
+            queries.candidates += assets.length;
+            return assets;
+          } catch (error) {
+            if (signal.aborted) queries.timeouts++;
+            else queries.providerErrors++;
+            throw error;
+          }
+        },
+      }));
       for (const card of pending) {
         if (card.mediaCheckpoint?.image) continue;
         signal.throwIfAborted();
@@ -678,14 +743,25 @@ export async function generateDeck(
           mediaWork.image = { cardId: card.id, action };
           await report("images", makeProgress(processedCount, totalCandidates));
         }
+        const visualSignal = AbortSignal.any([
+          signal,
+          AbortSignal.timeout(24_000),
+        ]);
         const visual = await resolveVisual(card.visual, {
           approvedForSense: reused,
           searches: searchProviders,
           generator: activeProviders.imageGenerator,
           vision: activeProviders.vision,
           context: { lemma: card.lemma, gloss: card.gloss },
-          persistRetrieved: (asset) => persistRetrievedImage(asset, signal),
-          signal: AbortSignal.any([signal, AbortSignal.timeout(24_000)]),
+          async persistRetrieved(asset) {
+            const persisted = await persistRetrievedImage(
+              asset,
+              visualSignal,
+            ).catch(() => undefined);
+            if (!persisted) queries.downloadErrors++;
+            return persisted;
+          },
+          signal: visualSignal,
         }).catch(() => ({
           status:
             card.visual?.visualStrategy === "generate"
@@ -706,6 +782,7 @@ export async function generateDeck(
           reason:
             "No se pudo completar la resolución visual dentro del límite de tiempo.",
         }));
+        queries.rejected += visual.rejectedCount;
 
         visualMetrics.cacheMs += visual.cacheMs;
         visualMetrics.searchMs += visual.searchMs;
@@ -792,6 +869,11 @@ export async function generateDeck(
       }
     }
     async function audio() {
+      if (
+        !hooks?.skipAudio &&
+        pending.some((card) => !card.mediaCheckpoint?.audio)
+      )
+        await report("audio", makeProgress(processedCount, totalCandidates));
       // Stage: Kokoro contextual audio for this batch
       for (const card of pending) {
         if (card.mediaCheckpoint?.audio) continue;
@@ -804,7 +886,6 @@ export async function generateDeck(
 
         const audioStart = performance.now();
         mediaWork.audio = card.id;
-        await report("audio", makeProgress(processedCount, totalCandidates));
         const speechContext = {
           targetWord: card.originalForm,
           kokoroIpa: card.phonetics?.kokoroIpa,
@@ -834,7 +915,18 @@ export async function generateDeck(
             continue;
           const key = await (hooks?.renderAudio ?? renderSpeech)(
             utterance.text,
-            { voice: input.voice, speed: input.speed },
+            {
+              voice: input.voice,
+              speed: input.speed,
+              onTiming({ cacheHit, ...stages }) {
+                if (cacheHit)
+                  metrics.audioCached = (metrics.audioCached ?? 0) + 1;
+                for (const stage of Object.keys(stages) as Array<
+                  keyof typeof stages
+                >)
+                  metrics.audioStages![stage] += Math.round(stages[stage]);
+              },
+            },
             signal,
             speechContext,
           ).catch(() => undefined);
@@ -941,18 +1033,31 @@ export async function generateDeck(
       >["entries"] = [];
       try {
         if (provider.combinedLearning) {
-          const combined = await runStructured(
-            provider,
-            combinedEnvelope,
-            `${COMMON_SYSTEM_PROMPT} Give the contextual English gloss and example, with natural Spanish translations for the meaning, source and example.`,
-            { level: input.level, candidates: batchInputs },
-            signal,
-            combinedOutputSchema,
-          ).catch((error) => {
-            if (error instanceof AgentFailure && error.kind === "invalid")
-              return { entries: [] };
-            throw error;
+          const cachedEntries = batch.flatMap((item, index) => {
+            const entry = item.readingEntry?.preparedEntry;
+            return entry ? [{ ...entry, candidate: index + 1 }] : [];
           });
+          const preparedNumbers = new Set(
+            cachedEntries.map((entry) => entry.candidate),
+          );
+          const missing = batchInputs.filter(
+            (item) => !preparedNumbers.has(item.candidate),
+          );
+          metrics.preparedEntriesReused =
+            (metrics.preparedEntriesReused ?? 0) + cachedEntries.length;
+          const fresh = missing.length
+            ? await requestCombinedEntries(
+                provider,
+                missing,
+                input.level,
+                signal,
+              ).catch((error) => {
+                if (error instanceof AgentFailure && error.kind === "invalid")
+                  return { entries: [] };
+                throw error;
+              })
+            : { entries: [] };
+          const combined = { entries: [...cachedEntries, ...fresh.entries] };
           const entries = combined.entries.flatMap((entry) => {
             const meaning = meaningsSchema.shape.entries.element.safeParse({
               altVisualQuery: "",
@@ -1127,6 +1232,11 @@ export async function generateDeck(
       metrics.translationsValidated += localizedByCandidate.size;
 
       const batchCards: StudyCard[] = [];
+      if (acceptedCandidates.size)
+        await report(
+          "phonetics",
+          makeProgress(processedCount, totalCandidates),
+        );
       const resolvedCandidates = new Set<string>();
       for (const entry of acceptedCandidates.values()) {
         const candidate = batch[entry.candidate - 1];
@@ -1209,10 +1319,6 @@ export async function generateDeck(
 
         // Stage: Phonetic analysis
         const phonStart = performance.now();
-        await report(
-          "phonetics",
-          makeProgress(processedCount, totalCandidates),
-        );
         const needsPhonemizer =
           accent === "en-GB" || lookupCmuVariants(candidate.form).length === 0;
         const ukOrMissingIpa = needsPhonemizer
@@ -1258,6 +1364,26 @@ export async function generateDeck(
                 }
               : noLabel;
 
+        const savedWordAudio = candidate.readingEntry?.preparedWordAudio;
+        const preparedWord =
+          savedWordAudio &&
+          input.voice === "af_heart" &&
+          input.speed === 1 &&
+          lookupCmuVariants(candidate.form).length <= 1 &&
+          (await readMedia(savedWordAudio).catch(() => undefined))?.type ===
+            "audio/wav"
+            ? [
+                {
+                  role: "word" as const,
+                  assetKey: savedWordAudio,
+                  provider: "kokoro" as const,
+                  locale: accent,
+                  voice: input.voice,
+                  speed: input.speed,
+                },
+              ]
+            : undefined;
+
         const parsedCard = studyCardSchema.safeParse({
           id: randomUUID(),
           senseId,
@@ -1294,7 +1420,8 @@ export async function generateDeck(
               : classifiedVisual.strategy === "generate"
                 ? "pending"
                 : "unavailable",
-          audioStatus: "unavailable",
+          audio: preparedWord,
+          audioStatus: preparedWord ? "partial" : "unavailable",
           generationCandidateKey: candidateKey(candidate),
           ...(candidate.readingEntry &&
             hooks?.plan?.reading && {
@@ -1376,6 +1503,15 @@ export async function generateDeck(
         for (const card of batchCards)
           card.mediaCheckpoint = { image: false, audio: false };
         cards.push(...batchCards);
+        const preparedAudio = batchCards.reduce(
+          (count, card) => count + (card.audio?.length ?? 0),
+          0,
+        );
+        if (preparedAudio) {
+          metrics.audioCached = (metrics.audioCached ?? 0) + preparedAudio;
+          metrics.audiosGenerated += preparedAudio;
+          metrics.timeToFirstAudioMs ??= elapsed();
+        }
         metrics.cardsCompleted = cards.length;
         metrics.timeToFirstCardMs ??= elapsed();
         for (const count of [10, 30, 50, 70, 100]) {

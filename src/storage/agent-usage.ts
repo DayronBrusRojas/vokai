@@ -16,8 +16,8 @@ export async function trackAgentExecution(
 ) {
   const id = randomUUID();
   await writeDeckCheckpoint(
-    `INSERT INTO vokai_agent_execution(id,owner_id,provider,account_id,analysis_id,job_id,stage,retry,lookup_id,operation)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (id) DO NOTHING`,
+    `INSERT INTO vokai_agent_execution(id,owner_id,provider,account_id,analysis_id,job_id,stage,retry,lookup_id,operation,reading_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (id) DO NOTHING`,
     [
       id,
       owner,
@@ -29,6 +29,7 @@ export async function trackAgentExecution(
       retry,
       "lookupId" in scope ? scope.lookupId : null,
       scope.operation ?? null,
+      "readingId" in scope ? scope.readingId : null,
     ],
   );
   const started = performance.now();

@@ -151,26 +151,28 @@ function learningTask(outputSchema: Record<string, unknown>) {
     string,
     { items?: { properties?: object } }
   >;
-  return properties.lookup
-    ? "readerLookup"
-    : properties.englishExample
-      ? "example"
-      : properties.gloss
-        ? "meaning"
-        : properties.spanishMeaning
-          ? "translation"
-          : properties.spanishExample
-            ? "exampleTranslation"
-            : properties.blocks
-              ? "document"
-              : properties.candidates
-                ? "vocabulary"
-                : properties.entries?.items?.properties &&
-                    "spanishMeaning" in properties.entries.items.properties
-                  ? "gloss" in properties.entries.items.properties
-                    ? "combined"
-                    : "translations"
-                  : "meanings";
+  return properties.sentences
+    ? "readerSentences"
+    : properties.lookup
+      ? "readerLookup"
+      : properties.englishExample
+        ? "example"
+        : properties.gloss
+          ? "meaning"
+          : properties.spanishMeaning
+            ? "translation"
+            : properties.spanishExample
+              ? "exampleTranslation"
+              : properties.blocks
+                ? "document"
+                : properties.candidates
+                  ? "vocabulary"
+                  : properties.entries?.items?.properties &&
+                      "spanishMeaning" in properties.entries.items.properties
+                    ? "gloss" in properties.entries.items.properties
+                      ? "combined"
+                      : "translations"
+                    : "meanings";
 }
 
 const authorizedProviders = new WeakSet<LanguageModelProvider>();
@@ -226,7 +228,15 @@ function accountProvider(
         const response = await pilotCall<{ data: unknown; model?: string }>(
           "/learn",
           "POST",
-          { kind: learningTask(outputSchema), data, outputSchema, preference },
+          {
+            kind: learningTask(outputSchema),
+            data,
+            outputSchema,
+            preference,
+            speculative:
+              scope?.operation === "reader_prefetch" ||
+              scope?.operation === "reader_preparation",
+          },
           signal,
         );
         if (typeof response.model === "string")

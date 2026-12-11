@@ -17,6 +17,9 @@ const operations: Record<string, string> = {
   reading_import: "Importación de lectura",
   automatic_analysis: "Análisis para generación automática",
   reader_lookup: "Consulta contextual",
+  reader_prefetch: "Traducción anticipada",
+  reader_sentence: "Traducción solicitada",
+  reader_preparation: "Preparación de vocabulario",
   reader_deck: "Mazo desde una lectura",
   automatic_deck: "Generación automática",
   native_image: "Ilustración del agente",
@@ -225,6 +228,18 @@ export function DeckGenerationDetails({ deck }: { deck: DeckSummary }) {
                   {time(metrics.audioMs)}
                 </dd>
               </div>
+              {metrics.audioCached !== undefined && (
+                <div>
+                  <dt>Audios reutilizados</dt>
+                  <dd>{value(metrics.audioCached)}</dd>
+                </div>
+              )}
+              {Boolean(metrics.preparedEntriesReused) && (
+                <div>
+                  <dt>Preparadas durante la lectura</dt>
+                  <dd>{value(metrics.preparedEntriesReused)}</dd>
+                </div>
+              )}
               <div>
                 <dt>Imágenes encontradas</dt>
                 <dd>

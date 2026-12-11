@@ -21,6 +21,8 @@ export interface GenerationPlan {
         paragraph: number;
         offset: number;
         sentenceOffset?: number;
+        preparedEntry?: Record<string, unknown>;
+        preparedWordAudio?: string;
       }
     >;
   };
@@ -192,6 +194,14 @@ export interface VisualMetrics {
   cacheMs: number;
   cacheAvoidedGenerations: number;
   additionalCostUsd: number;
+  queries?: {
+    requests: number;
+    candidates: number;
+    rejected: number;
+    providerErrors: number;
+    timeouts: number;
+    downloadErrors: number;
+  };
 }
 
 export interface DeckMetrics {
@@ -202,6 +212,16 @@ export interface DeckMetrics {
   phoneticsMs?: number;
   imageMs?: number;
   audioMs?: number;
+  audioCached?: number;
+  audioStages?: {
+    queueMs: number;
+    planMs: number;
+    cacheMs: number;
+    loadMs: number;
+    synthesisMs: number;
+    writeMs: number;
+  };
+  preparedEntriesReused?: number;
   timeToFirstCardMs?: number;
   linguisticCompletedMs?: number;
   milestonesMs?: Record<string, number>;

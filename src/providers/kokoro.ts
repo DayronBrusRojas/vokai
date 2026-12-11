@@ -1,7 +1,11 @@
 import { createHash } from "node:crypto";
 import { access, mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { env } from "@huggingface/transformers";
+import {
+  AutoTokenizer,
+  env,
+  StyleTextToSpeech2Model,
+} from "@huggingface/transformers";
 import { KokoroTTS } from "kokoro-js";
 import { phonemize } from "phonemizer";
 import {
@@ -39,10 +43,39 @@ export const KOKORO_VOICES = {
 } as const;
 
 export type KokoroVoice = keyof typeof KOKORO_VOICES;
-export type SpeechOptions = { voice: KokoroVoice; speed: number };
+export type SpeechOptions = {
+  voice: KokoroVoice;
+  speed: number;
+  interactive?: boolean;
+  onTiming?: (timing: SpeechTiming) => void;
+};
+
+export type SpeechTiming = {
+  queueMs: number;
+  planMs: number;
+  cacheMs: number;
+  loadMs: number;
+  synthesisMs: number;
+  writeMs: number;
+  cacheHit: boolean;
+};
 
 let model: ReturnType<typeof KokoroTTS.from_pretrained> | undefined;
-let queue: Promise<unknown> = Promise.resolve();
+const interactiveSpeech: (() => Promise<void>)[] = [];
+const backgroundSpeech: (() => Promise<void>)[] = [];
+let speaking = false;
+
+async function drainSpeechQueue() {
+  if (speaking) return;
+  speaking = true;
+  try {
+    let next;
+    while ((next = interactiveSpeech.shift() ?? backgroundSpeech.shift()))
+      await next();
+  } finally {
+    speaking = false;
+  }
+}
 
 export async function loadKokoro() {
   model ??= (async () => {
@@ -52,7 +85,28 @@ export async function loadKokoro() {
     );
     await mkdir(cache, { recursive: true });
     env.cacheDir = cache;
-    return KokoroTTS.from_pretrained(modelId, { dtype: "q8", device: "cpu" });
+    const requestedThreads = Number(process.env.VOKAI_KOKORO_THREADS ?? 2);
+    const threads =
+      Number.isInteger(requestedThreads) &&
+      requestedThreads >= 0 &&
+      requestedThreads <= 16
+        ? requestedThreads
+        : 2;
+    if (!threads)
+      return KokoroTTS.from_pretrained(modelId, { dtype: "q8", device: "cpu" });
+    const [voiceModel, tokenizer] = await Promise.all([
+      StyleTextToSpeech2Model.from_pretrained(modelId, {
+        dtype: "q8",
+        device: "cpu",
+        session_options: {
+          intraOpNumThreads: threads,
+          interOpNumThreads: 1,
+          extra: { session: { intra_op: { allow_spinning: "0" } } },
+        },
+      }),
+      AutoTokenizer.from_pretrained(modelId),
+    ]);
+    return new KokoroTTS(voiceModel, tokenizer);
   })().catch((error) => {
     model = undefined;
     throw error;
@@ -271,15 +325,18 @@ const phraseFor: Record<string, [RegExp, string][]> = {
 
 export function renderSpeech(
   text: string,
-  { voice, speed }: SpeechOptions,
+  { voice, speed, interactive, onTiming }: SpeechOptions,
   signal: AbortSignal,
   context?: string | SpeechContext,
 ) {
   const accent = speechLocale(voice);
-  const operation = queue.then(async () => {
+  const queuedAt = performance.now();
+  const operation = async () => {
+    const started = performance.now();
     signal.throwIfAborted();
     const plan = await resolveSpeechPlan(text, accent, context);
     if (!plan) return undefined;
+    const planned = performance.now();
 
     const assetKey =
       createHash("sha256")
@@ -291,11 +348,22 @@ export function renderSpeech(
     const target = join(directory, assetKey);
     try {
       await access(target);
+      onTiming?.({
+        queueMs: started - queuedAt,
+        planMs: planned - started,
+        cacheMs: performance.now() - planned,
+        loadMs: 0,
+        synthesisMs: 0,
+        writeMs: 0,
+        cacheHit: true,
+      });
       return assetKey;
     } catch {
       /* Cache miss. */
     }
+    const missed = performance.now();
     const tts = await loadKokoro();
+    const loaded = performance.now();
     let audio;
     if (plan.mode === "phonemes") {
       const { input_ids } = tts.tokenizer(plan.value, { truncation: true });
@@ -303,9 +371,22 @@ export function renderSpeech(
     } else {
       audio = await tts.generate(plan.value, { voice, speed });
     }
+    const synthesized = performance.now();
     await writeMedia(target, new Uint8Array(audio.toWav()));
+    onTiming?.({
+      queueMs: started - queuedAt,
+      planMs: planned - started,
+      cacheMs: missed - planned,
+      loadMs: loaded - missed,
+      synthesisMs: synthesized - loaded,
+      writeMs: performance.now() - synthesized,
+      cacheHit: false,
+    });
     return assetKey;
+  };
+  return new Promise<string | undefined>((resolve, reject) => {
+    const queue = interactive ? interactiveSpeech : backgroundSpeech;
+    queue.push(() => operation().then(resolve, reject));
+    void drainSpeechQueue();
   });
-  queue = operation.catch(() => {});
-  return operation;
 }

@@ -51,9 +51,11 @@ async function api<T>(
   path: string,
   body?: object | FormData,
   method = "POST",
+  signal?: AbortSignal,
 ): Promise<T> {
   const response = await fetch(path, {
     cache: "no-store",
+    signal,
     ...(body
       ? {
           method,
@@ -67,7 +69,12 @@ async function api<T>(
   });
   const data = await response.json();
   if (!response.ok)
-    throw new Error(data.error || "La lectura no está disponible.");
+    throw Object.assign(
+      new Error(data.error || "La lectura no está disponible."),
+      {
+        status: response.status,
+      },
+    );
   return data;
 }
 
@@ -434,8 +441,15 @@ type Panel = {
   term?: ReadingTerm;
   error?: string;
   busy: boolean;
+  sentenceTranslation?: string | null;
+  specific?: boolean;
 };
-const readerSettings = { font: 21, spacing: 1.75, highlights: true };
+const readerSettings = {
+  font: 21,
+  spacing: 1.75,
+  highlights: true,
+  upcomingTranslations: true,
+};
 
 function ReadingPage({
   reading,
@@ -476,8 +490,25 @@ function ReadingPage({
   const [preparing, setPreparing] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [progress, setProgress] = useState(reading.position.fraction);
+  const [visibleParagraph, setVisibleParagraph] = useState(
+    reading.position.chapter === chapter ? reading.position.paragraph : 0,
+  );
+  const [translated, setTranslated] = useState<{
+    prepared: number;
+    total: number;
+  }>();
+  const foregroundLookup = useRef(false);
   const article = useRef<HTMLElement>(null);
   const lookupVersion = useRef(0);
+  const lookupRequest = useRef<AbortController>(null);
+  const prefetchCooldown = useRef(0);
+  const [translationUsage, setTranslationUsage] = useState<{
+    cacheHits: number;
+    joinedLookups: number;
+    executions: number;
+    prepared: number;
+    model: string | null;
+  }>();
   const requestId = useRef("");
   const audio = useRef<HTMLAudioElement | null>(null);
   const cache = useRef(new Map<string, ReadingTerm>());
@@ -489,10 +520,58 @@ function ReadingPage({
     .reduce((sum, c) => sum + c.count, 0);
   const total = reading.chapters.reduce((sum, c) => sum + c.count, 0);
   const paragraphs = reading.chapter!.paragraphs;
+  const savedCount = saved.length;
+
+  useEffect(() => {
+    if (!showDetails) return;
+    const request = new AbortController();
+    void api<NonNullable<typeof translationUsage>>(
+      `${endpoint}/translation`,
+      undefined,
+      "GET",
+      request.signal,
+    )
+      .then(setTranslationUsage)
+      .catch(() => {});
+    return () => request.abort();
+  }, [endpoint, showDetails]);
+
+  useEffect(() => {
+    if (!showWords || !savedCount) return;
+    const controller = new AbortController();
+    async function refresh() {
+      if (document.hidden) return;
+      try {
+        const statuses = await api<
+          { id: string; prepared: boolean; audio: boolean }[]
+        >(`${vocabulary}?preparation`, undefined, "GET", controller.signal);
+        const byId = new Map(statuses.map((status) => [status.id, status]));
+        if (!controller.signal.aborted)
+          setTerms((current) =>
+            current.map((term) => {
+              const status = byId.get(term.id);
+              return status
+                ? { ...term, prepared: status.prepared, audio: status.audio }
+                : term;
+            }),
+          );
+      } catch {
+        // Saved vocabulary remains usable while status refresh is unavailable.
+      }
+    }
+    void refresh();
+    const timer = setInterval(() => void refresh(), 4000);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+    };
+  }, [savedCount, showWords, vocabulary]);
 
   const close = useCallback(() => {
     lookupVersion.current++;
+    lookupRequest.current?.abort();
     audio.current?.pause();
+    foregroundLookup.current = false;
     setPanel(undefined);
   }, []);
   useEffect(() => {
@@ -502,6 +581,59 @@ function ReadingPage({
     window.addEventListener("keydown", keyboard);
     return () => window.removeEventListener("keydown", keyboard);
   }, [close]);
+
+  useEffect(() => {
+    if (!settings.upcomingTranslations) return;
+    let controller: AbortController | undefined;
+    let timer: ReturnType<typeof setTimeout>;
+    let runs = 0;
+    function schedule(delay: number) {
+      clearTimeout(timer);
+      if (!document.hidden && runs < 2)
+        timer = setTimeout(() => void prepare(), delay);
+    }
+    async function prepare() {
+      if (document.hidden || Date.now() < prefetchCooldown.current) return;
+      if (foregroundLookup.current) {
+        schedule(600);
+        return;
+      }
+      const request = new AbortController();
+      controller = request;
+      runs++;
+      try {
+        const state = await api<{
+          prepared: number;
+          total: number;
+          added: number;
+          pending: boolean;
+        }>(
+          `${endpoint}/translation`,
+          { chapter, paragraph: visibleParagraph },
+          "POST",
+          request.signal,
+        );
+        if (request.signal.aborted) return;
+        setTranslated(state);
+        if (state.added || state.pending) schedule(state.pending ? 2500 : 900);
+      } catch (error) {
+        if ((error as { status?: number }).status === 429)
+          prefetchCooldown.current = Date.now() + 300_000;
+        // Background translation can resume from the next reading position.
+      }
+    }
+    function visibility() {
+      controller?.abort();
+      schedule(700);
+    }
+    schedule(750);
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      controller?.abort();
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, [chapter, endpoint, settings.upcomingTranslations, visibleParagraph]);
 
   useEffect(() => {
     const root = article.current;
@@ -556,7 +688,12 @@ function ReadingPage({
             : offset / Math.max(1, paragraph.textContent?.length ?? 1))) /
           Math.max(1, total),
       );
-      if (!flush) setProgress(fraction);
+      if (!flush) {
+        setProgress(fraction);
+        setVisibleParagraph((current) =>
+          Math.abs(current - number) >= 5 ? number : current,
+        );
+      }
       const key = `${number}:${offset}:${fraction}`;
       if (previous === key) return;
       previous = key;
@@ -599,6 +736,7 @@ function ReadingPage({
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("pagehide", onHide);
       onHide();
+      lookupRequest.current?.abort();
       audio.current?.pause();
     };
   }, [
@@ -612,25 +750,56 @@ function ReadingPage({
     total,
   ]);
 
-  async function lookup(where: ReadingLocation, form: string, rect: DOMRect) {
+  async function lookup(
+    where: ReadingLocation,
+    form: string,
+    rect: DOMRect,
+    specific = false,
+  ) {
     const version = ++lookupVersion.current;
+    lookupRequest.current?.abort();
+    audio.current?.pause();
     const key = locationKey(where);
     const found = cache.current.get(key);
     if (found) {
+      foregroundLookup.current = false;
       setPanel({ where, form, rect, busy: false, term: found });
       return;
     }
-    setPanel({ where, form, rect, busy: true });
+    const request = new AbortController();
+    lookupRequest.current = request;
+    foregroundLookup.current = true;
+    setPanel({ where, form, rect, busy: true, specific });
     try {
       for (let i = 0; i < 30; i++) {
-        const data = await api<ReadingTerm | { pending: true }>(vocabulary, {
-          action: "lookup",
-          ...where,
-        });
+        const data = await api<
+          | ReadingTerm
+          | { pending: true }
+          | { sentenceTranslation: string | null }
+        >(
+          vocabulary,
+          {
+            action: "lookup",
+            specific,
+            ...where,
+          },
+          "POST",
+          request.signal,
+        );
         if (version !== lookupVersion.current) return;
         if ("id" in data) {
           cache.current.set(key, data);
           setPanel({ where, form, rect, busy: false, term: data });
+          return;
+        }
+        if ("sentenceTranslation" in data) {
+          setPanel({
+            where,
+            form,
+            rect,
+            busy: false,
+            sentenceTranslation: data.sentenceTranslation,
+          });
           return;
         }
         await new Promise((resolve) => setTimeout(resolve, 750));
@@ -645,8 +814,11 @@ function ReadingPage({
           form,
           rect,
           busy: false,
+          specific,
           error: (e as Error).message,
         });
+    } finally {
+      if (version === lookupVersion.current) foregroundLookup.current = false;
     }
   }
 
@@ -743,16 +915,44 @@ function ReadingPage({
   }
 
   async function pronounce(term: ReadingTerm) {
+    const version = lookupVersion.current;
     audio.current?.pause();
     setSpeaking(true);
     try {
-      const result = await api<{ url: string }>(vocabulary, {
-        action: "audio",
-        termId: term.id,
-      });
-      if (!audio.current) audio.current = new Audio();
-      audio.current.src = result.url;
-      await audio.current.play();
+      if (term.audio) {
+        if (!audio.current) audio.current = new Audio();
+        audio.current.src = `${vocabulary}?audio=${term.id}`;
+        await audio.current.play();
+        return;
+      }
+      for (let attempt = 0; attempt < 65; attempt++) {
+        const result = await api<{ url: string } | { pending: true }>(
+          vocabulary,
+          {
+            action: "audio",
+            termId: term.id,
+          },
+        );
+        if (version !== lookupVersion.current) return;
+        if ("url" in result) {
+          const ready = { ...term, audio: true };
+          cache.current.set(termKey(term), ready);
+          setPanel((current) =>
+            current?.term?.id === term.id
+              ? { ...current, term: ready }
+              : current,
+          );
+          if (!audio.current) audio.current = new Audio();
+          audio.current.src = result.url;
+          await audio.current.play();
+          return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 450));
+        if (version !== lookupVersion.current) return;
+      }
+      throw new Error(
+        "La pronunciación sigue en preparación. Vuelve a intentarlo.",
+      );
     } catch (e) {
       setNotice((e as Error).message);
     } finally {
@@ -836,6 +1036,18 @@ function ReadingPage({
           <progress max={1} value={progress} aria-label="Progreso de lectura" />
           <span>{Math.round(progress * 100)} %</span>
         </div>
+        {settings.upcomingTranslations &&
+          translated &&
+          translated.total > 0 && (
+            <p className="reader-term-meta reader-translation-progress">
+              Traducción del capítulo ·{" "}
+              {Math.min(
+                100,
+                Math.round((translated.prepared / translated.total) * 100),
+              )}{" "}
+              %
+            </p>
+          )}
       </header>
       {showSettings && (
         <section
@@ -871,6 +1083,16 @@ function ReadingPage({
             />{" "}
             Resaltar vocabulario
           </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={settings.upcomingTranslations}
+              onChange={(e) =>
+                setting("upcomingTranslations", e.target.checked)
+              }
+            />{" "}
+            Preparar traducciones mientras leo
+          </label>
         </section>
       )}
       <div className="reader-layout">
@@ -900,6 +1122,23 @@ function ReadingPage({
           </header>
           {showDetails && reading.metadata && (
             <section className="panel reader-metadata">
+              {translationUsage && (
+                <details>
+                  <summary>Traducción y consumo</summary>
+                  <p>
+                    {translationUsage.prepared} oraciones preparadas ·{" "}
+                    {translationUsage.cacheHits} consultas en caché
+                  </p>
+                  <p>
+                    {translationUsage.executions} ejecuciones ·{" "}
+                    {translationUsage.joinedLookups} solicitudes agrupadas
+                  </p>
+                  <p>
+                    Modelo: {translationUsage.model ?? "No disponible"} ·
+                    Tokens: No disponible
+                  </p>
+                </details>
+              )}
               <strong>
                 {reading.metadata.coverage === "SUCCESS"
                   ? "Cobertura completa del texto recuperado"
@@ -1043,13 +1282,23 @@ function ReadingPage({
             </div>
             {saved.length ? (
               <>
+                <p className="reader-term-meta">
+                  {saved.length} selecciones ·{" "}
+                  {saved.filter((term) => term.prepared).length} tarjetas
+                  preparadas
+                </p>
                 <ul>
                   {saved.map((term) => (
                     <li key={term.id}>
                       <strong lang="en">
                         {term.resolution?.lemma ?? term.form}
                       </strong>
-                      <small>{labels[term.status]}</small>
+                      <small>
+                        {term.prepared
+                          ? "Preparada para el mazo"
+                          : labels[term.status]}
+                        {term.ipa && ` · /${term.ipa.replaceAll("/", "")}/`}
+                      </small>
                       <form
                         onSubmit={(event) => {
                           event.preventDefault();
@@ -1176,9 +1425,29 @@ function ReadingPage({
               </p>
               <button
                 className="secondary"
-                onClick={() => void lookup(panel.where, panel.form, panel.rect)}
+                onClick={() =>
+                  void lookup(
+                    panel.where,
+                    panel.form,
+                    panel.rect,
+                    panel.specific,
+                  )
+                }
               >
                 Reintentar
+              </button>
+            </>
+          )}
+          {panel.sentenceTranslation !== undefined && (
+            <>
+              {panel.sentenceTranslation && <p>{panel.sentenceTranslation}</p>}
+              <button
+                className="secondary compact"
+                onClick={() =>
+                  void lookup(panel.where, panel.form, panel.rect, true)
+                }
+              >
+                Consultar este significado
               </button>
             </>
           )}
@@ -1193,7 +1462,10 @@ function ReadingPage({
               <p className="reader-meaning">
                 {panel.term.meaning ?? panel.term.resolution.meaning}
               </p>
-              <p>{panel.term.resolution.translation}</p>
+              <details>
+                <summary>Traducción de la oración</summary>
+                <p>{panel.term.resolution.translation}</p>
+              </details>
               {panel.term.resolution.expression && (
                 <button
                   type="button"

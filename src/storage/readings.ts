@@ -228,6 +228,11 @@ type LookupRow = {
   quote_offset: number;
   resolution: (ReaderResolution & { senseKey: string; ipa?: string }) | null;
   audio_key: string | null;
+  audio_failed?: boolean;
+  audio_priority?: boolean;
+  audio_requested_at?: Date;
+  prepared?: boolean;
+  prepared_entry?: Record<string, unknown>;
   status?: ReadingTerm["status"];
   meaning?: string;
   lease_token?: string;
@@ -249,6 +254,7 @@ function termRow(row: LookupRow): ReadingTerm {
     status: row.status ?? "consulted",
     meaning: row.meaning,
     audio: Boolean(row.audio_key),
+    prepared: row.prepared,
   };
 }
 
@@ -267,7 +273,7 @@ export async function getReading(
   await materialize(owner, row);
   const number = chapter ?? row.position_chapter;
   const { rows: terms } = await database().query<LookupRow>(
-    `SELECT l.*,s.meaning, CASE
+    `SELECT l.*,s.meaning,s.prepared_entry IS NOT NULL AS prepared, CASE
        WHEN v.status='known' THEN 'known' WHEN d.card_id IS NOT NULL THEN 'learning'
        WHEN s.lookup_id IS NOT NULL THEN 'saved' ELSE 'consulted' END AS status
     FROM vokai_reader_lookup l
@@ -365,7 +371,7 @@ export async function claimReadingLookup(
   const {
     rows: [cached],
   } = await database().query<LookupRow>(
-    `SELECT l.*,s.meaning,CASE WHEN s.lookup_id IS NOT NULL THEN 'saved' WHEN v.status='known' THEN 'known' ELSE 'consulted' END AS status
+    `SELECT l.*,s.meaning,s.prepared_entry IS NOT NULL AS prepared,CASE WHEN s.lookup_id IS NOT NULL THEN 'saved' WHEN v.status='known' THEN 'known' ELSE 'consulted' END AS status
     FROM vokai_reader_lookup l LEFT JOIN vokai_reading_selection s ON s.owner_id=l.owner_id AND s.reading_id=l.reading_id AND s.lookup_id=l.id
     LEFT JOIN vokai_personal_vocabulary v ON v.owner_id=l.owner_id AND v.sense_key=l.resolution->>'senseKey'
     WHERE l.owner_id=$1 AND l.reading_id=$2 AND l.chapter=$3 AND l.paragraph=$4 AND l.start_offset=$5 AND l.end_offset=$6`,
@@ -419,13 +425,6 @@ export async function lookupForAudio(
   return row;
 }
 
-export async function storeReaderAudio(owner: string, id: string, key: string) {
-  await database().query(
-    "UPDATE vokai_reader_lookup SET audio_key=$3 WHERE owner_id=$1 AND id=$2",
-    [owner, id, key],
-  );
-}
-
 export async function updateReadingTerm(
   owner: string,
   reading: string,
@@ -453,14 +452,26 @@ export async function updateReadingTerm(
       const {
         rows: [selection],
       } = await client.query<{ meaning: string }>(
-        `INSERT INTO vokai_reading_selection(owner_id,reading_id,sense_key,lookup_id,meaning)
-      VALUES($1,$2,$3,$4,coalesce($5,$6))
+        `INSERT INTO vokai_reading_selection(owner_id,reading_id,sense_key,lookup_id,meaning,prep_after)
+      VALUES($1,$2,$3,$4,coalesce($5,$6),now()+interval '12 seconds')
       ON CONFLICT(owner_id,reading_id,sense_key) DO UPDATE SET
-        lookup_id=excluded.lookup_id,meaning=coalesce($5,vokai_reading_selection.meaning)
+        lookup_id=excluded.lookup_id,meaning=coalesce($5,vokai_reading_selection.meaning),
+        prep_after=CASE WHEN vokai_reading_selection.lookup_id=excluded.lookup_id
+          AND ($5 IS NULL OR $5=vokai_reading_selection.meaning) AND vokai_reading_selection.prepared_entry IS NOT NULL
+          THEN NULL ELSE excluded.prep_after END,
+        prep_token=NULL,
+        prepared_entry=CASE WHEN vokai_reading_selection.lookup_id=excluded.lookup_id
+          AND ($5 IS NULL OR $5=vokai_reading_selection.meaning) THEN vokai_reading_selection.prepared_entry END
       RETURNING meaning`,
         [owner, reading, key, id, meaning ?? null, resolution.meaning],
       );
       savedMeaning = selection.meaning;
+      await client.query(
+        `UPDATE vokai_reader_lookup
+         SET audio_requested_at=coalesce(audio_requested_at,now()),audio_failed=false
+         WHERE owner_id=$1 AND id=$2 AND audio_key IS NULL`,
+        [owner, id],
+      );
     } else
       await client.query(
         "DELETE FROM vokai_reading_selection WHERE owner_id=$1 AND reading_id=$2 AND sense_key=$3",
@@ -545,7 +556,7 @@ export async function prepareReadingDeck(
       return;
     }
     const { rows: entries } = await client.query<LookupRow>(
-      `SELECT l.*,s.meaning FROM vokai_reading_selection s JOIN vokai_reader_lookup l ON l.owner_id=s.owner_id AND l.id=s.lookup_id
+      `SELECT l.*,s.meaning,s.prepared_entry FROM vokai_reading_selection s JOIN vokai_reader_lookup l ON l.owner_id=s.owner_id AND l.id=s.lookup_id
       WHERE s.owner_id=$1 AND s.reading_id=$2 ORDER BY s.created_at,s.sense_key LIMIT 101`,
       [owner, reading],
     );
@@ -602,6 +613,11 @@ export async function prepareReadingDeck(
         paragraph: entry.paragraph,
         offset: entry.start_offset,
         sentenceOffset: start - s.start,
+        preparedEntry: entry.prepared_entry ?? undefined,
+        preparedWordAudio:
+          voice === "af_heart" && entry.audio_requested_at
+            ? (entry.audio_key ?? undefined)
+            : undefined,
       };
     }
     if (plan.candidates.length !== entries.length) {

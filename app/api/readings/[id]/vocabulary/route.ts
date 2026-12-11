@@ -14,16 +14,28 @@ import {
   finishReadingLookup,
   lookupForAudio,
   prepareReadingDeck,
-  storeReaderAudio,
   updateReadingTerm,
 } from "../../../../../src/storage/readings";
 import { resolveReadingTerm } from "../../../../../src/workflow/reading-lookup";
-import { renderSpeech } from "../../../../../src/providers/kokoro";
 import { readMedia } from "../../../../../src/storage/media";
+import {
+  readPreparedSentence,
+  recordReaderCacheEvent,
+} from "../../../../../src/storage/reader-translation";
+import { prepareReaderWindow } from "../../../../../src/workflow/reader-prefetch";
+import { alignedResolution } from "../../../../../src/domain/reader-translation";
+import { resolveWordPhonetics } from "../../../../../src/domain/phonetics";
+import {
+  enqueueReaderAudio,
+  readerPreparationStatus,
+} from "../../../../../src/storage/reader-preparation";
 
 type Context = { params: Promise<{ id: string }> };
 const action = z.discriminatedUnion("action", [
-  locationSchema.extend({ action: z.literal("lookup") }),
+  locationSchema.extend({
+    action: z.literal("lookup"),
+    specific: z.boolean().optional(),
+  }),
   z.object({
     action: z.enum(["save", "known", "remove"]),
     termId: z.uuid(),
@@ -67,20 +79,10 @@ export async function POST(request: Request, { params }: Context) {
       const term = await lookupForAudio(owner, id, body.termId);
       if (!term?.resolution) return fail("Consulta no encontrada.", 404);
       if (!term.audio_key) {
-        const key = await renderSpeech(
-          term.form,
-          { voice: "af_heart", speed: 1 },
-          AbortSignal.any([request.signal, AbortSignal.timeout(30_000)]),
-          {
-            targetWord: term.form,
-            partOfSpeech: term.resolution.partOfSpeech,
-            gloss: term.resolution.gloss,
-            sourceSentence: term.quote,
-          },
-        );
-        if (!key)
+        if (term.audio_failed)
           return fail("Kokoro no pudo preparar esta pronunciación.", 422);
-        await storeReaderAudio(owner, term.id, key);
+        if (!term.audio_priority) await enqueueReaderAudio(owner, id, term.id);
+        return Response.json({ pending: true }, { status: 202 });
       }
       return Response.json({
         url: `/api/readings/${id}/vocabulary?audio=${term.id}`,
@@ -99,11 +101,61 @@ export async function POST(request: Request, { params }: Context) {
     const claimed = await claimReadingLookup(owner, id, body);
     if (!claimed)
       return fail("Selecciona una palabra o una expresión de la lectura.");
-    if (claimed.term.resolution) return Response.json(claimed.term);
-    if (!claimed.token)
+    if (claimed.term.resolution) {
+      await recordReaderCacheEvent(owner, id).catch(() => {});
+      return Response.json(claimed.term);
+    }
+    if (!claimed.token) {
+      await recordReaderCacheEvent(owner, id, true).catch(() => {});
       return Response.json({ pending: true }, { status: 202 });
+    }
     const { term, token } = claimed;
+    const scope = { owner, reading: id, chapter: body.chapter };
     try {
+      if (!body.specific) {
+        let sentence = await readPreparedSentence(scope, body);
+        if (sentence) await recordReaderCacheEvent(owner, id).catch(() => {});
+        let pending = false;
+        if (!sentence) {
+          const progress = await prepareReaderWindow(
+            scope,
+            body.paragraph,
+            AbortSignal.any([request.signal, AbortSignal.timeout(16_000)]),
+            body.start,
+          );
+          pending = Boolean(progress?.pending);
+          sentence = await readPreparedSentence(scope, body);
+        }
+        const alignment =
+          sentence?.text === term.quote && sentence.start === term.offset
+            ? alignedResolution(sentence, sentence.result, body)
+            : undefined;
+        const pronunciation = alignment
+          ? resolveWordPhonetics({
+              word: term.form,
+              lemma: alignment.lemma,
+              partOfSpeech: alignment.partOfSpeech,
+              gloss: alignment.gloss,
+              evidenceText: term.quote,
+              accent: "en-US",
+            })
+          : undefined;
+        const ready = await finishReadingLookup(
+          owner,
+          term.id,
+          token,
+          alignment,
+          pronunciation?.ipa,
+        );
+        if (ready?.resolution) return Response.json(ready);
+        if (sentence)
+          return Response.json({
+            sentenceTranslation: sentence.result.translation,
+          });
+        return pending
+          ? Response.json({ pending: true }, { status: 202 })
+          : Response.json({ sentenceTranslation: null });
+      }
       const provider = await pilotLanguageModel(
         owner,
         { lookupId: term.id, operation: "reader_lookup" },
@@ -141,12 +193,16 @@ export async function POST(request: Request, { params }: Context) {
 export async function GET(request: Request, { params }: Context) {
   const owner = await currentOwner(),
     { id } = await params;
-  const audio = z
-    .uuid()
-    .safeParse(new URL(request.url).searchParams.get("audio"));
-  if (!owner || !audio.success || !z.uuid().safeParse(id).success)
+  const query = new URL(request.url).searchParams;
+  const audio = z.uuid().safeParse(query.get("audio"));
+  if (!owner || !z.uuid().safeParse(id).success)
     return fail("Audio no disponible.", 404);
   try {
+    if (query.has("preparation"))
+      return Response.json(await readerPreparationStatus(owner, id), {
+        headers: { "Cache-Control": "private, no-store" },
+      });
+    if (!audio.success) return fail("Audio no disponible.", 404);
     const term = await lookupForAudio(owner, id, audio.data);
     const media = term?.audio_key ? await readMedia(term.audio_key) : undefined;
     return media
