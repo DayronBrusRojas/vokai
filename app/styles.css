@@ -2105,15 +2105,19 @@ footer {
 }
 @media (max-width: 520px) {
   .header-inner {
-    flex-wrap: wrap;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0;
   }
+  .header-inner .logo {
+    min-height: 44px;
+  }
   .header-inner nav {
-    width: 100%;
+    flex-wrap: wrap;
     justify-content: space-between;
     gap: 0.3rem;
   }
   .header-inner nav button {
+    min-height: 44px;
     padding-inline: 0.1rem;
     font-size: 0.76rem;
   }
