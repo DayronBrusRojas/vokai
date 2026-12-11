@@ -4,6 +4,7 @@ import type {
   ImageAsset,
   VisualDirection,
 } from "./contracts.ts";
+import type { ExecutionOutcome } from "./agent-usage.ts";
 
 export type Capability =
   | "structuredOutput"
@@ -26,6 +27,12 @@ export interface Provider {
 }
 
 export interface LanguageModelProvider extends Provider {
+  readonly combinedLearning?: boolean;
+  modelName?(): string | undefined;
+  trackAttempt?(
+    outputSchema: Record<string, unknown>,
+    retry: boolean,
+  ): Promise<(outcome: ExecutionOutcome) => Promise<void>>;
   generate(
     input: {
       instructions: string;

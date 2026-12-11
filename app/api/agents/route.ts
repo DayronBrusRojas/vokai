@@ -7,6 +7,7 @@ import {
   pilotCall,
   pilotRequestAllowed,
   type PilotAttempt,
+  type PilotQuota,
 } from "../../../src/agents/pilot";
 import { AgentFailure } from "../../../src/domain/agent-runtime";
 import { currentOwner, fail } from "../../../src/http/session";
@@ -16,6 +17,11 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("connect") }),
   z.object({ action: z.literal("check") }),
   z.object({ action: z.literal("attach") }),
+  z.object({ action: z.literal("quota") }),
+  z.object({
+    action: z.literal("preference"),
+    mode: z.enum(["fast", "balanced", "advanced"]),
+  }),
   z.object({
     action: z.literal("rename"),
     name: z.string().trim().min(1).max(60),
@@ -102,6 +108,18 @@ export async function POST(request: Request) {
         await database().query(
           "UPDATE vokai_agent_pilot SET name=$2 WHERE owner_id=$1 AND provider='antigravity' AND attached",
           [owner, action.name],
+        );
+        break;
+      case "quota":
+        if (!account.attached || !account.verified)
+          return fail("Comprueba la conexión de Antigravity.", 409);
+        return result({ quota: await pilotCall<PilotQuota>("/quota", "POST") });
+      case "preference":
+        if (!account.attached)
+          return fail("Conecta Antigravity para elegir el modo.", 409);
+        await database().query(
+          "UPDATE vokai_agent_pilot SET reasoning_mode=$2 WHERE owner_id=$1 AND provider='antigravity' AND attached",
+          [owner, action.mode],
         );
         break;
       case "disconnect":

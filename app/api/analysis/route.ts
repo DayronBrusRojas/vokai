@@ -16,6 +16,7 @@ const input = z.object({
     .trim()
     .pipe(z.url({ protocol: /^https$/ }).max(2048)),
   level: requestSchema.shape.level,
+  refresh: z.boolean().optional(),
 });
 
 export async function POST(request: Request) {
@@ -35,7 +36,12 @@ export async function POST(request: Request) {
   try {
     const owner = (await currentOwner(true))!;
     await pilotLanguageModel(owner);
-    const id = await queueAnalysis(owner, url.href, parsed.data.level);
+    const id = await queueAnalysis(
+      owner,
+      url.href,
+      parsed.data.level,
+      parsed.data.refresh,
+    );
     return id
       ? Response.json({ id }, { status: 202 })
       : fail("Ya hay otro análisis en curso en este espacio.", 409);
@@ -50,7 +56,7 @@ export async function GET(request: Request) {
   const owner = await currentOwner();
   if (!id.success || !owner) return fail("Análisis no encontrado.", 404);
   try {
-    const analysis = await getAnalysis(owner, id.data);
+    const analysis = await getAnalysis(owner, id.data, true);
     return analysis
       ? Response.json(analysis)
       : fail("Análisis no encontrado.", 404);

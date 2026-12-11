@@ -7,6 +7,10 @@ export const accessStates = {
     "Puedes estudiar la parte disponible. La cobertura del capítulo es parcial.",
   ACCESS_RESTRICTED:
     "El sitio restringe el acceso automático a este contenido.",
+  HTTP_FORBIDDEN:
+    "La página denegó el acceso (HTTP 403). Puedes pegar el texto.",
+  HTTP_RATE_LIMITED:
+    "La página recibió demasiadas solicitudes (HTTP 429). Espera o pega el texto.",
   LOGIN_REQUIRED:
     "La página solicita iniciar sesión para consultar el contenido.",
   JAVASCRIPT_REQUIRED: "La página necesita JavaScript para mostrar el texto.",
@@ -15,7 +19,9 @@ export const accessStates = {
   UNSUPPORTED_CONTENT: "La dirección o el tipo de contenido no es compatible.",
   LANGUAGE_MISMATCH: "El contenido detectado no está principalmente en inglés.",
   NETWORK_ERROR: "No pudimos conectar con la página.",
-  TIMEOUT: "La página o el proveedor tardó demasiado en responder.",
+  TIMEOUT: "El análisis superó el tiempo de espera.",
+  EXTRACTION_ERROR:
+    "Se descargó la página, pero no pudimos extraer su lectura.",
   UNCERTAIN_EXTRACTION:
     "No pudimos confirmar qué parte de la página sirve para estudiar.",
 } as const;
@@ -25,9 +31,13 @@ export const isUsable = (state: AccessState) =>
   state === "SUCCESS" || state === "PARTIAL_CONTENT";
 export const analysisStages = {
   queued: "Análisis en espera",
-  extracting: "Recuperando y limpiando la página",
-  classifying: "Identificando el contenido principal",
-  mining: "Buscando vocabulario en contexto",
+  connecting: "Conectando con la página",
+  downloading: "Descargando el contenido",
+  extracting: "Identificando el texto principal",
+  language: "Analizando el idioma",
+  classifying: "Confirmando la narración y excluyendo otros bloques",
+  mining: "Identificando vocabulario y estimando su dificultad",
+  preview: "Preparando la vista previa",
   done: "Análisis terminado",
 } as const;
 export type AnalysisStage = keyof typeof analysisStages;
@@ -58,6 +68,19 @@ export const candidateSchema = z.object({
   form: z.string().min(1).max(70),
   sentenceId: z.string().min(1).max(15),
   senseHint: z.string().trim().min(1).max(100).optional(),
+  cefr: z.enum(["A1", "A2", "B1", "B2", "C1", "C2"]).optional(),
+  category: z
+    .enum([
+      "noun",
+      "verb",
+      "adjective",
+      "adverb",
+      "phrasal",
+      "idiom",
+      "abstract",
+      "other",
+    ])
+    .optional(),
 });
 export type DocumentCandidate = z.infer<typeof candidateSchema>;
 
@@ -85,6 +108,9 @@ export interface AnalyzedDocument {
   attributions?: string[];
   language?: string;
   recoveredWords?: number;
+  paragraphs?: number;
+  excludedBlocks?: number;
+  paragraphEvidence?: { blockId: string; start: number; end: number }[];
   warnings: string[];
   text: string;
   stats: ReturnType<typeof passageStats>;
@@ -102,6 +128,8 @@ export interface AnalyzedDocument {
 export type AnalysisView = {
   id: string;
   stage: AnalysisStage;
+  startedAt?: string;
+  knownLemmas?: string[];
   result?: AnalyzedDocument;
 };
 

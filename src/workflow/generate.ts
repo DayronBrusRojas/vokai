@@ -55,11 +55,14 @@ export function runStructured<T extends z.ZodType>(
   instructions: string,
   data: unknown,
   signal: AbortSignal,
+  outputSchema?: Record<string, unknown>,
 ) {
   return runValidated(provider, schema, instructions, data, signal, {
     allowExistingPlan: isAuthorizedPilotProvider(provider),
     alternatives: [],
     authorizedFallbackIds: [],
+    outputSchema,
+    maxAttempts: outputSchema ? 1 : undefined,
   });
 }
 
@@ -122,6 +125,20 @@ const translationsSchema = z.object({
     .max(4),
 });
 
+const combinedSchema = z.object({
+  entries: z
+    .array(
+      meaningsSchema.shape.entries.element.extend(
+        translationsSchema.shape.entries.element.shape,
+      ),
+    )
+    .max(5),
+});
+const combinedEnvelope = z.object({ entries: z.array(z.unknown()).max(8) });
+const combinedOutputSchema = z.toJSONSchema(combinedSchema, {
+  target: "draft-07",
+});
+
 const noLabel = { origin: "unknown" } as const;
 const estimateLabel = (value: string) =>
   value === "unknown"
@@ -155,19 +172,19 @@ export async function mineVocabulary(
       "Choose up to limit useful entries in pedagogical order. lemma MUST be the canonical lowercase base dictionary form (e.g. peer, whisper, draw, give up, hinge, NOT peered/whispered/drawn/gave up/hinges), while form is the exact substring in the sentence. Prefer a varied list. Do not repeat the same lemma and meaning across different sentences. Repeat a lemma only if its meaning is clearly different. Reject personal and translator names, navigation, ads, invented identifiers, and candidates absent from the selected citation. Prefer useful phrasal verbs, idioms and collocations; useful literary vocabulary is welcome. Return fewer than the limit if appropriate.",
       ...(documentPreview
         ? [
-            "Supply senseHint for each candidate as a brief English phrase explaining its contextual meaning. Use the same hint for equivalent meanings.",
+            "Supply senseHint as a brief English phrase for the exact contextual meaning. Use the same hint for equivalent meanings. Estimate cefr and identify the closest category. Omit a label when uncertain.",
           ]
         : []),
     ].join("\n"),
     {
       level: level,
       limit: limit,
+      documentPreview,
       sentences: sentences.map(({ id, text }) => ({ id, text })),
     },
     signal,
   );
   const unique = new Map<string, DocumentCandidate>();
-  const hintedSenses = new Map<string, Set<string>>();
   for (const candidate of result.candidates) {
     const lemma = candidate.lemma.toLowerCase().trim();
     const item = { ...candidate, lemma };
@@ -175,37 +192,36 @@ export async function mineVocabulary(
       lemma &&
       byId.get(candidate.sentenceId)?.text.includes(candidate.form)
     ) {
-      if (documentPreview) {
-        const hint =
-          candidate.senseHint
-            ?.toLowerCase()
-            .replace(/[^\p{L}\p{N}]+/gu, " ")
-            .trim() ?? "";
-        const seen = hintedSenses.get(lemma) ?? new Set<string>();
-        if (seen.size && (!hint || seen.has("") || seen.has(hint))) continue;
-        seen.add(hint);
-        hintedSenses.set(lemma, seen);
-      }
       unique.set(candidateKey(item), item);
     }
   }
   return [...unique.values()].slice(0, limit);
 }
 
-async function minePassage(
+export async function minePassage(
   provider: LanguageModelProvider,
   sentences: ReturnType<typeof normalizePassage>["sentences"],
   level: DeckInput["level"],
   limit: number,
   signal: AbortSignal,
+  documentPreview = false,
+  onBatch?: (candidates: DocumentCandidate[]) => void,
 ) {
   if (
     limit <= 12 &&
     sentences.reduce((size, sentence) => size + sentence.text.length, 0) <= 6800
   ) {
-    return mineVocabulary(provider, sentences, level, limit, signal);
+    return mineVocabulary(
+      provider,
+      sentences,
+      level,
+      limit,
+      signal,
+      documentPreview,
+    );
   }
   const selected: DocumentCandidate[] = [];
+  const hintedSenses = new Map<string, Set<string>>();
   let offset = 0;
   while (offset < sentences.length && selected.length < limit) {
     const group: typeof sentences = [];
@@ -219,15 +235,29 @@ async function minePassage(
       group.push(sentence);
       size += sentence.text.length;
     }
-    selected.push(
-      ...(await mineVocabulary(
-        provider,
-        group,
-        level,
-        Math.min(12, limit - selected.length),
-        signal,
-      )),
+    const candidates = await mineVocabulary(
+      provider,
+      group,
+      level,
+      Math.min(12, limit - selected.length),
+      signal,
+      documentPreview,
     );
+    for (const candidate of candidates) {
+      if (documentPreview) {
+        const hint =
+          candidate.senseHint
+            ?.toLowerCase()
+            .replace(/[^\p{L}\p{N}]+/gu, " ")
+            .trim() ?? "";
+        const seen = hintedSenses.get(candidate.lemma) ?? new Set<string>();
+        if (seen.size && (!hint || seen.has("") || seen.has(hint))) continue;
+        seen.add(hint);
+        hintedSenses.set(candidate.lemma, seen);
+      }
+      selected.push(candidate);
+    }
+    onBatch?.([...selected]);
   }
   return selected;
 }
@@ -236,6 +266,8 @@ export interface GenerateHooks {
   analysis?: AnalyzedDocument;
   destinationCards?: StudyCard[];
   existingCards?: StudyCard[];
+  previousMetrics?: DeckMetrics;
+  retryCandidates?: string[];
   plan?: GenerationPlan;
   savePlan?: (plan: GenerationPlan) => Promise<void>;
   getApprovedVisual?: (senseId: string) => Promise<ImageAsset | undefined>;
@@ -250,7 +282,7 @@ export interface GenerateHooks {
 
 export async function generateDeck(
   input: DeckInput,
-  report: (
+  persist: (
     stage: Stage,
     progress?: DeckProgress,
     cards?: StudyCard[],
@@ -259,6 +291,17 @@ export async function generateDeck(
   signal: AbortSignal,
   hooks?: GenerateHooks,
 ) {
+  let updates = Promise.resolve();
+  function report(
+    stage: Stage,
+    progress?: DeckProgress,
+    cards?: StudyCard[],
+    sourceUrl?: string | null,
+  ) {
+    const snapshot = cards && structuredClone(cards);
+    updates = updates.then(() => persist(stage, progress, snapshot, sourceUrl));
+    return updates;
+  }
   const overallStarted = performance.now();
   const warnings: string[] = [];
   const existingCards = [...(hooks?.existingCards ?? [])];
@@ -267,9 +310,9 @@ export async function generateDeck(
   let knownSenses = 0;
   const provider = hooks?.languageModel;
   if (!provider) throw new AgentFailure("session");
+  const combinedLearning = provider.combinedLearning;
   const activeProviders = {
     providerId: provider.id,
-    model: provider.id,
     vision: hooks?.vision,
     imageGenerator: hooks?.imageGenerator,
   };
@@ -302,13 +345,14 @@ export async function generateDeck(
   }
 
   const metrics: DeckMetrics = {
-    extractMs: 0,
-    miningMs: 0,
-    llmEnrichMs: 0,
-    translationMs: 0,
-    phoneticsMs: 0,
-    imageMs: 0,
-    audioMs: 0,
+    extractMs: hooks?.previousMetrics?.extractMs ?? 0,
+    miningMs: hooks?.previousMetrics?.miningMs ?? 0,
+    llmEnrichMs: hooks?.previousMetrics?.llmEnrichMs ?? 0,
+    translationMs: hooks?.previousMetrics?.translationMs ?? 0,
+    phoneticsMs: hooks?.previousMetrics?.phoneticsMs ?? 0,
+    imageMs: hooks?.previousMetrics?.imageMs ?? 0,
+    audioMs: hooks?.previousMetrics?.audioMs ?? 0,
+    timeToFirstCardMs: hooks?.previousMetrics?.timeToFirstCardMs,
     cardsCompleted: existingCards.length,
     audiosGenerated: existingCards.reduce(
       (sum, card) => sum + (card.audio?.length ?? 0),
@@ -318,10 +362,10 @@ export async function generateDeck(
       .length,
     visualMetrics,
     providerId: activeProviders.providerId,
-    model: activeProviders.model,
     warnings,
   };
 
+  const failedCandidates = new Set(hooks?.previousMetrics?.failedCandidateKeys);
   const makeProgress = (done: number, total: number): DeckProgress => {
     const attached = metrics.imagesFound;
     const eligible =
@@ -338,7 +382,17 @@ export async function generateDeck(
       audiosGenerated: metrics.audiosGenerated,
       imagesFound: metrics.imagesFound,
       warnings: [...warnings],
-      metrics: { ...metrics, visualMetrics: { ...visualMetrics } },
+      retryCandidates: hooks?.retryCandidates,
+      metrics: {
+        ...metrics,
+        model: provider.modelName?.(),
+        recoverableCards: failedCandidates.size,
+        failedCandidateKeys: [...failedCandidates],
+        totalMs:
+          (hooks?.previousMetrics?.totalMs ?? 0) +
+          Math.round(performance.now() - overallStarted),
+        visualMetrics: { ...visualMetrics },
+      },
     };
   };
 
@@ -374,7 +428,8 @@ export async function generateDeck(
       "El texto necesita al menos una oración de hasta 600 caracteres.",
     );
   }
-  metrics.extractMs = Math.round(performance.now() - extractStart);
+  metrics.extractMs =
+    (metrics.extractMs ?? 0) + Math.round(performance.now() - extractStart);
 
   await report(
     "mining",
@@ -387,11 +442,14 @@ export async function generateDeck(
   const selected =
     hooks?.plan?.candidates ??
     (prepared
-      ? prepared.candidates.filter(
-          (item) =>
-            !input.selectedCandidates ||
-            input.selectedCandidates.includes(candidateKey(item)),
-        )
+      ? input.selectedCandidates
+        ? input.selectedCandidates.flatMap((key) => {
+            const candidate = prepared.candidates.find(
+              (item) => candidateKey(item) === key,
+            );
+            return candidate ? [candidate] : [];
+          })
+        : prepared.candidates
       : await minePassage(
           provider,
           sentences,
@@ -399,8 +457,9 @@ export async function generateDeck(
           input.maxCards,
           signal,
         ));
-  metrics.miningMs =
-    prepared || hooks?.plan ? 0 : Math.round(performance.now() - miningStart);
+  if (!prepared && !hooks?.plan)
+    metrics.miningMs =
+      (metrics.miningMs ?? 0) + Math.round(performance.now() - miningStart);
   if (!hooks?.plan && selected.length)
     await hooks?.savePlan?.({
       text: passage.text,
@@ -418,6 +477,11 @@ export async function generateDeck(
     })
     .slice(0, input.maxCards);
 
+  metrics.candidatesSelected = unique.length;
+  metrics.meaningsValidated = existingCards.length;
+  metrics.translationsValidated = existingCards.length;
+  metrics.phoneticsResolved = existingCards.length;
+
   if (!unique.length) {
     throw new Error(
       "No encontramos vocabulario con una cita válida. Prueba otro fragmento.",
@@ -428,7 +492,15 @@ export async function generateDeck(
   const remaining = unique
     .filter(
       (item) =>
+        !hooks?.retryCandidates ||
+        hooks.retryCandidates.includes(candidateKey(item)),
+    )
+    .filter(
+      (item) =>
         !existingCards.some((card) => {
+          if (card.generationCandidateKey) {
+            return card.generationCandidateKey === candidateKey(item);
+          }
           if (card.lemma.toLowerCase() !== item.lemma.toLowerCase()) {
             return false;
           }
@@ -441,7 +513,11 @@ export async function generateDeck(
           );
         }),
     )
-    .slice(0, Math.max(0, input.maxCards - existingCards.length));
+    .slice(
+      0,
+      hooks?.retryCandidates?.length ??
+        Math.max(0, input.maxCards - existingCards.length),
+    );
 
   const enrichmentPrompts = await loadPromptsV2([
     "context",
@@ -455,11 +531,20 @@ export async function generateDeck(
   // Use a smaller first batch (2 cards) so the first validated cards publish quickly.
   const batches: (typeof remaining)[] = [];
   if (remaining.length) {
+    const batchSize = provider.combinedLearning ? 5 : 3;
     const firstSize =
-      existingCards.length === 0 && remaining.length > 2 ? 2 : 3;
+      !provider.combinedLearning &&
+      existingCards.length === 0 &&
+      remaining.length > 2
+        ? 2
+        : batchSize;
     batches.push(remaining.slice(0, firstSize));
-    for (let offset = firstSize; offset < remaining.length; offset += 3) {
-      batches.push(remaining.slice(offset, offset + 3));
+    for (
+      let offset = firstSize;
+      offset < remaining.length;
+      offset += batchSize
+    ) {
+      batches.push(remaining.slice(offset, offset + batchSize));
     }
   }
 
@@ -712,370 +797,466 @@ export async function generateDeck(
       card.mediaCheckpoint &&
       (!card.mediaCheckpoint.image || !card.mediaCheckpoint.audio),
   );
-  if (unfinished.length) await completeMedia(unfinished);
+  const media = new Array<Promise<void>>();
+  let mediaTail = Promise.resolve();
+  function queueMedia(batch: StudyCard[]) {
+    mediaTail = mediaTail.then(() => completeMedia(batch));
+    void mediaTail.catch(() => {});
+    media.push(mediaTail);
+  }
+  if (unfinished.length) queueMedia(unfinished);
 
-  for (let batchIndex = 0; batchIndex < batches.length; batchIndex++) {
-    const batch = batches[batchIndex];
-    await report("enriching", makeProgress(processedCount, totalCandidates));
+  try {
+    for (let batchIndex = 0; batchIndex < batches.length; batchIndex++) {
+      const batch = batches[batchIndex];
+      await report("enriching", makeProgress(processedCount, totalCandidates));
 
-    const enrichStart = performance.now();
-    const batchInputs = batch.map((item, index) => {
-      const cmu = lookupCmuVariants(item.form);
-      const phoneticOptions =
-        cmu.length > 1
-          ? cmu.map((entry, idx) => {
-              const rendered = arpabetToPhonetics(
-                entry.arpabet,
-                entry.entryKey,
-              );
-              return { variant: idx + 1, ipa: rendered.ipa };
-            })
-          : undefined;
-      return {
-        candidate: index + 1,
-        lemma: item.lemma,
-        form: item.form,
-        sentence: item.sentence.text,
-        ...(phoneticOptions ? { phoneticOptions } : {}),
-      };
-    });
-
-    let result: z.infer<typeof meaningsSchema>;
-    try {
-      result = await runStructured(
-        provider,
-        meaningsSchema,
-        [
-          COMMON_SYSTEM_PROMPT,
-          ...enrichmentPrompts,
-          "Work ONLY in English in this pass. Return one entry per numbered candidate. Choose visualStrategy ('search' for concrete recognizable nouns/objects/places/animals, 'generate' for verbs/actions/emotions/abstract concepts/phrasal verbs/idioms, 'none' for purely grammatical items). Describe the exact contextual meaning in visualDescription & generationPrompt (no text/watermarks inside illustrations), list requiredVisualElements and avoidTerms/forbiddenAssociations excluding unrelated props from the source sentence.",
-        ].join("\n"),
-        { level: input.level, candidates: batchInputs },
-        signal,
-      );
-    } catch (error) {
-      if (
-        !(error instanceof AgentFailure) ||
-        !["timeout", "invalid"].includes(error.kind)
-      )
-        throw error;
-      if (batch.length > 1) {
-        const middle = Math.ceil(batch.length / 2);
-        batches.splice(
-          batchIndex,
-          1,
-          batch.slice(0, middle),
-          batch.slice(middle),
-        );
-        batchIndex--;
-        continue;
-      }
-      if (error.kind === "timeout") throw error;
-      warnings.push(`Una tarjeta no se pudo validar después del reintento.`);
-      processedCount++;
-      continue;
-    }
-    metrics.llmEnrichMs =
-      (metrics.llmEnrichMs ?? 0) + Math.round(performance.now() - enrichStart);
-
-    const acceptedCandidates = new Map<
-      number,
-      (typeof result.entries)[number]
-    >();
-    for (const entry of result.entries) {
-      const candidate = batch[entry.candidate - 1];
-      if (!candidate || acceptedCandidates.has(entry.candidate)) continue;
-      const roots =
-        (candidate.lemma + " " + candidate.form)
-          .toLowerCase()
-          .match(/[a-z]{3,}/g) ?? [];
-      const exampleWords = entry.example.toLowerCase().match(/[a-z]+/g) ?? [];
-      const exampleValid =
-        (!roots.length ||
-          exampleWords.some((word) =>
-            roots.some((root) => word.startsWith(root)),
-          )) &&
-        entry.example.trim().toLowerCase() !==
-          candidate.sentence.text.trim().toLowerCase();
-      if (exampleValid) {
-        acceptedCandidates.set(entry.candidate, entry);
-      } else {
-        warnings.push(
-          `Ejemplo omitido por validación para «${candidate.lemma}».`,
-        );
-      }
-    }
-
-    if (!acceptedCandidates.size) {
-      processedCount += batch.length;
-      continue;
-    }
-
-    const transStart = performance.now();
-    const translationInput = [...acceptedCandidates.entries()].map(
-      ([number, entry]) => ({
-        candidate: number,
-        dictionaryWord: batch[number - 1].lemma,
-        englishMeaning: entry.gloss,
-        englishOriginal: batch[number - 1].sentence.text,
-        englishExample: entry.example,
-      }),
-    );
-    const translate = async (items: typeof translationInput) => {
-      const result = await runStructured(
-        provider,
-        translationsSchema,
-        [
-          COMMON_SYSTEM_PROMPT,
-          translationPrompt,
-          "All three output fields MUST be in natural Spanish. spanishMeaning translates ONLY the target word/expression in this sense (1–5 words). spanishOriginal and spanishExample translate the full sentences. Preserve gender and number agreement.",
-        ].join("\n"),
-        items,
-        signal,
-      ).catch((error) => {
-        if (!(error instanceof AgentFailure) || error.kind !== "invalid")
-          throw error;
-        return { entries: [] };
+      const enrichStart = performance.now();
+      const batchInputs = batch.map((item, index) => {
+        const cmu = lookupCmuVariants(item.form);
+        const phoneticOptions =
+          cmu.length > 1
+            ? cmu.map((entry, idx) => {
+                const rendered = arpabetToPhonetics(
+                  entry.arpabet,
+                  entry.entryKey,
+                );
+                return { variant: idx + 1, ipa: rendered.ipa };
+              })
+            : undefined;
+        return {
+          candidate: index + 1,
+          lemma: item.lemma,
+          form: item.form,
+          sentence: item.sentence.text,
+          ...(phoneticOptions ? { phoneticOptions } : {}),
+        };
       });
-      return result.entries;
-    };
-    const translated = await translate(translationInput);
-    const localizedByCandidate = new Map<number, (typeof translated)[number]>();
-    for (const item of translationInput) {
-      const usable = (entry: (typeof translated)[number]) => {
-        const same = (left: string, right: string) =>
-          left.trim().toLowerCase() === right.trim().toLowerCase();
-        return (
-          entry.candidate === item.candidate &&
-          !same(entry.spanishExample, item.englishExample) &&
-          !same(entry.spanishOriginal, item.englishOriginal) &&
-          !same(entry.spanishOriginal, entry.spanishMeaning) &&
-          entry.spanishOriginal.trim().split(/\s+/).length >= 3
-        );
-      };
-      const localized =
-        translated.find(usable) ?? (await translate([item])).find(usable);
-      if (localized) localizedByCandidate.set(item.candidate, localized);
-    }
-    metrics.translationMs =
-      (metrics.translationMs ?? 0) + Math.round(performance.now() - transStart);
 
-    const batchCards: StudyCard[] = [];
-    for (const entry of acceptedCandidates.values()) {
-      const candidate = batch[entry.candidate - 1];
-      const localized = localizedByCandidate.get(entry.candidate);
-      if (!localized) {
-        warnings.push(
-          `Traducción descartada por falta de fidelidad para «${candidate.lemma}».`,
+      const enrich = (candidates: typeof batchInputs) =>
+        runStructured(
+          provider,
+          meaningsSchema,
+          [
+            COMMON_SYSTEM_PROMPT,
+            ...enrichmentPrompts,
+            "Work ONLY in English in this pass. Return one entry per numbered candidate. Choose visualStrategy ('search' for concrete recognizable nouns/objects/places/animals, 'generate' for verbs/actions/emotions/abstract concepts/phrasal verbs/idioms, 'none' for purely grammatical items). Describe the exact contextual meaning in visualDescription & generationPrompt (no text/watermarks inside illustrations), list requiredVisualElements and avoidTerms/forbiddenAssociations excluding unrelated props from the source sentence.",
+          ].join("\n"),
+          { level: input.level, candidates },
+          signal,
         );
-        continue;
-      }
-
-      const classifiedVisual = classifyVisualStrategy({
-        lemma: candidate.lemma,
-        partOfSpeech: entry.partOfSpeech,
-        gloss: entry.gloss,
-        concept: entry.concept,
-        llmStrategy: entry.visualStrategy,
-        confidence: entry.confidence,
-        suitability: entry.suitability,
-      });
-      const conceptSlug = (entry.concept || entry.gloss)
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "")
-        .slice(0, 48);
-      const senseId = [
-        candidate.lemma.toLowerCase(),
-        entry.partOfSpeech,
-        conceptSlug || entry.gloss.toLowerCase(),
-      ]
-        .join(":")
-        .slice(0, 120);
-      if (
-        destination.some(
-          (card) =>
-            card.senseId === senseId ||
-            (card.lemma.toLowerCase() === candidate.lemma &&
-              card.partOfSpeech === entry.partOfSpeech &&
-              (card.evidence.originalQuote ?? card.evidence.text) ===
-                candidate.sentence.text),
+      let result: z.infer<typeof meaningsSchema>;
+      const combinedTranslations: z.infer<
+        typeof translationsSchema
+      >["entries"] = [];
+      try {
+        if (provider.combinedLearning) {
+          const combined = await runStructured(
+            provider,
+            combinedEnvelope,
+            `${COMMON_SYSTEM_PROMPT} Give the contextual English gloss and example, with natural Spanish translations for the meaning, source and example.`,
+            { level: input.level, candidates: batchInputs },
+            signal,
+            combinedOutputSchema,
+          ).catch((error) => {
+            if (error instanceof AgentFailure && error.kind === "invalid")
+              return { entries: [] };
+            throw error;
+          });
+          const entries = combined.entries.flatMap((entry) => {
+            const meaning =
+              meaningsSchema.shape.entries.element.safeParse(entry);
+            const translation =
+              translationsSchema.shape.entries.element.safeParse(entry);
+            if (meaning.success && translation.success)
+              combinedTranslations.push(translation.data);
+            return meaning.success ? [meaning.data] : [];
+          });
+          result = { entries };
+        } else {
+          result = await enrich(batchInputs);
+        }
+      } catch (error) {
+        if (
+          !(error instanceof AgentFailure) ||
+          !["timeout", "invalid"].includes(error.kind)
         )
-      ) {
-        knownSenses++;
+          throw error;
+        if (batch.length > 1 && !provider.combinedLearning) {
+          const middle = Math.ceil(batch.length / 2);
+          batches.splice(
+            batchIndex,
+            1,
+            batch.slice(0, middle),
+            batch.slice(middle),
+          );
+          batchIndex--;
+          continue;
+        }
+        if (error.kind === "timeout") throw error;
+        warnings.push(`Una tarjeta no se pudo validar después del reintento.`);
+        processedCount++;
+        for (const candidate of batch)
+          failedCandidates.add(candidateKey(candidate));
         continue;
       }
-      if (
-        cards.some((card) => card.senseId === senseId) ||
-        batchCards.some((card) => card.senseId === senseId)
-      ) {
+      metrics.llmEnrichMs =
+        (metrics.llmEnrichMs ?? 0) +
+        Math.round(performance.now() - enrichStart);
+
+      const acceptedCandidates = new Map<
+        number,
+        (typeof result.entries)[number]
+      >();
+      function acceptEntry(entry: (typeof result.entries)[number]) {
+        const candidate = batch[entry.candidate - 1];
+        if (!candidate || acceptedCandidates.has(entry.candidate)) return;
+        const roots =
+          (candidate.lemma + " " + candidate.form)
+            .toLowerCase()
+            .match(/[a-z]{3,}/g) ?? [];
+        const exampleWords = entry.example.toLowerCase().match(/[a-z]+/g) ?? [];
+        const exampleValid =
+          (!roots.length ||
+            exampleWords.some((word) =>
+              roots.some((root) => word.startsWith(root)),
+            )) &&
+          entry.example.trim().toLowerCase() !==
+            candidate.sentence.text.trim().toLowerCase();
+        if (exampleValid) {
+          acceptedCandidates.set(entry.candidate, entry);
+        } else if (!combinedLearning) {
+          warnings.push(
+            `Ejemplo omitido por validación para «${candidate.lemma}».`,
+          );
+        }
+      }
+      for (const entry of result.entries) acceptEntry(entry);
+      if (provider.combinedLearning) {
+        for (const candidate of batchInputs) {
+          if (acceptedCandidates.has(candidate.candidate)) continue;
+          const repairStarted = performance.now();
+          const repair = await enrich([{ ...candidate, candidate: 1 }]).catch(
+            (error) => {
+              if (error instanceof AgentFailure && error.kind === "invalid")
+                return { entries: [] };
+              throw error;
+            },
+          );
+          metrics.llmEnrichMs =
+            (metrics.llmEnrichMs ?? 0) +
+            Math.round(performance.now() - repairStarted);
+          const entry = repair.entries.find((item) => item.candidate === 1);
+          if (entry) {
+            acceptEntry({ ...entry, candidate: candidate.candidate });
+            const stale = combinedTranslations.findIndex(
+              (item) => item.candidate === candidate.candidate,
+            );
+            if (stale >= 0) combinedTranslations.splice(stale, 1);
+          }
+        }
+      }
+
+      if (!acceptedCandidates.size) {
+        for (const candidate of batch)
+          failedCandidates.add(candidateKey(candidate));
+        processedCount += batch.length;
         continue;
       }
 
-      // Stage: Phonetic analysis
-      const phonStart = performance.now();
-      await report("phonetics", makeProgress(processedCount, totalCandidates));
-      const needsPhonemizer =
-        accent === "en-GB" || lookupCmuVariants(candidate.form).length === 0;
-      const ukOrMissingIpa = needsPhonemizer
-        ? await estimateIpaWithPhonemizer(candidate.form, accent).catch(
-            () => undefined,
-          )
-        : undefined;
-      const preferredIdx =
-        lookupCmuVariants(candidate.form).length > 1
-          ? entry.pronunciationVariant - 1
-          : undefined;
-
-      const phonetics = resolveWordPhonetics({
-        word: candidate.form,
-        lemma: candidate.lemma,
-        partOfSpeech: entry.partOfSpeech,
-        gloss: entry.gloss,
-        evidenceText: candidate.sentence.text,
-        accent,
-        preferredVariantIndex: preferredIdx,
-        ukEstimateIpa: ukOrMissingIpa,
-      });
-      metrics.phoneticsMs =
-        (metrics.phoneticsMs ?? 0) + Math.round(performance.now() - phonStart);
-
-      const ipaClassLabel =
-        phonetics.origin === "source" && phonetics.provenance
-          ? {
-              origin: "source" as const,
-              value: phonetics.ipa,
-              reference:
-                phonetics.provenance.reference ||
-                "https://github.com/cmusphinx/cmudict",
-              version: phonetics.provenance.version,
-            }
-          : phonetics.origin === "estimate"
-            ? {
-                origin: "estimate" as const,
-                value: phonetics.ipa,
-                method: phonetics.provenance?.source || "phonetics-estimate",
-              }
-            : noLabel;
-
-      const parsedCard = studyCardSchema.safeParse({
-        id: randomUUID(),
-        senseId,
-        lemma: candidate.lemma,
-        originalForm: candidate.form,
-        partOfSpeech: entry.partOfSpeech,
-        verbForms: ["verb", "phrase"].includes(entry.partOfSpeech)
-          ? entry.verbForms
-          : undefined,
-        gloss: entry.gloss,
-        translation: localized.spanishMeaning,
-        evidence: {
-          sentenceId: candidate.sentence.id,
-          start: candidate.sentence.start,
-          text: candidate.sentence.text,
-          originalQuote: candidate.sentence.text,
-          translation: localized.spanishOriginal,
-        },
-        examples: [
-          { text: entry.example, translation: localized.spanishExample },
-        ],
-        classification: {
-          cefr: estimateLabel(entry.cefr),
-          frequency: noLabel,
-          register: estimateLabel(entry.register),
-          ipa: ipaClassLabel,
-          priority: estimateLabel("high"),
-        },
-        phonetics,
-        tags: [entry.partOfSpeech],
-        difficulty: entry.difficulty,
-        imageStatus:
-          classifiedVisual.strategy === "none"
-            ? "omitted"
-            : classifiedVisual.strategy === "generate"
-              ? "pending"
-              : "unavailable",
-        audioStatus: "unavailable",
-        ...(hooks?.analysis && {
-          sourceUrl: source.sourceUrl,
-          sourceCredits: {
-            author: hooks.analysis.author,
-            translator: hooks.analysis.translator,
-            attributions: hooks.analysis.attributions,
-          },
+      const transStart = performance.now();
+      const translationInput = [...acceptedCandidates.entries()].map(
+        ([number, entry]) => ({
+          candidate: number,
+          dictionaryWord: batch[number - 1].lemma,
+          englishMeaning: entry.gloss,
+          englishOriginal: batch[number - 1].sentence.text,
+          englishExample: entry.example,
         }),
-        revision: 1,
-        visual:
-          classifiedVisual.strategy !== "none" &&
-          (entry.concept || entry.visualDescription)
-            ? {
-                senseId,
-                visualStrategy: classifiedVisual.strategy,
-                targetConcept: entry.concept || candidate.lemma,
-                visualDescription:
-                  entry.visualDescription || entry.concept || entry.gloss,
-                concept:
-                  entry.concept || entry.visualDescription || entry.gloss,
-                searchQuery: entry.visualQuery || candidate.lemma,
-                searchQueries: [entry.visualQuery, entry.altVisualQuery]
-                  .map((q) => q.trim())
-                  .filter(Boolean),
-                alternatives: entry.altVisualQuery
-                  ? [entry.altVisualQuery]
-                  : [],
-                sceneKeywords: entry.sceneKeywords,
-                avoidTerms: entry.avoidTerms,
-                requiredVisualElements: entry.requiredVisualElements.length
-                  ? entry.requiredVisualElements
-                  : entry.sceneKeywords.slice(0, 4),
-                forbiddenAssociations: entry.avoidTerms,
-                reasoning: entry.reasoning || classifiedVisual.reasoning,
-                confidence: entry.confidence ?? classifiedVisual.confidence,
-                generationPrompt:
-                  entry.generationPrompt ||
-                  entry.visualDescription ||
-                  entry.concept ||
-                  entry.gloss,
-                relevanceCriteria: entry.requiredVisualElements.length
-                  ? entry.requiredVisualElements
-                  : [entry.concept || entry.gloss],
-                suitability: entry.suitability,
-              }
-            : undefined,
-      });
-      if (parsedCard.success) batchCards.push(parsedCard.data);
-    }
-
-    // Validate source provenance for the batch before media generation
-    if (batchCards.length) {
-      validateDeckResult(request, passage.text, {
-        version: 1,
-        requestId: input.requestId,
-        cards: [...cards, ...batchCards],
-      });
-    }
-
-    if (batchCards.length) {
-      for (const card of batchCards)
-        card.mediaCheckpoint = { image: false, audio: false };
-    }
-    if (batchCards.length) {
-      cards.push(...batchCards);
-      metrics.cardsCompleted = cards.length;
-      if (metrics.timeToFirstCardMs === undefined) {
-        metrics.timeToFirstCardMs = Math.round(
-          performance.now() - overallStarted,
-        );
+      );
+      const translate = async (items: typeof translationInput) => {
+        const result = await runStructured(
+          provider,
+          translationsSchema,
+          [
+            COMMON_SYSTEM_PROMPT,
+            translationPrompt,
+            "All three output fields MUST be in natural Spanish. spanishMeaning translates ONLY the target word/expression in this sense (1–5 words). spanishOriginal and spanishExample translate the full sentences. Preserve gender and number agreement.",
+          ].join("\n"),
+          items,
+          signal,
+        ).catch((error) => {
+          if (!(error instanceof AgentFailure) || error.kind !== "invalid")
+            throw error;
+          return { entries: [] };
+        });
+        return result.entries;
+      };
+      const translated = provider.combinedLearning
+        ? combinedTranslations
+        : await translate(translationInput);
+      const localizedByCandidate = new Map<
+        number,
+        (typeof translated)[number]
+      >();
+      for (const item of translationInput) {
+        const usable = (entry: (typeof translated)[number]) => {
+          const same = (left: string, right: string) =>
+            left.trim().toLowerCase() === right.trim().toLowerCase();
+          return (
+            entry.candidate === item.candidate &&
+            !same(entry.spanishExample, item.englishExample) &&
+            !same(entry.spanishOriginal, item.englishOriginal) &&
+            !same(entry.spanishOriginal, entry.spanishMeaning) &&
+            entry.spanishOriginal.trim().split(/\s+/).length >= 3
+          );
+        };
+        const localized =
+          translated.find(usable) ?? (await translate([item])).find(usable);
+        if (localized) localizedByCandidate.set(item.candidate, localized);
       }
+      metrics.translationMs =
+        (metrics.translationMs ?? 0) +
+        Math.round(performance.now() - transStart);
+      metrics.meaningsValidated += acceptedCandidates.size;
+      metrics.translationsValidated += localizedByCandidate.size;
+
+      const batchCards: StudyCard[] = [];
+      const resolvedCandidates = new Set<string>();
+      for (const entry of acceptedCandidates.values()) {
+        const candidate = batch[entry.candidate - 1];
+        const localized = localizedByCandidate.get(entry.candidate);
+        if (!localized) {
+          warnings.push(
+            `Traducción descartada por falta de fidelidad para «${candidate.lemma}».`,
+          );
+          continue;
+        }
+
+        const classifiedVisual = classifyVisualStrategy({
+          lemma: candidate.lemma,
+          partOfSpeech: entry.partOfSpeech,
+          gloss: entry.gloss,
+          concept: entry.concept,
+          llmStrategy: entry.visualStrategy,
+          confidence: entry.confidence,
+          suitability: entry.suitability,
+        });
+        const conceptSlug = (entry.concept || entry.gloss)
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-+|-+$/g, "")
+          .slice(0, 48);
+        const senseId = [
+          candidate.lemma.toLowerCase(),
+          entry.partOfSpeech,
+          conceptSlug || entry.gloss.toLowerCase(),
+        ]
+          .join(":")
+          .slice(0, 120);
+        if (
+          destination.some(
+            (card) =>
+              card.senseId === senseId ||
+              (card.lemma.toLowerCase() === candidate.lemma &&
+                card.partOfSpeech === entry.partOfSpeech &&
+                (card.evidence.originalQuote ?? card.evidence.text) ===
+                  candidate.sentence.text),
+          )
+        ) {
+          knownSenses++;
+          resolvedCandidates.add(candidateKey(candidate));
+          continue;
+        }
+        if (
+          cards.some((card) => card.senseId === senseId) ||
+          batchCards.some((card) => card.senseId === senseId)
+        ) {
+          resolvedCandidates.add(candidateKey(candidate));
+          continue;
+        }
+
+        // Stage: Phonetic analysis
+        const phonStart = performance.now();
+        await report(
+          "phonetics",
+          makeProgress(processedCount, totalCandidates),
+        );
+        const needsPhonemizer =
+          accent === "en-GB" || lookupCmuVariants(candidate.form).length === 0;
+        const ukOrMissingIpa = needsPhonemizer
+          ? await estimateIpaWithPhonemizer(candidate.form, accent).catch(
+              () => undefined,
+            )
+          : undefined;
+        const preferredIdx =
+          lookupCmuVariants(candidate.form).length > 1
+            ? entry.pronunciationVariant - 1
+            : undefined;
+
+        const phonetics = resolveWordPhonetics({
+          word: candidate.form,
+          lemma: candidate.lemma,
+          partOfSpeech: entry.partOfSpeech,
+          gloss: entry.gloss,
+          evidenceText: candidate.sentence.text,
+          accent,
+          preferredVariantIndex: preferredIdx,
+          ukEstimateIpa: ukOrMissingIpa,
+        });
+        metrics.phoneticsMs =
+          (metrics.phoneticsMs ?? 0) +
+          Math.round(performance.now() - phonStart);
+        metrics.phoneticsResolved++;
+
+        const ipaClassLabel =
+          phonetics.origin === "source" && phonetics.provenance
+            ? {
+                origin: "source" as const,
+                value: phonetics.ipa,
+                reference:
+                  phonetics.provenance.reference ||
+                  "https://github.com/cmusphinx/cmudict",
+                version: phonetics.provenance.version,
+              }
+            : phonetics.origin === "estimate"
+              ? {
+                  origin: "estimate" as const,
+                  value: phonetics.ipa,
+                  method: phonetics.provenance?.source || "phonetics-estimate",
+                }
+              : noLabel;
+
+        const parsedCard = studyCardSchema.safeParse({
+          id: randomUUID(),
+          senseId,
+          lemma: candidate.lemma,
+          originalForm: candidate.form,
+          partOfSpeech: entry.partOfSpeech,
+          verbForms: ["verb", "phrase"].includes(entry.partOfSpeech)
+            ? entry.verbForms
+            : undefined,
+          gloss: entry.gloss,
+          translation: localized.spanishMeaning,
+          evidence: {
+            sentenceId: candidate.sentence.id,
+            start: candidate.sentence.start,
+            text: candidate.sentence.text,
+            originalQuote: candidate.sentence.text,
+            translation: localized.spanishOriginal,
+          },
+          examples: [
+            { text: entry.example, translation: localized.spanishExample },
+          ],
+          classification: {
+            cefr: estimateLabel(entry.cefr),
+            frequency: noLabel,
+            register: estimateLabel(entry.register),
+            ipa: ipaClassLabel,
+            priority: estimateLabel("high"),
+          },
+          phonetics,
+          tags: [entry.partOfSpeech],
+          difficulty: entry.difficulty,
+          imageStatus:
+            classifiedVisual.strategy === "none"
+              ? "omitted"
+              : classifiedVisual.strategy === "generate"
+                ? "pending"
+                : "unavailable",
+          audioStatus: "unavailable",
+          generationCandidateKey: candidateKey(candidate),
+          ...(hooks?.analysis && {
+            sourceUrl: source.sourceUrl,
+            sourceCredits: {
+              author: hooks.analysis.author,
+              translator: hooks.analysis.translator,
+              attributions: hooks.analysis.attributions,
+            },
+          }),
+          revision: 1,
+          visual:
+            classifiedVisual.strategy !== "none" &&
+            (entry.concept || entry.visualDescription)
+              ? {
+                  senseId,
+                  visualStrategy: classifiedVisual.strategy,
+                  targetConcept: entry.concept || candidate.lemma,
+                  visualDescription:
+                    entry.visualDescription || entry.concept || entry.gloss,
+                  concept:
+                    entry.concept || entry.visualDescription || entry.gloss,
+                  searchQuery: entry.visualQuery || candidate.lemma,
+                  searchQueries: [entry.visualQuery, entry.altVisualQuery]
+                    .map((q) => q.trim())
+                    .filter(Boolean),
+                  alternatives: entry.altVisualQuery
+                    ? [entry.altVisualQuery]
+                    : [],
+                  sceneKeywords: entry.sceneKeywords,
+                  avoidTerms: entry.avoidTerms,
+                  requiredVisualElements: entry.requiredVisualElements.length
+                    ? entry.requiredVisualElements
+                    : entry.sceneKeywords.slice(0, 4),
+                  forbiddenAssociations: entry.avoidTerms,
+                  reasoning: entry.reasoning || classifiedVisual.reasoning,
+                  confidence: entry.confidence ?? classifiedVisual.confidence,
+                  generationPrompt:
+                    entry.generationPrompt ||
+                    entry.visualDescription ||
+                    entry.concept ||
+                    entry.gloss,
+                  relevanceCriteria: entry.requiredVisualElements.length
+                    ? entry.requiredVisualElements
+                    : [entry.concept || entry.gloss],
+                  suitability: entry.suitability,
+                }
+              : undefined,
+        });
+        if (parsedCard.success) {
+          batchCards.push(parsedCard.data);
+          resolvedCandidates.add(candidateKey(candidate));
+        }
+      }
+
+      // Validate source provenance for the batch before media generation
+      if (batchCards.length) {
+        validateDeckResult(request, passage.text, {
+          version: 1,
+          requestId: input.requestId,
+          cards: [...cards, ...batchCards],
+        });
+      }
+
+      if (batchCards.length) {
+        for (const card of batchCards)
+          card.mediaCheckpoint = { image: false, audio: false };
+        cards.push(...batchCards);
+        metrics.cardsCompleted = cards.length;
+        if (metrics.timeToFirstCardMs === undefined) {
+          metrics.timeToFirstCardMs = Math.round(
+            performance.now() - overallStarted,
+          );
+        }
+      }
+      processedCount += batch.length;
+      for (const candidate of batch) {
+        const key = candidateKey(candidate);
+        if (resolvedCandidates.has(key)) failedCandidates.delete(key);
+        else failedCandidates.add(key);
+      }
+      await report(
+        "saving",
+        makeProgress(processedCount, totalCandidates),
+        cards,
+        source.sourceUrl,
+      );
+      if (batchCards.length) queueMedia(batchCards);
+      if (media.length >= 2) await media.shift();
     }
-    processedCount += batch.length;
-    await report(
-      "saving",
-      makeProgress(processedCount, totalCandidates),
-      cards,
-      source.sourceUrl,
-    );
-    if (batchCards.length) await completeMedia(batchCards);
+    await mediaTail;
+  } finally {
+    await mediaTail.catch(() => {});
   }
 
   if (!cards.length) {
@@ -1094,13 +1275,12 @@ export async function generateDeck(
     cards,
   });
 
-  metrics.totalMs = Math.round(performance.now() - overallStarted);
-  const finalProgress = makeProgress(cards.length, cards.length);
+  const finalProgress = makeProgress(processedCount, totalCandidates);
   await report("saving", finalProgress, cards, source.sourceUrl);
   return {
     cards: z.array(studyCardSchema).parse(cards),
     sourceUrl: source.sourceUrl,
-    progress: finalProgress,
+    progress: { ...finalProgress, retryCandidates: undefined },
   };
 }
 

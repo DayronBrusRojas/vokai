@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   accessStates,
   candidateKey,
@@ -8,21 +9,55 @@ import {
 } from "../../src/domain/document";
 import { normalizePassage } from "../../src/domain/stages";
 
+const levels = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
+const categories = {
+  noun: "Sustantivos",
+  verb: "Verbos",
+  adjective: "Adjetivos",
+  adverb: "Adverbios",
+  phrasal: "Phrasal verbs",
+  idiom: "Expresiones idiomáticas",
+  abstract: "Conceptos abstractos",
+  other: "Otros",
+} as const;
+
 export function DocumentPreview({
   result,
   included,
+  knownLemmas,
   onToggle,
-  onAll,
+  onSelect,
 }: {
   result: AnalyzedDocument;
   included: string[];
   onToggle: (key: string) => void;
-  onAll: () => void;
+  knownLemmas?: string[];
+  onSelect: (keys: string[]) => void;
 }) {
+  const [level, setLevel] = useState("");
   const sentences = result.text ? normalizePassage(result.text).sentences : [];
   const lemmas = new Set(result.candidates.map((candidate) => candidate.lemma));
-  const expressions = result.candidates.filter((candidate) =>
-    candidate.lemma.includes(" "),
+  const expressions = result.candidates.filter(
+    (candidate) =>
+      candidate.category === "phrasal" ||
+      candidate.category === "idiom" ||
+      (!candidate.category && candidate.lemma.includes(" ")),
+  );
+  const newCandidates = result.candidates.filter(
+    (item) => !knownLemmas?.includes(item.lemma),
+  );
+  const harder = result.candidates
+    .filter((item) => item.cefr)
+    .sort((left, right) => right.cefr!.localeCompare(left.cefr!));
+  const difficulty = levels.map(
+    (item) =>
+      result.candidates.filter((candidate) => candidate.cefr === item).length,
+  );
+  const estimated = difficulty.reduce((sum, count) => sum + count, 0);
+  const median = difficulty.findIndex(
+    (_, index) =>
+      difficulty.slice(0, index + 1).reduce((sum, count) => sum + count, 0) >=
+      Math.ceil(estimated / 2),
   );
 
   return (
@@ -97,21 +132,45 @@ export function DocumentPreview({
               <dd>{result.stats.uniqueWords.toLocaleString("es")}</dd>
             </div>
             <div>
-              <dt>Caracteres del fragmento</dt>
-              <dd>{result.stats.characters.toLocaleString("es")}</dd>
+              <dt>Lectura estimada</dt>
+              <dd>{Math.max(1, Math.ceil(result.stats.words / 180))} min</dd>
             </div>
             <div>
               <dt>Oraciones del fragmento</dt>
               <dd>{result.stats.sentences}</dd>
             </div>
+            {result.paragraphs !== undefined && (
+              <div>
+                <dt>Párrafos de estudio</dt>
+                <dd>{result.paragraphs}</dd>
+              </div>
+            )}
+            {result.excludedBlocks !== undefined && (
+              <div>
+                <dt>Bloques del texto recuperado excluidos</dt>
+                <dd>{result.excludedBlocks}</dd>
+              </div>
+            )}
             <div>
               <dt>Lemas diferentes entre candidatos</dt>
               <dd>{lemmas.size}</dd>
             </div>
             <div>
-              <dt>Candidatos para tu nivel</dt>
+              <dt>Sentidos y expresiones candidatos</dt>
               <dd>{result.candidates.length}</dd>
             </div>
+            {knownLemmas && (
+              <div>
+                <dt>Candidatos con lemas nuevos en tu biblioteca</dt>
+                <dd>{newCandidates.length}</dd>
+              </div>
+            )}
+            {estimated > 0 && (
+              <div>
+                <dt>Nivel central estimado del vocabulario</dt>
+                <dd>{levels[median]}</dd>
+              </div>
+            )}
           </dl>
           <details>
             <summary>Ver el texto que usará Vokai</summary>
@@ -121,53 +180,110 @@ export function DocumentPreview({
           </details>
         </>
       )}
-      {expressions.length > 0 && (
-        <p>
-          Posibles expresiones o verbos compuestos ·{" "}
-          <span lang="en">
-            {expressions.map((item) => item.lemma).join(", ")}
-          </span>
-        </p>
-      )}
       {result.candidates.length > 0 && (
         <>
-          <p>
-            Candidatos · <span lang="en">{[...lemmas].join(", ")}</span>
-          </p>
+          <div
+            className="learning-actions"
+            role="group"
+            aria-label="Selección de vocabulario"
+          >
+            <button
+              type="button"
+              className="secondary compact"
+              onClick={() => onSelect(result.candidates.map(candidateKey))}
+            >
+              Más relevante
+            </button>
+            {knownLemmas && (
+              <button
+                type="button"
+                className="secondary compact"
+                disabled={!newCandidates.length}
+                onClick={() => onSelect(newCandidates.map(candidateKey))}
+              >
+                Solo lemas nuevos
+              </button>
+            )}
+            <button
+              type="button"
+              className="secondary compact"
+              disabled={!harder.length}
+              onClick={() => onSelect(harder.map(candidateKey))}
+            >
+              Mayor dificultad
+            </button>
+            <button
+              type="button"
+              className="secondary compact"
+              disabled={!expressions.length}
+              onClick={() => onSelect(expressions.map(candidateKey))}
+            >
+              Verbos compuestos y expresiones
+            </button>
+          </div>
           <details>
             <summary>Revisar candidatos y excluir palabras conocidas</summary>
-            <button type="button" className="secondary compact" onClick={onAll}>
-              Seleccionar todos
-            </button>
+            {estimated > 0 && (
+              <p className="muted">
+                CEFR estimado ·{" "}
+                {levels
+                  .map((item, index) => `${item} ${difficulty[index]}`)
+                  .join(" · ")}{" "}
+                · Sin estimar {result.candidates.length - estimated}
+              </p>
+            )}
+            <p className="muted">
+              {Object.entries(categories)
+                .map(
+                  ([key, label]) =>
+                    `${label} ${result.candidates.filter((item) => item.category === key).length}`,
+                )
+                .join(" · ")}
+            </p>
+            <label>
+              Filtrar por CEFR estimado
+              <select
+                value={level}
+                onChange={(event) => setLevel(event.target.value)}
+              >
+                <option value="">Todos los niveles</option>
+                {levels.map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
+              </select>
+            </label>
             <ul className="document-candidates">
-              {result.candidates.map((item) => {
-                const key = candidateKey(item);
-                return (
-                  <li key={key}>
-                    <label className="checkbox-label">
-                      <input
-                        type="checkbox"
-                        checked={included.includes(key)}
-                        onChange={() => onToggle(key)}
-                      />{" "}
-                      <strong lang="en">{item.lemma}</strong>
-                    </label>
-                    <small lang="en">
-                      {
-                        sentences.find(
-                          (sentence) => sentence.id === item.sentenceId,
-                        )?.text
-                      }
-                    </small>
-                    {item.senseHint && (
-                      <small>
-                        Sentido preliminar ·{" "}
-                        <span lang="en">{item.senseHint}</span>
+              {result.candidates
+                .filter((item) => !level || item.cefr === level)
+                .map((item) => {
+                  const key = candidateKey(item);
+                  return (
+                    <li key={key}>
+                      <label className="checkbox-label">
+                        <input
+                          type="checkbox"
+                          checked={included.includes(key)}
+                          onChange={() => onToggle(key)}
+                        />{" "}
+                        <strong lang="en">{item.lemma}</strong>
+                        {item.cefr && <small>{item.cefr} estimado</small>}
+                      </label>
+                      <small lang="en">
+                        {
+                          sentences.find(
+                            (sentence) => sentence.id === item.sentenceId,
+                          )?.text
+                        }
                       </small>
-                    )}
-                  </li>
-                );
-              })}
+                      {item.senseHint && (
+                        <small>
+                          Sentido preliminar ·{" "}
+                          <span lang="en">{item.senseHint}</span>
+                        </small>
+                      )}
+                    </li>
+                  );
+                })}
             </ul>
           </details>
         </>

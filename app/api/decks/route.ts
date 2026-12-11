@@ -83,9 +83,12 @@ export async function POST(request: Request) {
         );
       }
       const keys = new Set(analysis.result.candidates.map(candidateKey));
-      if (data.selectedCandidates?.some((key) => !keys.has(key)))
+      const selected = new Set(data.selectedCandidates ?? keys);
+      if ([...selected].some((key) => !keys.has(key)))
         return fail("La selección no corresponde al análisis.", 409);
-      data.requestId = analysis.id;
+      if (data.maxCards > selected.size)
+        return fail("La cantidad supera los candidatos seleccionados.", 409);
+      if (data.selectedCandidates) data.selectedCandidates = [...selected];
     } else if (data.analysisId || data.selectedCandidates) {
       return fail(
         "La selección de candidatos solo está disponible para una URL analizada.",

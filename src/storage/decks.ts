@@ -76,6 +76,7 @@ type Row = {
   review_states: Record<string, number>;
   description: string;
   target_deck_id: string | null;
+  created_at: Date;
 };
 
 export type Job = {
@@ -87,6 +88,8 @@ export type Job = {
   sourceUrl: string | null;
   targetDeckId?: string | null;
   plan?: GenerationPlan;
+  previousMetrics?: DeckProgress["metrics"];
+  retryCandidates?: string[];
 };
 
 const dueIds = `ARRAY(SELECT card->>'id' FROM jsonb_array_elements(d.cards) card
@@ -119,6 +122,8 @@ function summarize(row: Row): DeckSummary {
     description: row.description ?? "",
     targetDeckId: row.target_deck_id,
     due: row.due_ids?.length ?? 0,
+    createdAt: row.created_at?.toISOString(),
+    cardsRequested: row.input.maxCards,
     error: row.error,
   };
 }
@@ -240,23 +245,31 @@ export async function deleteDeck(owner: string, id: string) {
   }
 }
 
-export async function retryDeck(owner: string, id: string) {
+export async function retryDeck(owner: string, id: string, failedOnly = false) {
   return Boolean(
     (
       await database().query(
-        "UPDATE vokai_deck SET stage='queued', error=NULL WHERE owner_id=$1 AND id=$2 AND stage IN ('error','paused')",
-        [owner, id],
+        `UPDATE vokai_deck SET stage='queued', error=NULL,
+          progress=CASE WHEN $3 THEN jsonb_set(progress,'{retryCandidates}',progress->'metrics'->'failedCandidateKeys') ELSE progress END
+         WHERE owner_id=$1 AND id=$2 AND (
+           (NOT $3 AND stage IN ('error','paused')) OR
+           ($3 AND stage='completed' AND target_deck_id IS NULL AND generation_plan IS NOT NULL
+             AND jsonb_array_length(coalesce(progress->'metrics'->'failedCandidateKeys','[]'::jsonb))>0)
+         )`,
+        [owner, id, failedOnly],
       )
     ).rowCount,
   );
 }
 
-export async function pauseDeck(owner: string, id: string) {
+export async function pauseDeck(owner: string, id: string, cancel = false) {
+  const stage = cancel ? "cancelled" : "paused";
   const updated = await database().query(
-    `UPDATE vokai_deck SET stage='paused', lease_token=NULL, lease_until=NULL
-     WHERE owner_id=$1 AND id=$2 AND stage NOT IN ('completed','error')
+    `UPDATE vokai_deck SET stage=$3, error=CASE WHEN $3='paused' THEN 'Pausa manual. Las tarjetas validadas siguen disponibles.' ELSE NULL END,
+     lease_token=NULL, lease_until=NULL
+     WHERE owner_id=$1 AND id=$2 AND stage NOT IN ('completed','error','cancelled')
      RETURNING id`,
-    [owner, id],
+    [owner, id, stage],
   );
   return Boolean(updated.rowCount);
 }
@@ -267,7 +280,7 @@ export async function claimJob(): Promise<Job | undefined> {
     rows: [row],
   } = await database().query<Row>(
     `WITH next AS (SELECT owner_id,id FROM vokai_deck
-      WHERE stage='queued' OR (lease_until < now() AND stage NOT IN ('completed','error','paused'))
+      WHERE stage='queued' OR (lease_until < now() AND stage NOT IN ('completed','error','paused','cancelled'))
       ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1)
       UPDATE vokai_deck d SET stage='extracting', lease_token=$1, lease_until=now() + interval '3 minutes'
       FROM next WHERE d.owner_id=next.owner_id AND d.id=next.id RETURNING d.*`,
@@ -284,6 +297,8 @@ export async function claimJob(): Promise<Job | undefined> {
     sourceUrl: row.source_url ?? null,
     targetDeckId: row.target_deck_id,
     plan: row.generation_plan ?? undefined,
+    previousMetrics: row.progress.metrics,
+    retryCandidates: row.progress.retryCandidates,
   };
 }
 

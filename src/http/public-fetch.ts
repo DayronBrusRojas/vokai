@@ -159,6 +159,7 @@ export async function fetchPublicHttps(
     headers?: Record<string, string>;
     allowedContentTypes?: RegExp;
     allowedHosts?: string[];
+    onDownload?: () => Promise<void>;
   },
 ): Promise<{ url: string; contentType: string; bytes: Uint8Array }> {
   const maxRedirects = options.maxRedirects ?? 3;
@@ -234,6 +235,7 @@ export async function fetchPublicHttps(
     const chunks: Uint8Array[] = [];
     let total = 0;
     try {
+      await options.onDownload?.();
       for await (const value of stream as AsyncIterable<Buffer>) {
         total += value.byteLength;
         if (total > options.maxBytes) {

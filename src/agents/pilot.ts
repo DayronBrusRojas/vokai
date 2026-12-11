@@ -3,6 +3,8 @@ import {
   type AgentFailureKind,
 } from "../domain/agent-runtime.ts";
 import type { LanguageModelProvider } from "../domain/providers.ts";
+import type { ExecutionScope } from "../domain/agent-usage.ts";
+import { trackAgentExecution } from "../storage/agent-usage.ts";
 import { database } from "../storage/decks.ts";
 
 export interface PilotAccount {
@@ -10,6 +12,19 @@ export interface PilotAccount {
   attached: boolean;
   verified: boolean;
   last_checked: string | null;
+  reasoning_mode: "fast" | "balanced" | "advanced";
+}
+
+export interface PilotQuota {
+  checkedAt?: string;
+  groups: {
+    name: string;
+    buckets: {
+      window: string;
+      remaining: number | null;
+      resetsAt: string | null;
+    }[];
+  }[];
 }
 
 export interface PilotAttempt {
@@ -101,7 +116,7 @@ export async function getPilotAccount(owner: string) {
   const {
     rows: [row],
   } = await database().query<PilotAccount>(
-    "SELECT name, attached, verified, last_checked FROM vokai_agent_pilot WHERE provider='antigravity' AND owner_id=$1",
+    "SELECT name, attached, verified, last_checked, reasoning_mode FROM vokai_agent_pilot WHERE provider='antigravity' AND owner_id=$1",
     [owner],
   );
   return row;
@@ -131,41 +146,30 @@ export async function checkPilot(owner: string, attach: boolean) {
   return connected;
 }
 
-const antigravity: LanguageModelProvider = {
-  id: "antigravity",
-  capabilities: ["structuredOutput", "textGeneration"],
-  requiresApiKey: false,
-  billingMode: "existing-plan",
-  async generate({ outputSchema, data }, signal) {
-    const properties = outputSchema.properties as Record<
-      string,
-      { items?: { properties?: object } }
-    >;
-    const kind = properties.englishExample
-      ? "example"
-      : properties.gloss
-        ? "meaning"
-        : properties.spanishMeaning
-          ? "translation"
-          : properties.spanishExample
-            ? "exampleTranslation"
-            : properties.blocks
-              ? "document"
-              : properties.candidates
-                ? "vocabulary"
-                : properties.entries?.items?.properties &&
-                    "spanishMeaning" in properties.entries.items.properties
-                  ? "translations"
-                  : "meanings";
-    const result = await pilotCall<{ data: unknown }>(
-      "/learn",
-      "POST",
-      { kind, data, outputSchema },
-      signal,
-    );
-    return result.data;
-  },
-};
+function learningTask(outputSchema: Record<string, unknown>) {
+  const properties = outputSchema.properties as Record<
+    string,
+    { items?: { properties?: object } }
+  >;
+  return properties.englishExample
+    ? "example"
+    : properties.gloss
+      ? "meaning"
+      : properties.spanishMeaning
+        ? "translation"
+        : properties.spanishExample
+          ? "exampleTranslation"
+          : properties.blocks
+            ? "document"
+            : properties.candidates
+              ? "vocabulary"
+              : properties.entries?.items?.properties &&
+                  "spanishMeaning" in properties.entries.items.properties
+                ? "gloss" in properties.entries.items.properties
+                  ? "combined"
+                  : "translations"
+                : "meanings";
+}
 
 const authorizedProviders = new WeakSet<LanguageModelProvider>();
 
@@ -173,15 +177,59 @@ export function isAuthorizedPilotProvider(provider: LanguageModelProvider) {
   return authorizedProviders.has(provider);
 }
 
-function accountProvider(owner: string): LanguageModelProvider {
+function accountProvider(
+  owner: string,
+  preference: PilotAccount["reasoning_mode"],
+  scope?: ExecutionScope,
+): LanguageModelProvider {
+  let model: string | undefined;
+  let attemptModel: string | undefined;
   const provider: LanguageModelProvider = {
-    ...antigravity,
-    async generate(input, signal) {
+    id: "antigravity",
+    capabilities: ["structuredOutput", "textGeneration"],
+    requiresApiKey: false,
+    billingMode: "existing-plan",
+    combinedLearning: true,
+    modelName: () => model,
+    ...(scope && {
+      async trackAttempt(schema, retry) {
+        try {
+          const finish = await trackAgentExecution(
+            owner,
+            "antigravity",
+            "isolated-profile",
+            scope,
+            learningTask(schema),
+            retry,
+          );
+          return async (outcome) => {
+            try {
+              await finish(outcome, attemptModel);
+            } catch {
+              console.warn("No se pudo cerrar el registro de ejecución.");
+            }
+          };
+        } catch {
+          console.warn("No se pudo guardar el registro de ejecución.");
+          return async () => {};
+        }
+      },
+    }),
+    async generate({ outputSchema, data }, signal) {
+      attemptModel = undefined;
       const account = await getPilotAccount(owner);
       if (!account?.attached || !account.verified)
         throw new AgentFailure("session");
       try {
-        return await antigravity.generate(input, signal);
+        const response = await pilotCall<{ data: unknown; model?: string }>(
+          "/learn",
+          "POST",
+          { kind: learningTask(outputSchema), data, outputSchema, preference },
+          signal,
+        );
+        if (typeof response.model === "string")
+          model = attemptModel = response.model.slice(0, 120);
+        return response.data;
       } catch (error) {
         if (error instanceof AgentFailure && error.kind === "session") {
           await database().query(
@@ -197,9 +245,13 @@ function accountProvider(owner: string): LanguageModelProvider {
   return provider;
 }
 
-export async function pilotLanguageModel(owner: string) {
+export async function pilotLanguageModel(
+  owner: string,
+  scope?: ExecutionScope,
+) {
   if (!pilotEnabled()) throw new AgentFailure("session");
   const account = await getPilotAccount(owner);
-  if (account?.attached && account.verified) return accountProvider(owner);
+  if (account?.attached && account.verified)
+    return accountProvider(owner, account.reasoning_mode, scope);
   throw new AgentFailure("session");
 }

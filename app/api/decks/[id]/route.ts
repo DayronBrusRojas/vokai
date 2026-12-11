@@ -28,7 +28,9 @@ type Params = { params: Promise<{ id: string }> };
 
 const command = z.discriminatedUnion("action", [
   z.object({ action: z.literal("retry") }),
+  z.object({ action: z.literal("retryFailed") }),
   z.object({ action: z.literal("pause") }),
+  z.object({ action: z.literal("cancel") }),
   z.object({ action: z.literal("manual"), card: manualCardSchema }),
   z.object({
     action: z.literal("moveCard"),
@@ -102,13 +104,13 @@ export async function PATCH(request: Request, { params }: Params) {
   if (!parsed.success) return fail("Revisa los datos de la solicitud.");
   const body = parsed.data;
   try {
-    if (body.action === "pause") {
-      return (await pauseDeck(owner, id))
+    if (body.action === "pause" || body.action === "cancel") {
+      return (await pauseDeck(owner, id, body.action === "cancel"))
         ? Response.json({ ok: true })
         : fail("Este mazo ya no está en generación.", 409);
     }
-    if (body.action === "retry") {
-      return (await retryDeck(owner, id))
+    if (body.action === "retry" || body.action === "retryFailed") {
+      return (await retryDeck(owner, id, body.action === "retryFailed"))
         ? Response.json({ ok: true })
         : fail("Este deck no se puede reintentar.", 409);
     }

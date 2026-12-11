@@ -2,7 +2,13 @@
 
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { PilotAccount, PilotAttempt } from "../../src/agents/pilot";
+import type {
+  PilotAccount,
+  PilotAttempt,
+  PilotQuota,
+} from "../../src/agents/pilot";
+import type { DeckSummary } from "../../src/domain/decks";
+import { AgentUsageHistory } from "./generation-usage";
 
 const catalog = [
   {
@@ -38,14 +44,19 @@ type PilotView = {
   attempt?: PilotAttempt | null;
   busy?: boolean;
   error?: string;
+  quota?: PilotQuota;
 };
 
-export function AgentManager() {
+export function AgentManager({ library }: { library: DeckSummary[] }) {
   const [view, setView] = useState<PilotView>();
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [selection, setSelection] = useState<
+    "catalog" | "antigravity" | "codex"
+  >("antigravity");
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [quota, setQuota] = useState<PilotQuota>();
   const dialog = useRef<HTMLDialogElement>(null);
   const account = view?.account;
   const attempt = view?.attempt;
@@ -115,6 +126,7 @@ export function AgentManager() {
   useEffect(() => {
     if (
       !dialogOpen ||
+      selection !== "antigravity" ||
       attached ||
       attempt?.phase !== "connected" ||
       activatedAttempt.current === attempt.id
@@ -129,11 +141,12 @@ export function AgentManager() {
       );
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [attached, attempt?.id, attempt?.phase, dialogOpen, perform]);
+  }, [attached, attempt?.id, attempt?.phase, dialogOpen, perform, selection]);
 
-  function openConnection() {
+  function openConnection(agent: typeof selection = "antigravity") {
     setError("");
     setNotice("");
+    setSelection(agent);
     dialog.current?.showModal();
     setDialogOpen(true);
   }
@@ -141,6 +154,7 @@ export function AgentManager() {
   async function closeConnection() {
     if (saving) return;
     if (
+      selection === "antigravity" &&
       attempt &&
       ["preparing", "waiting", "verifying"].includes(attempt.phase)
     )
@@ -157,8 +171,12 @@ export function AgentManager() {
             Conecta cuentas y elige quién prepara tus mazos.
           </p>
         </div>
-        {view?.enabled && (
-          <button type="button" className="primary" onClick={openConnection}>
+        {view && (
+          <button
+            type="button"
+            className="primary"
+            onClick={() => openConnection("catalog")}
+          >
             Agregar agente
           </button>
         )}
@@ -186,7 +204,9 @@ export function AgentManager() {
                     ? view?.enabled
                       ? "Piloto local"
                       : "Piloto privado"
-                    : "Próximamente"}
+                    : agent.id === "codex"
+                      ? "Autorización pendiente"
+                      : "Próximamente"}
                 </span>
               </div>
               <div>
@@ -202,9 +222,16 @@ export function AgentManager() {
                 <button
                   type="button"
                   className="secondary"
-                  disabled={!isPilot || !view?.enabled || attached}
+                  disabled={
+                    agent.id !== "codex" &&
+                    (!isPilot || !view?.enabled || attached)
+                  }
                   aria-label={`Agregar cuenta de ${agent.name}`}
-                  onClick={openConnection}
+                  onClick={() =>
+                    openConnection(
+                      agent.id === "codex" ? "codex" : "antigravity",
+                    )
+                  }
                 >
                   {isPilot && attached ? "Conectada" : "Agregar cuenta"}
                 </button>
@@ -226,7 +253,7 @@ export function AgentManager() {
                 ? "En actividad"
                 : account.verified
                   ? "Conectada"
-                  : "Requiere atención"}
+                  : "Sesión por verificar"}
             </span>
           </div>
           <div className="agent-account-details">
@@ -281,7 +308,7 @@ export function AgentManager() {
               <button
                 className="secondary"
                 disabled={saving || view?.busy}
-                onClick={openConnection}
+                onClick={() => openConnection()}
               >
                 Reconectar
               </button>
@@ -309,7 +336,91 @@ export function AgentManager() {
                 <option>Ningún otro agente conectado</option>
               </select>
             </label>
+            <label>
+              Modo de razonamiento
+              <select
+                value={account.reasoning_mode ?? "fast"}
+                disabled={saving}
+                onChange={(event) =>
+                  void perform("preference", { mode: event.target.value })
+                }
+              >
+                <option value="fast">Rápido</option>
+                <option value="balanced">Equilibrado</option>
+                <option value="advanced">Avanzado</option>
+              </select>
+            </label>
           </div>
+          <details className="generation-usage">
+            <summary>Uso restante</summary>
+            <div className="agent-section-head">
+              <p className="muted">
+                {quota?.checkedAt
+                  ? `Última sincronización · ${new Date(quota.checkedAt).toLocaleString("es")}`
+                  : "Consulta la cuota informada por Google."}
+              </p>
+              <button
+                className="secondary compact"
+                type="button"
+                disabled={saving || !account.verified}
+                onClick={async () => {
+                  const result = await perform("quota");
+                  if (result?.quota) setQuota(result.quota);
+                }}
+              >
+                Actualizar
+              </button>
+            </div>
+            {quota?.groups.length ? (
+              quota.groups.map((group) => (
+                <details key={group.name} open>
+                  <summary>{group.name}</summary>
+                  <dl className="learning-metrics">
+                    {group.buckets.map((bucket) => {
+                      const remaining =
+                        bucket.remaining === null
+                          ? null
+                          : Math.floor(bucket.remaining * 100);
+                      return (
+                        <div key={bucket.window} className="quota-bucket">
+                          <dt>
+                            {{
+                              "5h": "Ventana de 5 horas",
+                              weekly: "Semanal",
+                              monthly: "Mensual",
+                            }[bucket.window] ?? bucket.window}
+                          </dt>
+                          <dd>
+                            {remaining === null
+                              ? "No disponible"
+                              : `${remaining} % restante`}
+                          </dd>
+                          {remaining !== null && (
+                            <meter
+                              min={0}
+                              max={100}
+                              low={20}
+                              optimum={100}
+                              value={remaining}
+                              aria-label="Cuota restante"
+                            />
+                          )}
+                          {bucket.resetsAt && (
+                            <small>
+                              Se renueva{" "}
+                              {new Date(bucket.resetsAt).toLocaleString("es")}
+                            </small>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </dl>
+                </details>
+              ))
+            ) : (
+              <p className="muted">Cuota disponible · No disponible</p>
+            )}
+          </details>
         </div>
       )}
       {!dialogOpen && error && (
@@ -323,6 +434,7 @@ export function AgentManager() {
         </p>
       )}
 
+      <AgentUsageHistory library={library} />
       <dialog
         className="agent-dialog"
         ref={dialog}
@@ -333,158 +445,236 @@ export function AgentManager() {
           void closeConnection();
         }}
       >
-        <div className="agent-section-head">
-          <span className="agent-logo">
-            <Image
-              src="/agents/antigravity.svg"
-              width={32}
-              height={32}
-              alt=""
-              unoptimized
-            />
-          </span>
-          <button
-            className="secondary"
-            type="button"
-            disabled={saving}
-            onClick={() => void closeConnection()}
-          >
-            Cerrar
-          </button>
-        </div>
-        <h2 id="agent-dialog-title">Conectar Antigravity</h2>
-        <p className="muted">
-          Conecta el perfil aislado del piloto. Google gestiona la autorización
-          de tu cuenta.
-        </p>
-        {error && (
-          <p className="alert" role="alert">
-            {error}
-          </p>
-        )}
-        {notice && (
-          <p className="notice" role="status">
-            {notice}
-          </p>
-        )}
-        {saving && <p role="status">Comprobando la conexión…</p>}
-        {(attempt?.phase === "preparing" || attempt?.phase === "verifying") && (
-          <p role="status">
-            {attempt.phase === "preparing"
-              ? "Preparando el enlace de Google…"
-              : "Google está verificando el código…"}
-          </p>
-        )}
-        {attempt?.phase === "waiting" && attempt.url && (
-          <form
-            className="agent-auth-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const code = new FormData(event.currentTarget).get("code");
-              event.currentTarget.reset();
-              void perform("confirm", { id: attempt.id, code });
-            }}
-          >
-            <p>
-              Abre Google, revisa los permisos y vuelve con el código de un solo
-              uso.
-            </p>
-            <div className="action-bar">
-              <a
-                className="agent-google"
-                href={attempt.url}
-                rel="noopener noreferrer"
-                target="_blank"
+        {selection === "catalog" ? (
+          <>
+            <div className="agent-section-head">
+              <h2 id="agent-dialog-title">Agregar agente</h2>
+              <button
+                className="secondary"
+                type="button"
+                onClick={() => void closeConnection()}
               >
-                Abrir Google
-              </a>
+                Cerrar
+              </button>
+            </div>
+            <div className="agent-dialog-actions">
               <button
                 type="button"
                 className="secondary"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(attempt.url!);
-                    setNotice("Enlace copiado.");
-                  } catch {
-                    setError(
-                      "No se pudo copiar. Puedes abrir Google directamente.",
-                    );
-                  }
-                }}
+                disabled={!view?.enabled || attached}
+                onClick={() => setSelection("antigravity")}
               >
-                Copiar enlace
+                Antigravity
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setSelection("codex")}
+              >
+                OpenAI Codex
               </button>
             </div>
-            <small className="muted">
-              Vence a las{" "}
-              {new Intl.DateTimeFormat("es", { timeStyle: "short" }).format(
-                attempt.expiresAt,
-              )}
-              .
-            </small>
-            <label>
-              Código de un solo uso
-              <input
-                type="password"
-                name="code"
-                required
-                minLength={8}
-                maxLength={512}
-                autoComplete="off"
-              />
-            </label>
-            <button className="primary" disabled={saving}>
-              Confirmar conexión
-            </button>
-          </form>
-        )}
-        {attempt?.phase === "connected" && !attached && (
-          <button
-            className="primary"
-            disabled={saving}
-            onClick={() => void perform("attach", {}, "Conexión confirmada.")}
-          >
-            Activar conexión en Vokai
-          </button>
-        )}
-        {(!attempt ||
-          ["failed", "expired", "cancelled"].includes(attempt.phase) ||
-          (attempt.phase === "connected" && attached)) && (
-          <div className="agent-dialog-actions">
-            {attempt?.phase === "failed" && (
+          </>
+        ) : selection === "codex" ? (
+          <>
+            <div className="agent-section-head">
+              <span className="agent-logo">
+                <Image
+                  src="/agents/codex.png"
+                  width={32}
+                  height={32}
+                  alt=""
+                  unoptimized
+                />
+              </span>
+              <button
+                className="secondary"
+                type="button"
+                onClick={() => void closeConnection()}
+              >
+                Cerrar
+              </button>
+            </div>
+            <h2 id="agent-dialog-title">Conectar OpenAI Codex</h2>
+            <p className="muted">
+              Vokai necesita autorización de OpenAI para usar tu plan de ChatGPT
+              desde este servicio.
+            </p>
+            <p className="notice" role="status">
+              Requiere autorización adicional
+            </p>
+            <div className="agent-dialog-actions">
+              <button type="button" className="primary" disabled>
+                Conectar con ChatGPT
+              </button>
+              <a
+                href="https://developers.openai.com/siwc/request-client-id"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Consultar el proceso de autorización de OpenAI ↗
+              </a>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="agent-section-head">
+              <span className="agent-logo">
+                <Image
+                  src="/agents/antigravity.svg"
+                  width={32}
+                  height={32}
+                  alt=""
+                  unoptimized
+                />
+              </span>
+              <button
+                className="secondary"
+                type="button"
+                disabled={saving}
+                onClick={() => void closeConnection()}
+              >
+                Cerrar
+              </button>
+            </div>
+            <h2 id="agent-dialog-title">Conectar Antigravity</h2>
+            <p className="muted">
+              Conecta el perfil aislado del piloto. Google gestiona la
+              autorización de tu cuenta.
+            </p>
+            {error && (
               <p className="alert" role="alert">
-                Google o el piloto rechazaron la conexión. Puedes preparar una
-                solicitud nueva.
+                {error}
               </p>
             )}
-            {attempt?.phase === "expired" && (
-              <p className="alert" role="alert">
-                El enlace venció. Prepara otro para continuar.
+            {notice && (
+              <p className="notice" role="status">
+                {notice}
               </p>
             )}
-            <button
-              className="primary"
-              disabled={saving || view?.busy}
-              onClick={async () => {
-                if (await perform("connect")) {
-                  const next = await fetch("/api/agents", {
-                    cache: "no-store",
-                  });
-                  if (
-                    next.ok &&
-                    ((await next.json()) as PilotView).account?.verified
-                  )
-                    setNotice(
-                      "Antigravity confirmó la conexión del perfil aislado.",
-                    );
+            {saving && <p role="status">Comprobando la conexión…</p>}
+            {(attempt?.phase === "preparing" ||
+              attempt?.phase === "verifying") && (
+              <p role="status">
+                {attempt.phase === "preparing"
+                  ? "Preparando el enlace de Google…"
+                  : "Google está verificando el código…"}
+              </p>
+            )}
+            {attempt?.phase === "waiting" && attempt.url && (
+              <form
+                className="agent-auth-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const code = new FormData(event.currentTarget).get("code");
+                  event.currentTarget.reset();
+                  void perform("confirm", { id: attempt.id, code });
+                }}
+              >
+                <p>
+                  Abre Google, revisa los permisos y vuelve con el código de un
+                  solo uso.
+                </p>
+                <div className="action-bar">
+                  <a
+                    className="agent-google"
+                    href={attempt.url}
+                    rel="noopener noreferrer"
+                    target="_blank"
+                  >
+                    Abrir Google
+                  </a>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(attempt.url!);
+                        setNotice("Enlace copiado.");
+                      } catch {
+                        setError(
+                          "No se pudo copiar. Puedes abrir Google directamente.",
+                        );
+                      }
+                    }}
+                  >
+                    Copiar enlace
+                  </button>
+                </div>
+                <small className="muted">
+                  Vence a las{" "}
+                  {new Intl.DateTimeFormat("es", { timeStyle: "short" }).format(
+                    attempt.expiresAt,
+                  )}
+                  .
+                </small>
+                <label>
+                  Código de un solo uso
+                  <input
+                    type="password"
+                    name="code"
+                    required
+                    minLength={8}
+                    maxLength={512}
+                    autoComplete="off"
+                  />
+                </label>
+                <button className="primary" disabled={saving}>
+                  Confirmar conexión
+                </button>
+              </form>
+            )}
+            {attempt?.phase === "connected" && !attached && (
+              <button
+                className="primary"
+                disabled={saving}
+                onClick={() =>
+                  void perform("attach", {}, "Conexión confirmada.")
                 }
-              }}
-            >
-              {attempt?.phase === "failed" || attempt?.phase === "expired"
-                ? "Reintentar"
-                : "Conectar"}
-            </button>
-          </div>
+              >
+                Activar conexión en Vokai
+              </button>
+            )}
+            {(!attempt ||
+              ["failed", "expired", "cancelled"].includes(attempt.phase) ||
+              (attempt.phase === "connected" && attached)) && (
+              <div className="agent-dialog-actions">
+                {attempt?.phase === "failed" && (
+                  <p className="alert" role="alert">
+                    Google o el piloto rechazaron la conexión. Puedes preparar
+                    una solicitud nueva.
+                  </p>
+                )}
+                {attempt?.phase === "expired" && (
+                  <p className="alert" role="alert">
+                    El enlace venció. Prepara otro para continuar.
+                  </p>
+                )}
+                <button
+                  className="primary"
+                  disabled={saving || view?.busy}
+                  onClick={async () => {
+                    if (await perform("connect")) {
+                      const next = await fetch("/api/agents", {
+                        cache: "no-store",
+                      });
+                      if (
+                        next.ok &&
+                        ((await next.json()) as PilotView).account?.verified
+                      )
+                        setNotice(
+                          "Antigravity confirmó la conexión del perfil aislado.",
+                        );
+                    }
+                  }}
+                >
+                  {attempt?.phase === "failed" || attempt?.phase === "expired"
+                    ? "Reintentar"
+                    : "Conectar"}
+                </button>
+              </div>
+            )}
+          </>
         )}
       </dialog>
     </section>

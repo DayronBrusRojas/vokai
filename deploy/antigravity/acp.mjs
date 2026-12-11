@@ -1,10 +1,12 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
-export function agentProcess(args) {
+export function agentProcess(args, acp = true) {
   return spawn(
     "agy",
-    ["acp", "--disable-telemetry", "--log-file", "/tmp/acp.log", ...args],
+    acp
+      ? ["acp", "--disable-telemetry", "--log-file", "/tmp/acp.log", ...args]
+      : args,
     {
       cwd: "/workspace",
       env: {
@@ -18,7 +20,7 @@ export function agentProcess(args) {
   );
 }
 
-export async function runAcp(signal, prompt) {
+export async function runAcp(signal, prompt, preference = "fast") {
   signal.throwIfAborted();
   const agent = agentProcess([]);
   const closed = new Promise((resolve) => agent.once("close", resolve));
@@ -102,21 +104,73 @@ export async function runAcp(signal, prompt) {
       clientInfo: { name: "vokai", version: "0.1.0" },
     });
     if (initialized?.protocolVersion !== 1) throw new Error("unavailable");
-    ({ sessionId } = await request("session/new", {
+    const session = await request("session/new", {
       cwd: "/workspace",
       mcpServers: [],
-    }));
+    });
+    ({ sessionId } = session);
     if (typeof sessionId !== "string") throw new Error("invalid");
     if (!prompt) return;
+    let options = session.configOptions ?? [];
+    async function configure(option, value) {
+      if (!value || value === option.currentValue) return;
+      const result = await request("session/set_config_option", {
+        sessionId,
+        configId: option.id,
+        value,
+      });
+      if (Array.isArray(result?.configOptions)) options = result.configOptions;
+    }
+    const modelOption = options.find((item) => item.category === "model");
+    const models =
+      modelOption?.options?.flatMap((option) => option.options ?? [option]) ??
+      [];
+    if (preference === "fast") {
+      const flash = models.find((option) =>
+        /gemini.*flash/i.test(option.name ?? option.value),
+      );
+      if (flash) await configure(modelOption, flash.value);
+      else if (
+        /carbon|fable|astra|\bpro\b/i.test(
+          models.find((item) => item.value === modelOption?.currentValue)
+            ?.name ??
+            modelOption?.currentValue ??
+            "",
+        )
+      )
+        throw new Error("unavailable");
+    }
+    const thought = options.find(
+      (item) =>
+        item.category === "thought_level" || item.category === "thought",
+    );
+    const wanted = { fast: "low", balanced: "medium", advanced: "high" }[
+      preference
+    ];
+    const level = thought?.options
+      ?.flatMap((option) => option.options ?? [option])
+      .find((item) => item.value === wanted);
+    if (level) await configure(thought, level.value);
+    const chosenModel = options.find((item) => item.category === "model");
+    const chosenThought = options.find((item) => item.id === thought?.id);
+    const chosenName = chosenModel?.options
+      ?.flatMap((item) => item.options ?? [item])
+      .find((item) => item.value === chosenModel.currentValue)?.name;
     const reply = await request("session/prompt", {
       sessionId,
       prompt: [{ type: "text", text: prompt }],
     });
     if (reply?.stopReason !== "end_turn") throw new Error("invalid");
     try {
-      return JSON.parse(
+      const data = JSON.parse(
         output.trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/g, ""),
       );
+      return {
+        data,
+        model:
+          chosenName &&
+          [chosenName, chosenThought?.currentValue].filter(Boolean).join(" · "),
+      };
     } catch {
       throw new Error("invalid");
     }

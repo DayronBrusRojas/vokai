@@ -22,6 +22,7 @@ import { pilotLanguageModel } from "../src/agents/pilot.ts";
 import {
   claimAnalysis,
   getAnalysis,
+  requeueAnalysis,
   writeAnalysis,
 } from "../src/storage/analysis.ts";
 import { analyzeUrl, emptyAnalysis } from "../src/workflow/analyze.ts";
@@ -46,14 +47,16 @@ try {
     if (!job) {
       const analysis = await claimAnalysis();
       if (analysis) {
-        const timeout = AbortSignal.timeout(5 * 60_000);
+        const timeout = AbortSignal.timeout(10 * 60_000);
         try {
           const result = await analyzeUrl(
             analysis.url,
             analysis.level,
             (stage) => writeAnalysis(analysis, stage),
             AbortSignal.any([controller.signal, timeout]),
-            await pilotLanguageModel(analysis.owner_id),
+            await pilotLanguageModel(analysis.owner_id, {
+              analysisId: analysis.id,
+            }),
           );
           await writeAnalysis(analysis, "done", result);
           console.log(
@@ -65,7 +68,9 @@ try {
             }),
           );
         } catch {
-          if (!controller.signal.aborted) {
+          if (controller.signal.aborted) {
+            await requeueAnalysis(analysis);
+          } else {
             await writeAnalysis(
               analysis,
               "done",
@@ -95,7 +100,9 @@ try {
     }, 5_000);
     const started = performance.now();
     try {
-      const languageModel = await pilotLanguageModel(job.ownerId);
+      const languageModel = await pilotLanguageModel(job.ownerId, {
+        jobId: job.id,
+      });
       const result = await generateDeck(
         job.input,
         (stage, progress, cards, sourceUrl) =>
@@ -110,6 +117,8 @@ try {
             ? (await getDeck(job.ownerId, job.targetDeckId))?.cards
             : undefined,
           existingCards: job.existingCards,
+          previousMetrics: job.previousMetrics,
+          retryCandidates: job.retryCandidates,
           plan: job.plan,
           savePlan: (plan) => saveGenerationPlan(job, plan),
           getApprovedVisual: (senseId) =>

@@ -1,11 +1,11 @@
 ﻿"use client";
 
 import { useState } from "react";
-import type { VoiceId } from "../../src/domain/decks";
+import type { DeckSummary, VoiceId } from "../../src/domain/decks";
 import { AgentManager } from "./agent-manager";
 import { loadAudioSettings, saveAudioSettings } from "./maze-options";
 
-export function SettingsView() {
+export function SettingsView({ library }: { library: DeckSummary[] }) {
   const [audio, setAudio] = useState(loadAudioSettings);
   const [error, setError] = useState("");
 
@@ -29,7 +29,7 @@ export function SettingsView() {
           Gestiona tus agentes y personaliza cómo escuchas las tarjetas.
         </p>
       </section>
-      <AgentManager />
+      <AgentManager library={library} />
       <section
         className="panel agent-manager"
         aria-labelledby="audio-settings-title"

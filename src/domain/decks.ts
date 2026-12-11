@@ -26,7 +26,11 @@ export const createDeckSchema = requestSchema
     voice: voiceIdSchema.default("af_heart"),
     speed: z.number().min(0.75).max(1.25).default(1),
     analysisId: z.uuid().optional(),
-    selectedCandidates: z.array(z.string().max(100)).min(1).max(12).optional(),
+    selectedCandidates: z
+      .array(z.string().max(100))
+      .min(1)
+      .max(maxGeneratedCards)
+      .optional(),
   });
 
 export const ratingSchema = z.enum(["again", "hard", "good", "easy"]);
@@ -92,9 +96,10 @@ export const stages = {
   phonetics: "Analizando pronunciación",
   images: "Buscando imágenes",
   audio: "Generando pronunciaciones",
-  saving: "Construyendo deck",
+  saving: "Validando y publicando tarjetas",
   completed: "Completado",
   paused: "En pausa",
+  cancelled: "Cancelado",
   error: "Error recuperable",
 } as const;
 
@@ -137,6 +142,7 @@ export const studyCardSchema = cardSchema.and(
     mediaCheckpoint: z
       .object({ image: z.boolean(), audio: z.boolean() })
       .optional(),
+    generationCandidateKey: z.string().max(100).optional(),
     sourceUrl: z.url().nullable().optional(),
     sourceCredits: z
       .object({
@@ -175,6 +181,12 @@ export interface DeckMetrics {
   timeToFirstCardMs?: number;
   totalMs?: number;
   cardsCompleted: number;
+  candidatesSelected?: number;
+  meaningsValidated?: number;
+  translationsValidated?: number;
+  phoneticsResolved?: number;
+  recoverableCards?: number;
+  failedCandidateKeys?: string[];
   audiosGenerated: number;
   imagesFound: number;
   visualMetrics?: VisualMetrics;
@@ -191,6 +203,7 @@ export interface DeckProgress {
   imagesFound?: number;
   warnings?: string[];
   metrics?: DeckMetrics;
+  retryCandidates?: string[];
 }
 
 export interface DeckSummary {
@@ -206,6 +219,8 @@ export interface DeckSummary {
   description: string;
   targetDeckId: string | null;
   due: number;
+  createdAt?: string;
+  cardsRequested?: number;
   error: string | null;
 }
 

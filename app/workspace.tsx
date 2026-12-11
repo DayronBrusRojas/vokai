@@ -1,8 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import {
   stages,
+  maxGeneratedCards,
   type DeckDetail,
   type DeckSummary,
   type Stage,
@@ -12,6 +19,7 @@ import { CardEditor } from "./components/card-editor";
 import { ActivityCalendar } from "./components/activity-calendar";
 import { maxPastedCharacters } from "../src/domain/contracts";
 import { DocumentPreview } from "./components/document-preview";
+import { DeckGenerationDetails } from "./components/generation-usage";
 import {
   analysisStages,
   candidateKey,
@@ -62,7 +70,10 @@ const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : "Ocurrió un error.";
 
 const isTerminalStage = (stage: Stage) =>
-  stage === "completed" || stage === "error" || stage === "paused";
+  stage === "completed" ||
+  stage === "error" ||
+  stage === "paused" ||
+  stage === "cancelled";
 
 type View =
   | "library"
@@ -77,6 +88,55 @@ type View =
 
 const analysisSessionKey = "vokai-document-analysis";
 
+function AnalysisProgress({
+  status,
+  startedAt,
+}: {
+  status?: AnalysisView;
+  startedAt: number;
+}) {
+  const [now, setNow] = useState(startedAt);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const steps = Object.entries(analysisStages).filter(
+    ([stage]) => stage !== "done",
+  );
+  const active = steps.findIndex(
+    ([stage]) => stage === (status?.stage ?? "queued"),
+  );
+  const start = status?.startedAt ? Date.parse(status.startedAt) : startedAt;
+  const elapsed = Math.max(0, Math.floor((now - start) / 1000));
+  return (
+    <section className="analysis-progress" aria-label="Progreso del análisis">
+      <div className="learning-actions">
+        <strong role="status">
+          {steps[active]?.[1] ?? "Preparando el análisis"}
+        </strong>
+        <small className="muted">
+          {Math.floor(elapsed / 60)} min {elapsed % 60} s
+        </small>
+      </div>
+      <progress aria-label="Analizando la lectura" />
+      <ol className="stepper">
+        {steps.map(([stage, label], index) => (
+          <li
+            key={stage}
+            className={`step ${index < active ? "done" : index === active ? "active" : ""}`}
+            aria-current={index === active ? "step" : undefined}
+          >
+            <span className="step-dot" aria-hidden="true">
+              {index < active ? <CheckIcon size={12} weight="bold" /> : "·"}
+            </span>
+            <span>{label}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 const navigation = [
   ["library", "Mazos"],
   ["create", "Añadir"],
@@ -85,17 +145,10 @@ const navigation = [
   ["settings", "Ajustes"],
 ] as const;
 
-const WORKFLOW_STEPS: { key: Stage; label: string }[] = [
-  { key: "extracting", label: "Extrayendo y limpiando el texto" },
-  { key: "mining", label: "Seleccionando vocabulario útil" },
-  { key: "enriching", label: "Desambiguando sentidos y ejemplos" },
-  { key: "phonetics", label: "Resolviendo IPA y acento" },
-  { key: "images", label: "Buscando imágenes conceptuales" },
-  { key: "audio", label: "Generando audios con Kokoro" },
-  { key: "saving", label: "Validando y guardando tarjetas" },
-];
-
 export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
+  const pendingDeckRequest = useRef<{ signature: string; id: string }>(
+    undefined,
+  );
   const [view, setView] = useState<View>("library");
   const [library, setLibrary] = useState<DeckSummary[]>([]);
   const [deck, setDeck] = useState<DeckDetail>();
@@ -132,7 +185,11 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
   }, []);
 
   useEffect(() => {
-    if (!["library", "explore", "stats", "create", "manual"].includes(view))
+    if (
+      !["library", "explore", "stats", "create", "manual", "settings"].includes(
+        view,
+      )
+    )
       return;
     const timer = setTimeout(() => {
       void refreshLibrary();
@@ -258,8 +315,7 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
         ? { kind: "url", url: fields.get("source") }
         : { kind: "text", text: fields.get("source") };
     try {
-      const result = await request<{ id: string }>("/api/decks", "POST", {
-        requestId: crypto.randomUUID(),
+      const input = {
         title: targetDeckId
           ? (library.find((item) => item.id === targetDeckId)?.title ??
             deck?.title)
@@ -276,7 +332,16 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
         maxCards: Number(fields.get("count")),
         voice: fields.get("voice") as VoiceId,
         speed: Number(fields.get("speed") || 1),
+      };
+      const signature = JSON.stringify(input);
+      if (pendingDeckRequest.current?.signature !== signature) {
+        pendingDeckRequest.current = { signature, id: crypto.randomUUID() };
+      }
+      const result = await request<{ id: string }>("/api/decks", "POST", {
+        ...input,
+        requestId: pendingDeckRequest.current.id,
       });
+      pendingDeckRequest.current = undefined;
       openDeck(result.id);
     } catch (failure) {
       setError(errorMessage(failure));
@@ -351,7 +416,9 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
     navigate("explore");
   }
 
-  async function updateGeneration(action: "retry" | "pause") {
+  async function updateGeneration(
+    action: "retry" | "pause" | "cancel" | "retryFailed",
+  ) {
     setBusy(true);
     try {
       await request(`/api/decks/${deckId}`, "PATCH", { action });
@@ -630,7 +697,7 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
           />
         )}
 
-        {view === "settings" && <SettingsView />}
+        {view === "settings" && <SettingsView library={library} />}
 
         {view === "deck" && (
           <>
@@ -690,6 +757,24 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
                       total={deck.total}
                       onPractice={(count) => void startSession(deck, count)}
                     />
+                    <DeckGenerationDetails
+                      key={`generation-${deck.id}`}
+                      deck={deck}
+                    />
+                    {Boolean(
+                      deck.progress.metrics?.failedCandidateKeys?.length,
+                    ) && (
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={busy}
+                        onClick={() => void updateGeneration("retryFailed")}
+                      >
+                        Reintentar{" "}
+                        {deck.progress.metrics?.failedCandidateKeys?.length}{" "}
+                        tarjetas pendientes
+                      </button>
+                    )}
                   </>
                 )
               ) : (
@@ -698,6 +783,7 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
                   busy={busy}
                   onRetry={() => void updateGeneration("retry")}
                   onPause={() => void updateGeneration("pause")}
+                  onCancel={() => void updateGeneration("cancel")}
                   onStudy={() => void startSession(deck)}
                   onCreateNew={() => navigate("create")}
                 />
@@ -779,13 +865,18 @@ function CreateForm({
   const [analysisId, setAnalysisId] = useState("");
   const [analysis, setAnalysis] = useState<AnalysisView>();
   const [analyzing, setAnalyzing] = useState(false);
+  const [analysisStart, setAnalysisStart] = useState(0);
+  const [analysisPoll, setAnalysisPoll] = useState(0);
   const [analysisError, setAnalysisError] = useState("");
   const [included, setIncluded] = useState<string[]>([]);
   const result = analysis?.result;
   const canGenerate =
     kind === "text" ||
     Boolean(result && isUsable(result.state) && included.length);
-  const maxAllowed = kind === "url" ? Math.min(12, included.length) : 100;
+  const maxAllowed =
+    kind === "url"
+      ? Math.min(maxGeneratedCards, included.length)
+      : maxGeneratedCards;
   const requested = canGenerate ? Math.min(count, maxAllowed) : count;
 
   useEffect(() => {
@@ -803,6 +894,7 @@ function CreateForm({
             setLevel(status.level);
             setAnalysis(status);
             setIncluded(status.result?.candidates.map(candidateKey) ?? []);
+            setAnalysisStart(Date.now());
             setAnalyzing(status.stage !== "done");
             setAnalysisId(status.id);
           })
@@ -831,7 +923,7 @@ function CreateForm({
         if (status.stage === "done") {
           setIncluded(status.result?.candidates.map(candidateKey) ?? []);
           setAnalyzing(false);
-        } else if (Date.now() - pollStarted > 7 * 60_000) {
+        } else if (Date.now() - pollStarted > 12 * 60_000) {
           setAnalysisError(
             "El análisis aún no termina. Comprueba que el worker esté activo y pulsa Consultar análisis.",
           );
@@ -851,7 +943,7 @@ function CreateForm({
       live = false;
       clearTimeout(timer);
     };
-  }, [analysisId]);
+  }, [analysisId, analysisPoll]);
 
   function resetAnalysis() {
     setAnalysisId("");
@@ -866,12 +958,20 @@ function CreateForm({
   }
 
   async function startAnalysis() {
+    if (analysisId && !result) {
+      setAnalysisError("");
+      setAnalyzing(true);
+      setAnalysisPoll((value) => value + 1);
+      return;
+    }
     resetAnalysis();
+    setAnalysisStart(Date.now());
     setAnalyzing(true);
     try {
       const response = await request<{ id: string }>("/api/analysis", "POST", {
         url,
         level,
+        refresh: Boolean(result),
       });
       setAnalysisId(response.id);
       try {
@@ -1000,11 +1100,7 @@ function CreateForm({
         {kind === "url" && (
           <>
             {analyzing && (
-              <p className="muted" role="status">
-                {analysis
-                  ? analysisStages[analysis.stage]
-                  : "Enviando la URL para análisis…"}
-              </p>
+              <AnalysisProgress status={analysis} startedAt={analysisStart} />
             )}
             {analysisError && (
               <p className="alert" role="alert">
@@ -1032,7 +1128,7 @@ function CreateForm({
                     ? "Volver a analizar"
                     : analysisId
                       ? "Consultar análisis"
-                      : "Analizar contenido"}
+                      : "Analizar lectura"}
                 </button>
                 {((result && !isUsable(result.state)) || analysisError) && (
                   <button
@@ -1049,7 +1145,8 @@ function CreateForm({
               <DocumentPreview
                 result={result}
                 included={included}
-                onAll={() => setIncluded(result.candidates.map(candidateKey))}
+                knownLemmas={analysis?.knownLemmas}
+                onSelect={setIncluded}
                 onToggle={(key) =>
                   setIncluded((current) =>
                     current.includes(key)
@@ -1074,7 +1171,6 @@ function CreateForm({
                   {included.length < count
                     ? `Se pueden preparar hasta ${included.length} tarjetas con la selección actual.`
                     : `Se solicitarán hasta ${requested} tarjetas.`}{" "}
-                  El límite actual es 12 por generación.
                 </p>
               </>
             )}
@@ -1120,17 +1216,14 @@ function CreateForm({
           <label>
             Cantidad de tarjetas (hasta {maxAllowed})
             <div className="count-picker">
-              {[
-                ...new Set(
-                  kind === "url" ? [10, maxAllowed] : [10, 25, 50, 100],
-                ),
-              ]
+              {[...new Set([10, 25, 50, 100, maxAllowed])]
                 .filter((preset) => preset <= maxAllowed)
                 .map((preset) => (
                   <button
                     key={preset}
                     type="button"
-                    className={`pill-btn ${count === preset ? "active" : ""}`}
+                    className={`pill-btn ${requested === preset ? "active" : ""}`}
+                    aria-pressed={requested === preset}
                     onClick={() => setCount(preset)}
                   >
                     {preset === maxAllowed
@@ -1233,6 +1326,7 @@ function GenerationView({
   busy,
   onRetry,
   onPause,
+  onCancel,
   onStudy,
   onCreateNew,
 }: {
@@ -1240,10 +1334,11 @@ function GenerationView({
   busy: boolean;
   onRetry: () => void;
   onPause: () => void;
+  onCancel: () => void;
   onStudy: () => void;
   onCreateNew: () => void;
 }) {
-  const currentStepIdx = WORKFLOW_STEPS.findIndex((s) => s.key === deck.stage);
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const metrics = deck.progress.metrics;
   const cardsDone =
     deck.progress.cardsCompleted ??
@@ -1253,6 +1348,19 @@ function GenerationView({
     deck.progress.audiosGenerated ?? metrics?.audiosGenerated ?? 0;
   const imagesDone = deck.progress.imagesFound ?? metrics?.imagesFound ?? 0;
   const warnings = deck.progress.warnings ?? metrics?.warnings ?? [];
+  const requested = deck.cardsRequested ?? deck.progress.total;
+  const selected = metrics?.candidatesSelected;
+  const mediaChecked = (medium: "image" | "audio") =>
+    deck.cards.filter((card) => card.mediaCheckpoint?.[medium]).length;
+  const stageCounts = [
+    ["Vocabulario seleccionado", selected, requested],
+    ["Significados y ejemplos", metrics?.meaningsValidated, selected],
+    ["Traducciones", metrics?.translationsValidated, selected],
+    ["Fonética", metrics?.phoneticsResolved, selected],
+    ["Imágenes revisadas", mediaChecked("image"), cardsDone],
+    ["Tarjetas con audio procesado", mediaChecked("audio"), cardsDone],
+    ["Tarjetas validadas y publicadas", cardsDone, selected],
+  ] as const;
 
   return (
     <div className="gen-shell">
@@ -1260,8 +1368,21 @@ function GenerationView({
         <p className="eyebrow">GENERACIÓN DE MAZO</p>
         <h1>{deck.title}</h1>
         <h2 className="gen-stage-title">{stages[deck.stage]}</h2>
+        <p className="muted">
+          {metrics?.providerId === "antigravity"
+            ? "Antigravity"
+            : (metrics?.providerId ?? "Agente pendiente")}
+          {metrics?.model ? ` · ${metrics.model}` : ""}
+          {metrics?.totalMs === undefined
+            ? ""
+            : ` · ${Math.round(metrics.totalMs / 1000)} s de procesamiento registrado`}
+        </p>
 
-        {deck.stage === "error" || deck.stage === "paused" ? (
+        {deck.stage === "cancelled" ? (
+          <p className="muted">
+            Generación cancelada. Se guardaron {cardsDone} tarjetas validadas.
+          </p>
+        ) : deck.stage === "error" || deck.stage === "paused" ? (
           <div className="form">
             <p className="alert" role="alert">
               {deck.error ||
@@ -1293,7 +1414,7 @@ function GenerationView({
               <div className="counter-box">
                 <strong>
                   {cardsDone}
-                  {deck.progress.total ? ` / ${deck.progress.total}` : ""}
+                  {requested ? ` / ${requested}` : ""}
                 </strong>
                 <span>tarjetas listas</span>
               </div>
@@ -1307,31 +1428,31 @@ function GenerationView({
               </div>
             </div>
 
-            <ol className="stepper">
-              {WORKFLOW_STEPS.map((step, idx) => {
-                const done = currentStepIdx > idx;
-                const active = currentStepIdx === idx;
-                return (
-                  <li
-                    key={step.key}
-                    className={
-                      done ? "step done" : active ? "step active" : "step"
-                    }
-                  >
-                    <span className="step-dot" aria-hidden="true">
-                      {done ? <CheckIcon size={12} weight="bold" /> : idx + 1}
-                    </span>
-                    <span>{step.label}</span>
-                  </li>
-                );
-              })}
-            </ol>
-
-            {metrics?.providerId && (
-              <small className="muted">
-                Proveedor: {metrics.providerId} · {metrics.model}
-              </small>
-            )}
+            <dl className="learning-metrics">
+              {stageCounts.map(([label, done, total]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>
+                    {done ?? "Pendiente"}
+                    {done !== undefined && total ? ` / ${total}` : ""}
+                  </dd>
+                </div>
+              ))}
+              <div>
+                <dt>Candidatos por procesar</dt>
+                <dd>
+                  {selected === undefined
+                    ? "Pendiente"
+                    : Math.max(0, selected - deck.progress.done)}
+                </dd>
+              </div>
+              {metrics?.recoverableCards !== undefined && (
+                <div>
+                  <dt>Tarjetas por reintentar</dt>
+                  <dd>{metrics.recoverableCards}</dd>
+                </div>
+              )}
+            </dl>
           </>
         )}
 
@@ -1356,7 +1477,47 @@ function GenerationView({
               Pausar generación
             </button>
           )}
+          {(deck.stage === "paused" || !isTerminalStage(deck.stage)) &&
+            !confirmCancel && (
+              <button
+                type="button"
+                className="secondary"
+                disabled={busy}
+                onClick={() => setConfirmCancel(true)}
+              >
+                Cancelar generación
+              </button>
+            )}
         </div>
+        {confirmCancel &&
+          (deck.stage === "paused" || !isTerminalStage(deck.stage)) && (
+            <div className="delete-confirm">
+              <p>
+                Se conservarán las tarjetas validadas. Este trabajo dejará de
+                generar tarjetas.
+              </p>
+              <div className="learning-actions">
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => setConfirmCancel(false)}
+                >
+                  Volver
+                </button>
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={busy}
+                  onClick={() => {
+                    setConfirmCancel(false);
+                    onCancel();
+                  }}
+                >
+                  Confirmar cancelación
+                </button>
+              </div>
+            </div>
+          )}
 
         {warnings.length > 0 && (
           <div className="subcard warnings-box">
@@ -1400,6 +1561,7 @@ function GenerationView({
           </div>
         </section>
       )}
+      <DeckGenerationDetails deck={deck} />
     </div>
   );
 }

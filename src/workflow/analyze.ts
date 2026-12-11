@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { DeckInput } from "../domain/decks.ts";
+import { maxGeneratedCards } from "../domain/decks.ts";
 import {
   blockKinds,
   isUsable,
@@ -14,7 +15,7 @@ import {
 } from "../domain/document.ts";
 import type { LanguageModelProvider } from "../domain/providers.ts";
 import { normalizePassage } from "../domain/stages.ts";
-import { loadPromptsV2, mineVocabulary, runStructured } from "./generate.ts";
+import { loadPromptsV2, minePassage, runStructured } from "./generate.ts";
 import {
   detectLanguage,
   recoverWebDocument,
@@ -122,10 +123,11 @@ export async function analyzeRecovered(
   };
   if (!isUsable(state)) return result;
   const prose = recovered.blocks.filter((block) => !block.kind);
-  result.recoveredWords = prose.reduce(
+  result.recoveredWords = recovered.blocks.reduce(
     (sum, block) => sum + wordCount(block.text),
     0,
   );
+  await report("language");
   result.language = detectLanguage(
     prose
       .slice(0, 60)
@@ -154,7 +156,7 @@ export async function analyzeRecovered(
       block.kind ? [[block.id, block.kind] as const] : [],
     ),
   );
-  const included: string[] = [];
+  const included: DocumentBlock[] = [];
   await report("classifying");
   const classification = performance.now();
   const [prompt] = await loadPromptsV2(["document"]);
@@ -173,7 +175,7 @@ export async function analyzeRecovered(
         );
         const kind = matches.length === 1 ? matches[0].kind : "uncertain";
         kinds.set(block.id, kind);
-        if (isMain(kind)) included.push(block.text);
+        if (isMain(kind)) included.push(block);
       }
     }
   } catch (error) {
@@ -192,7 +194,16 @@ export async function analyzeRecovered(
     const kind = kinds.get(id);
     return kind ? [{ id, kind }] : [];
   });
-  result.text = included.join("\n\n");
+  let offset = 0;
+  result.paragraphEvidence = included.map((block) => {
+    const start = offset;
+    const end = start + block.text.length;
+    offset = end + 2;
+    return { blockId: block.id, start, end };
+  });
+  result.text = included.map((block) => block.text).join("\n\n");
+  result.paragraphs = included.length;
+  result.excludedBlocks = recovered.blocks.length - included.length;
   result.stats = passageStats(result.text);
   if (skipped || result.blocks.some((block) => block.kind === "uncertain")) {
     result.state = "PARTIAL_CONTENT";
@@ -227,13 +238,16 @@ export async function analyzeRecovered(
       (sentence) => sentence.text.length <= 600,
     );
     if (sentences.length)
-      result.candidates = await mineVocabulary(
+      result.candidates = await minePassage(
         provider,
         sentences,
         level,
-        12,
+        maxGeneratedCards,
         signal,
         true,
+        (candidates) => {
+          result.candidates = candidates;
+        },
       );
     if (!result.candidates.length) {
       result.state = "INSUFFICIENT_CONTENT";
@@ -243,9 +257,13 @@ export async function analyzeRecovered(
     }
   } catch (error) {
     if (signal.aborted) throw error;
-    result.state = "UNCERTAIN_EXTRACTION";
+    result.state = result.candidates.length
+      ? "PARTIAL_CONTENT"
+      : "UNCERTAIN_EXTRACTION";
     result.warnings.push(
-      "El proveedor no pudo identificar candidatos. Revisa Ajustes o inténtalo otra vez.",
+      result.candidates.length
+        ? "Se conservaron los candidatos validados antes de que se interrumpiera el análisis."
+        : "El proveedor no pudo identificar candidatos. Revisa Ajustes o inténtalo otra vez.",
     );
   } finally {
     result.timings.vocabularyMs = Math.round(performance.now() - mining);
@@ -260,11 +278,13 @@ export async function analyzeUrl(
   signal: AbortSignal,
   provider?: LanguageModelProvider,
 ) {
-  return analyzeRecovered(
-    await recoverWebDocument(url, signal),
+  const result = await analyzeRecovered(
+    await recoverWebDocument(url, signal, undefined, report),
     level,
     report,
     signal,
     provider,
   );
+  if (isUsable(result.state)) await report("preview");
+  return result;
 }

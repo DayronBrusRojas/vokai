@@ -76,9 +76,10 @@ test("recognizes normal prose and common HTTP 200 access or empty pages", () => 
 
 test("maps fetch failures to consumer states without using the network", async () => {
   const cases = [
+    [new Error("El servidor respondió con estado HTTP 403."), "HTTP_FORBIDDEN"],
     [
-      new Error("El servidor respondió con estado HTTP 403."),
-      "ACCESS_RESTRICTED",
+      new Error("El servidor respondió con estado HTTP 429."),
+      "HTTP_RATE_LIMITED",
     ],
     [new Error("El servidor respondió con estado HTTP 401."), "LOGIN_REQUIRED"],
     [
@@ -143,9 +144,16 @@ test("classification can select only real blocks and mining can select only exac
     },
   );
   assert.equal(result.state, "SUCCESS");
-  assert.deepEqual(stages, ["classifying", "mining"]);
+  assert.deepEqual(stages, ["language", "classifying", "mining"]);
   assert.equal(result.text, `${p1}\n\n${p2}`);
   assert.equal(result.stats.sentences, 4);
+  assert.equal(result.excludedBlocks, 1);
+  assert.deepEqual(
+    result.paragraphEvidence?.map(({ start, end }) =>
+      result.text.slice(start, end),
+    ),
+    [p1, p2],
+  );
   assert.deepEqual(result.candidates, [
     { lemma: "deckhand", form: "deckhands", sentenceId: "s2" },
   ]);
@@ -162,7 +170,7 @@ test("does not call a model for a Spanish passage or an access screen", async ()
       await analyzeRecovered(
         foreign,
         "B1",
-        async () => assert.fail(),
+        async (stage) => assert.equal(stage, "language"),
         AbortSignal.timeout(1000),
       )
     ).state,

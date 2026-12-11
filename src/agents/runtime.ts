@@ -11,6 +11,8 @@ export interface AgentExecutionPolicy {
   authorizedFallbackIds: readonly string[];
   alternatives: readonly LanguageModelProvider[];
   allowExistingPlan: boolean;
+  outputSchema?: Record<string, unknown>;
+  maxAttempts?: number;
 }
 
 export async function runStructured<T extends z.ZodType>(
@@ -30,23 +32,31 @@ export async function runStructured<T extends z.ZodType>(
   const payload = {
     instructions,
     data,
-    outputSchema: z.toJSONSchema(schema, { target: "draft-07" }),
+    outputSchema:
+      policy?.outputSchema ?? z.toJSONSchema(schema, { target: "draft-07" }),
   };
   for (const [index, provider] of candidates.entries()) {
-    for (let attempt = 0; attempt < 2; attempt++) {
+    const maxAttempts = policy?.maxAttempts ?? 2;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
       signal.throwIfAborted();
+      const track = await provider.trackAttempt?.(
+        payload.outputSchema,
+        index > 0 || attempt > 0,
+      );
+      let value: z.infer<T>;
       try {
-        return schema.parse(
+        value = schema.parse(
           await provider.generate(
             payload,
             AbortSignal.any([signal, AbortSignal.timeout(180_000)]),
           ),
         );
       } catch (error) {
-        signal.throwIfAborted();
         const kind = agentFailureKind(error);
+        await track?.(signal.aborted ? "interrupted" : kind);
+        signal.throwIfAborted();
         const persistent = kind === "quota" || kind === "session";
-        if (!attempt && !persistent) {
+        if (attempt + 1 < maxAttempts && !persistent) {
           await delay(250, undefined, { signal });
           continue;
         }
@@ -54,6 +64,8 @@ export async function runStructured<T extends z.ZodType>(
           throw new AgentFailure(kind, error);
         break;
       }
+      await track?.("ok");
+      return value;
     }
   }
   throw new AgentFailure("unavailable");

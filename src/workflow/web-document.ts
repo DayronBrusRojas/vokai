@@ -3,6 +3,7 @@ import { parseHTML } from "linkedom";
 import {
   wordCount,
   type AccessState,
+  type AnalysisStage,
   type DocumentBlock,
 } from "../domain/document.ts";
 import { fetchPublicHttps } from "../http/public-fetch.ts";
@@ -115,7 +116,15 @@ export function parseWebDocument(html: string): RecoveredDocument {
       node.remove();
     }
   }
-  for (const node of document.querySelectorAll(ancillary)) node.remove();
+  for (const node of document.querySelectorAll(ancillary)) {
+    keepAttribution(node.textContent ?? "");
+    for (const creditNode of node.querySelectorAll(
+      "p,small,address,[itemprop=translator]",
+    )) {
+      keepAttribution(creditNode.textContent ?? "");
+    }
+    node.remove();
+  }
   for (const breakNode of document.querySelectorAll("br")) {
     breakNode.replaceWith(document.createTextNode(" "));
   }
@@ -259,13 +268,17 @@ export async function recoverWebDocument(
   rawUrl: string,
   signal: AbortSignal,
   download = fetchPublicHttps,
+  report?: (stage: AnalysisStage) => Promise<void>,
 ): Promise<RecoveredDocument> {
   const started = performance.now();
   const timeout = AbortSignal.timeout(12000);
+  await report?.("connecting");
+  let downloaded = false;
   try {
     const response = await download(rawUrl, {
       signal: AbortSignal.any([signal, timeout]),
       maxBytes: 1500000,
+      onDownload: report ? () => report("downloading") : undefined,
       allowedContentTypes: /^(text\/html|application\/xhtml\+xml|text\/plain)$/,
       allowedHosts:
         process.env.VOKAI_STRICT_ARTICLE_HOSTS === "1"
@@ -275,6 +288,8 @@ export async function recoverWebDocument(
               .filter(Boolean)
           : undefined,
     });
+    downloaded = true;
+    await report?.("extracting");
     const accessMs = Math.round(performance.now() - started);
     const text = Buffer.from(response.bytes).toString("utf8");
     const recovered =
@@ -307,17 +322,23 @@ export async function recoverWebDocument(
       timeout.aborted ||
       (error instanceof Error && error.name === "TimeoutError")
         ? "TIMEOUT"
-        : /HTTP 401\b/.test(message)
-          ? "LOGIN_REQUIRED"
-          : /HTTP (?:402|403|429|451)\b/.test(message)
-            ? "ACCESS_RESTRICTED"
-            : /HTTP (?:404|410)\b/.test(message)
-              ? "INSUFFICIENT_CONTENT"
-              : /invalid url|no compatible|tamaño máximo|no (?:están |son )?permitid|HTTPS|destino público seguro|sitio no está habilitado/i.test(
-                    message,
-                  )
-                ? "UNSUPPORTED_CONTENT"
-                : "NETWORK_ERROR";
+        : downloaded
+          ? "EXTRACTION_ERROR"
+          : /HTTP 401\b/.test(message)
+            ? "LOGIN_REQUIRED"
+            : /HTTP 403\b/.test(message)
+              ? "HTTP_FORBIDDEN"
+              : /HTTP 429\b/.test(message)
+                ? "HTTP_RATE_LIMITED"
+                : /HTTP (?:402|451)\b/.test(message)
+                  ? "ACCESS_RESTRICTED"
+                  : /HTTP (?:404|410)\b/.test(message)
+                    ? "INSUFFICIENT_CONTENT"
+                    : /invalid url|no compatible|tamaño máximo|no (?:están |son )?permitid|HTTPS|destino público seguro|sitio no está habilitado/i.test(
+                          message,
+                        )
+                      ? "UNSUPPORTED_CONTENT"
+                      : "NETWORK_ERROR";
     return {
       state,
       blocks: [],

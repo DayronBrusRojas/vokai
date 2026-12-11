@@ -218,3 +218,150 @@ test("runtime does not try a metered or unapproved agent after quota exhaustion"
     { ready: true },
   );
 });
+
+test("finished jobs can rerun only their failed candidate and retain user edits", async () => {
+  const input = inputFor(4);
+  const calls = { mining: 0 };
+  const fixture = fixtureModel(calls);
+  const model = adapter("controlled", async (input, signal) => {
+    const result = (await fixture.generate(input, signal)) as {
+      entries?: Array<{ gloss?: string; example?: string }>;
+    };
+    const rejected = result.entries?.find(
+      (entry) => entry.gloss === "A familiar apple",
+    );
+    if (rejected) rejected.example = "The path was long.";
+    return result;
+  });
+  let plan: GenerationPlan | undefined;
+  const initial = await generateDeck(
+    input,
+    async () => {},
+    AbortSignal.timeout(5000),
+    {
+      languageModel: model,
+      skipAudio: true,
+      searches: [],
+      savePlan: async (saved) => {
+        plan = saved;
+      },
+    },
+  );
+  assert.equal(initial.cards.length, 3);
+  assert.deepEqual(initial.progress.metrics?.failedCandidateKeys, ["s1:apple"]);
+  initial.cards[0].lemma = "edited by learner";
+  const reviewed: string[] = [];
+  const retried = await generateDeck(
+    input,
+    async () => {},
+    AbortSignal.timeout(5000),
+    {
+      plan,
+      existingCards: initial.cards,
+      retryCandidates: initial.progress.metrics?.failedCandidateKeys,
+      previousMetrics: initial.progress.metrics,
+      skipAudio: true,
+      searches: [],
+      languageModel: adapter("controlled", (input, signal) => {
+        const data = input.data as { candidates?: { lemma: string }[] };
+        reviewed.push(...(data.candidates?.map(({ lemma }) => lemma) ?? []));
+        return fixture.generate(input, signal);
+      }),
+    },
+  );
+  assert.deepEqual(reviewed, ["apple"]);
+  assert.equal(calls.mining, 1);
+  assert.equal(retried.cards.length, 4);
+  assert.equal(retried.cards[0].lemma, "edited by learner");
+  assert.equal(retried.cards[0].id, initial.cards[0].id);
+  assert.deepEqual(retried.progress.metrics?.failedCandidateKeys, []);
+});
+
+test("run tracking closes failed attempts and retries exactly once", async () => {
+  const runs: { retry: boolean; outcome?: string }[] = [];
+  const provider = adapter("tracked", async () => ({
+    ready: runs.length > 1 || 0,
+  }));
+  provider.trackAttempt = async (_, retry) => {
+    const run: (typeof runs)[number] = { retry };
+    runs.push(run);
+    return async (outcome) => {
+      run.outcome = outcome;
+    };
+  };
+  assert.deepEqual(
+    await runStructured(
+      provider,
+      z.object({ ready: z.boolean() }),
+      "",
+      {},
+      AbortSignal.timeout(5000),
+    ),
+    { ready: true },
+  );
+  assert.deepEqual(runs, [
+    { retry: false, outcome: "invalid" },
+    { retry: true, outcome: "ok" },
+  ]);
+});
+
+test("combined batches continue while media is running and publish both checkpoints", async () => {
+  const input = inputFor(6);
+  const fixture = fixtureModel({ mining: 0 });
+  const nextBatch = Promise.withResolvers<void>();
+  let combined = 0;
+  let separateTranslations = 0;
+  let startedMedia = false;
+  const model = adapter("combined", async (payload, signal) => {
+    if (Array.isArray(payload.data)) separateTranslations++;
+    const data = payload.data as { candidates?: { lemma: string }[] };
+    if (!data.candidates) return fixture.generate(payload, signal);
+    combined++;
+    if (combined === 2) nextBatch.resolve();
+    const meanings = (await fixture.generate(payload, signal)) as {
+      entries: object[];
+    };
+    return {
+      entries: meanings.entries.map((entry) => ({
+        ...entry,
+        spanishMeaning: "objeto",
+        spanishOriginal: "La lectora lo vio junto al camino.",
+        spanishExample: "Ella lo dejó sobre la mesa.",
+      })),
+    };
+  });
+  const reports: number[] = [];
+  const result = await generateDeck(
+    input,
+    async (_stage, _progress, cards) => {
+      if (cards) reports.push(cards.length);
+    },
+    AbortSignal.timeout(2500),
+    {
+      languageModel: { ...model, combinedLearning: true },
+      searches: [],
+      async renderAudio() {
+        startedMedia = true;
+        await Promise.race([
+          nextBatch.promise,
+          new Promise((_, reject) =>
+            setTimeout(
+              () => reject(new Error("Media blocked the next batch")),
+              500,
+            ),
+          ),
+        ]);
+        return "test.wav";
+      },
+    },
+  );
+  assert.equal(combined, 2);
+  assert.equal(separateTranslations, 0);
+  assert.equal(startedMedia, true);
+  assert.equal(result.cards.length, 6);
+  assert.ok(result.cards.every((card) => card.audio?.length === 3));
+  assert.deepEqual(
+    reports,
+    [...reports].sort((a, b) => a - b),
+  );
+});
