@@ -172,6 +172,7 @@ export async function finishReaderTranslations(
   scope: Scope,
   token: string,
   results: { paragraph: number; start: number; result: PreparedSentence }[],
+  background = false,
 ) {
   const {
     rows: [row],
@@ -181,11 +182,14 @@ export async function finishReaderTranslations(
      ), updated AS (
        UPDATE vokai_reader_translation t
        SET result=(SELECT i.result FROM input i WHERE i.paragraph=t.paragraph AND i.start=t.start_offset),
+           prepared_in_background=CASE WHEN EXISTS (
+             SELECT 1 FROM input i WHERE i.paragraph=t.paragraph AND i.start=t.start_offset
+           ) THEN $7::boolean END,
            lease_token=NULL,lease_until=NULL
        WHERE owner_id=$1 AND reading_id=$2 AND chapter=$3 AND version=$4 AND lease_token=$5
        RETURNING result
      ) SELECT count(result)::int AS saved FROM updated`,
-    [...keys(scope), token, JSON.stringify(results)],
+    [...keys(scope), token, JSON.stringify(results), background],
   );
   return row.saved;
 }

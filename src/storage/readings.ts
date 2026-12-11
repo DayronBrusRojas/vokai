@@ -124,12 +124,14 @@ export async function createReading(
     analysisId?: string;
     chapters?: ReadingChapter[];
     metadata?: ReadingMetadata;
+    importStartedAt?: Date;
   },
 ) {
   const id = input.analysisId ?? randomUUID();
   await database().query(
-    `INSERT INTO vokai_reading(owner_id,id,title,author,source_format,source_url,analysis_id,chapters,metadata)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (owner_id,id) DO NOTHING`,
+    `INSERT INTO vokai_reading(owner_id,id,title,author,source_format,source_url,analysis_id,chapters,metadata,import_started_at,import_ready_at)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,CASE WHEN $10::timestamptz IS NOT NULL AND $7::uuid IS NULL THEN clock_timestamp() END)
+    ON CONFLICT (owner_id,id) DO NOTHING`,
     [
       owner,
       id,
@@ -140,6 +142,7 @@ export async function createReading(
       input.analysisId ?? null,
       JSON.stringify(input.chapters ?? []),
       JSON.stringify(input.metadata ?? {}),
+      input.importStartedAt ?? null,
     ],
   );
   return id;
@@ -177,7 +180,9 @@ async function materialize(owner: string, row: ReadingRow) {
     warnings: result.warnings,
   });
   await database().query(
-    `UPDATE vokai_reading SET chapters=$3,metadata=$4,title=$5,author=$6,source_url=$7 WHERE owner_id=$1 AND id=$2 AND chapters='[]'`,
+    `UPDATE vokai_reading SET chapters=$3,metadata=$4,title=$5,author=$6,source_url=$7,
+     import_ready_at=CASE WHEN import_started_at IS NOT NULL THEN clock_timestamp() END
+     WHERE owner_id=$1 AND id=$2 AND chapters='[]'`,
     [
       owner,
       row.id,
@@ -646,6 +651,10 @@ export async function prepareReadingDeck(
     await client.query(
       "INSERT INTO vokai_deck(owner_id,id,input,target_deck_id,generation_plan) VALUES($1,$2,$3,$4,$5)",
       [owner, requestId, JSON.stringify(input), target, JSON.stringify(plan)],
+    );
+    await client.query(
+      "INSERT INTO vokai_reader_deck_measurement(owner_id,deck_id,reading_id) VALUES($1,$2,$3)",
+      [owner, requestId, reading],
     );
     await client.query(
       "UPDATE vokai_reading SET deck_id=$3 WHERE owner_id=$1 AND id=$2",

@@ -13,6 +13,7 @@ import {
   maxReadingCharacters,
   readingWords,
   type ReadingLocation,
+  type ReaderLookupOutcome,
   type ReadingSummary,
   type ReadingTerm,
   type ReadingView,
@@ -25,20 +26,31 @@ type ReadingMode = "url" | "text" | "file";
 const locationKey = (location: ReadingLocation) =>
   `${location.chapter}:${location.paragraph}:${location.start}:${location.end}`;
 const termKey = (term: ReadingTerm) => locationKey(term);
+
+function startLookupMeasurement(endpoint: string) {
+  const started = performance.now();
+  const eventId = crypto.randomUUID();
+  return (outcome: ReaderLookupOutcome, agentRequested: boolean) => {
+    void fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      keepalive: true,
+      body: JSON.stringify({
+        action: "lookup-metric",
+        eventId,
+        outcome,
+        agentRequested,
+        durationMs: Math.min(600_000, Math.round(performance.now() - started)),
+      }),
+    }).catch(() => {});
+  };
+}
 const labels = {
   consulted: "Consultada",
   known: "Conocida",
   saved: "Guardada",
   learning: "Aprendiendo",
   learned: "Aprendida",
-} as const;
-const part = {
-  noun: "Sustantivo",
-  verb: "Verbo",
-  adjective: "Adjetivo",
-  adverb: "Adverbio",
-  phrase: "Expresión",
-  other: "Otro",
 } as const;
 const readingStages = {
   ...analysisStages,
@@ -73,6 +85,7 @@ async function api<T>(
       new Error(data.error || "La lectura no está disponible."),
       {
         status: response.status,
+        agentRequested: data.agentRequested === true,
       },
     );
   return data;
@@ -161,11 +174,13 @@ export function ReadingStatistics() {
 export function ReadingWorkspace({
   urlEnabled,
   initialImport,
+  initialReading,
   decks,
   onDeck,
 }: {
   urlEnabled: boolean;
   initialImport?: boolean;
+  initialReading?: string;
   decks: DeckSummary[];
   onDeck: (id: string) => void;
 }) {
@@ -173,7 +188,7 @@ export function ReadingWorkspace({
   const [mode, setMode] = useState<ReadingMode>(urlEnabled ? "url" : "text");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [id, setId] = useState("");
+  const [id, setId] = useState(initialReading ?? "");
   const [chapter, setChapter] = useState<number>();
   const [view, setView] = useState<ReadingView>();
   const options = useReadingList(id);
@@ -298,7 +313,6 @@ export function ReadingWorkspace({
     <section className="reading-library">
       <header className="reading-library-head">
         <div>
-          <p className="eyebrow">Read. Discover. Remember.</p>
           <h1>Lecturas</h1>
           <p className="muted">
             Lee en inglés y guarda el vocabulario que quieras recordar.
@@ -339,7 +353,7 @@ export function ReadingWorkspace({
           </div>
           {mode === "url" ? (
             <label>
-              URL de la lectura
+              Enlace a la lectura
               <input name="url" type="url" placeholder="https://…" required />
             </label>
           ) : (
@@ -403,22 +417,47 @@ export function ReadingWorkspace({
       )}
       {options.items?.length ? (
         <ul className="reading-list">
-          {options.items.map((r) => (
+          {options.items.map((r, index) => (
             <li key={r.id}>
               <button
                 type="button"
-                className="reading-list-button"
+                className="reading-list-button reading-book"
                 onClick={() => open(r.id)}
               >
-                <strong>{r.title}</strong>
-                <small>
-                  {r.author ? `${r.author} · ` : ""}
-                  {r.metadata
-                    ? `${r.metadata.words.toLocaleString("es")} palabras · ${Math.round(r.position.fraction * 100)} % leído`
-                    : r.error
-                      ? "Importación no disponible"
-                      : "Importación en curso"}
-                </small>
+                <span
+                  className="reading-book-cover"
+                  data-palette={index % 3}
+                  aria-hidden="true"
+                >
+                  {r.title.trim().match(/\p{L}/u)?.[0]?.toUpperCase() || "V"}
+                </span>
+                <span className="reading-book-info">
+                  <strong>{r.title}</strong>
+                  <small>
+                    {r.author ? `${r.author} · ` : ""}
+                    {r.metadata
+                      ? `${Math.round(r.position.fraction * 100)} % leído · ${r.saved} selecciones`
+                      : r.error
+                        ? "Importación no disponible"
+                        : "Importación en curso"}
+                  </small>
+                  {r.metadata && (
+                    <progress
+                      max={1}
+                      value={r.position.fraction}
+                      aria-label="Progreso de lectura"
+                    />
+                  )}
+                  {r.deckId && <small>Mazo asociado</small>}
+                  {r.lastReadAt && (
+                    <small>
+                      Leída el{" "}
+                      {new Date(r.lastReadAt).toLocaleDateString("es", {
+                        dateStyle: "medium",
+                      })}
+                    </small>
+                  )}
+                </span>
               </button>
             </li>
           ))}
@@ -756,6 +795,9 @@ function ReadingPage({
     rect: DOMRect,
     specific = false,
   ) {
+    const measure = startLookupMeasurement(vocabulary);
+    let agentRequested = false;
+    let outcome: ReaderLookupOutcome = "unavailable";
     const version = ++lookupVersion.current;
     lookupRequest.current?.abort();
     audio.current?.pause();
@@ -764,6 +806,8 @@ function ReadingPage({
     if (found) {
       foregroundLookup.current = false;
       setPanel({ where, form, rect, busy: false, term: found });
+      outcome = "cached_meaning";
+      measure(outcome, agentRequested);
       return;
     }
     const request = new AbortController();
@@ -773,9 +817,11 @@ function ReadingPage({
     try {
       for (let i = 0; i < 30; i++) {
         const data = await api<
-          | ReadingTerm
-          | { pending: true }
-          | { sentenceTranslation: string | null }
+          (
+            | ReadingTerm
+            | { pending: true }
+            | { sentenceTranslation: string | null }
+          ) & { agentRequested?: boolean; lookupOutcome?: ReaderLookupOutcome }
         >(
           vocabulary,
           {
@@ -786,13 +832,16 @@ function ReadingPage({
           "POST",
           request.signal,
         );
+        agentRequested ||= Boolean(data.agentRequested);
         if (version !== lookupVersion.current) return;
         if ("id" in data) {
+          outcome = data.lookupOutcome ?? "cached_meaning";
           cache.current.set(key, data);
           setPanel({ where, form, rect, busy: false, term: data });
           return;
         }
         if ("sentenceTranslation" in data) {
+          outcome = data.sentenceTranslation ? "sentence_only" : "unavailable";
           setPanel({
             where,
             form,
@@ -808,6 +857,8 @@ function ReadingPage({
         "La consulta sigue en curso. Puedes reabrirla en un momento.",
       );
     } catch (e) {
+      agentRequested ||=
+        (e as { agentRequested?: boolean }).agentRequested === true;
       if (version === lookupVersion.current)
         setPanel({
           where,
@@ -818,6 +869,8 @@ function ReadingPage({
           error: (e as Error).message,
         });
     } finally {
+      if (request.signal.aborted) outcome = "abandoned";
+      measure(outcome, agentRequested);
       if (version === lookupVersion.current) foregroundLookup.current = false;
     }
   }
@@ -1440,7 +1493,12 @@ function ReadingPage({
           )}
           {panel.sentenceTranslation !== undefined && (
             <>
-              {panel.sentenceTranslation && <p>{panel.sentenceTranslation}</p>}
+              {panel.sentenceTranslation && (
+                <>
+                  <p className="reader-term-meta">Traducción de la oración</p>
+                  <p>{panel.sentenceTranslation}</p>
+                </>
+              )}
               <button
                 className="secondary compact"
                 onClick={() =>
@@ -1453,14 +1511,13 @@ function ReadingPage({
           )}
           {panel.term?.resolution && (
             <>
-              <p className="reader-term-meta">
-                {panel.term.ipa && (
-                  <span>/{panel.term.ipa.replaceAll("/", "")}/ · </span>
-                )}
-                {part[panel.term.resolution.partOfSpeech]} · {panel.term.form}
-              </p>
               <p className="reader-meaning">
                 {panel.term.meaning ?? panel.term.resolution.meaning}
+              </p>
+              <p className="reader-term-meta">
+                {panel.term.ipa
+                  ? `/${panel.term.ipa.replaceAll("/", "")}/`
+                  : panel.term.form}
               </p>
               <details>
                 <summary>Traducción de la oración</summary>

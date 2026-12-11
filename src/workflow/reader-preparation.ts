@@ -87,12 +87,16 @@ export async function prepareReaderAudio(signal: AbortSignal) {
       evidenceText: term.quote,
       accent: "en-US",
     });
+    let cacheHit: boolean | undefined;
     const key = await renderSpeech(
       term.form,
       {
         voice: "af_heart",
         speed: 1,
         interactive: term.audio_priority,
+        onTiming(timing) {
+          cacheHit = timing.cacheHit;
+        },
       },
       signal,
       {
@@ -103,7 +107,7 @@ export async function prepareReaderAudio(signal: AbortSignal) {
         sourceSentence: term.quote,
       },
     );
-    await finishReaderAudio(term.token, key);
+    await finishReaderAudio(term.token, key, false, cacheHit);
   } catch {
     await finishReaderAudio(term.token, undefined, signal.aborted);
   }

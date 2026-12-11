@@ -35,8 +35,19 @@ export async function prepareReaderWindow(
       start: sentences[id - 1].start,
       result,
     }));
-    const added = await finishReaderTranslations(scope, token, results);
-    return { prepared: prepared + added, total, added, pending: false };
+    const added = await finishReaderTranslations(
+      scope,
+      token,
+      results,
+      offset === undefined,
+    );
+    return {
+      prepared: prepared + added,
+      total,
+      added,
+      pending: false,
+      agentRequested: true,
+    };
   } catch (error) {
     await finishReaderTranslations(scope, token, []);
     if (
@@ -44,7 +55,7 @@ export async function prepareReaderWindow(
       error instanceof PilotBusyError ||
       (error instanceof AgentFailure && error.kind === "unavailable")
     )
-      return { prepared, total, added: 0, pending: true };
+      return { prepared, total, added: 0, pending: true, agentRequested: true };
     throw error;
   }
 }

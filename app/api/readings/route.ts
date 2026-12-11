@@ -43,6 +43,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const importStartedAt = new Date();
   if (!sameSiteWrite(request)) return fail("Solicitud externa rechazada.", 403);
   const length = Number(request.headers.get("content-length"));
   if (length > maxReadingFileBytes + 20_000)
@@ -83,6 +84,7 @@ export async function POST(request: Request) {
         {
           id: await createReading(owner, {
             ...reading,
+            importStartedAt,
             title: title.success ? title.data : reading.title,
           }),
         },
@@ -101,6 +103,7 @@ export async function POST(request: Request) {
         {
           id: await createReading(owner, {
             title,
+            importStartedAt,
             chapters,
             format: "text",
             metadata: readingMetadata(chapters),
@@ -131,6 +134,7 @@ export async function POST(request: Request) {
       {
         id: await createReading(owner, {
           title: url.hostname,
+          importStartedAt,
           format: "url",
           sourceUrl: url.href,
           analysisId,

@@ -25,3 +25,12 @@ El texto en inglés se abre al terminar la extracción. Con el lector visible, V
 Una correspondencia preparada puede dar un significado al instante. Cuando falta o es ambigua aparece la traducción de la oración y **Consultar este significado** permite pedir una segunda resolución. **Mi vocabulario** distingue las selecciones de las tarjetas cuyo ejemplo y traducción ya están preparados. El audio se prepara con Kokoro al guardarlo o al pulsar **Escuchar**. El mazo se publica al confirmarlo.
 
 Aplica las migraciones `012` a `014` y actualiza el piloto privado antes de iniciar el worker. La caché se identifica por lectura, capítulo, párrafo, desplazamiento y versión. Los lotes con concesión vencida quedan disponibles después de un reinicio. La cola del worker sirve las pronunciaciones interactivas primero. [Mediciones](PERFORMANCE.md#phase-51--smart-reader)
+
+## Medición de la prueba personal
+
+Las migraciones `015` y `016` guardan mediciones por lectura para la sesión del fundador. Se registran desde la primera importación real. Las consultas guardan únicamente su tipo, si solicitaron al agente y el tiempo transcurrido en el navegador, incluidas las esperas entre reintentos. Los registros distinguen significado preparado, significado en caché, oración sin significado específico, significado solicitado al agente, consulta fallida y consulta abandonada.
+
+- La importación se mide desde que llega la solicitud hasta que el texto está disponible para el lector. Para una URL esto incluye la cola y la apertura del capítulo.
+- Las oraciones preparadas en segundo plano se distinguen de las solicitadas al pulsar una palabra. Las selecciones, fichas preparadas y WAV disponibles se leen de sus registros existentes. El worker actualizado distingue síntesis nueva y reutilización de audio del lector.
+- Para cada mazo nuevo de la lectura se registran la primera publicación, el fin lingüístico y el fin multimedia desde la creación del trabajo. El progreso conserva los audios reutilizados y los resultados de búsqueda visual. Los registros del agente distinguen los intentos reales de las consultas del lector. **Ajustes → Tus agentes → Uso restante** muestra la cuota que informa el proveedor.
+- La sesión se revisa al terminar la lectura. Los registros históricos conservan sus métricas originales. Las mediciones que faltan quedan sin valor.

@@ -1,7 +1,11 @@
 import { z } from "zod";
 import { pilotLanguageModel } from "../../../../../src/agents/pilot";
 import { AgentFailure } from "../../../../../src/domain/agent-runtime";
-import { locationSchema } from "../../../../../src/domain/reading";
+import {
+  locationSchema,
+  readerLookupOutcomeSchema,
+} from "../../../../../src/domain/reading";
+import { database } from "../../../../../src/storage/decks";
 import { voiceIdSchema } from "../../../../../src/domain/decks";
 import {
   currentOwner,
@@ -48,6 +52,13 @@ const action = z.discriminatedUnion("action", [
     voice: voiceIdSchema.default("af_heart"),
   }),
   z.object({ action: z.literal("audio"), termId: z.uuid() }),
+  z.object({
+    action: z.literal("lookup-metric"),
+    eventId: z.uuid(),
+    outcome: readerLookupOutcomeSchema,
+    agentRequested: z.boolean(),
+    durationMs: z.number().int().min(0).max(600_000),
+  }),
 ]);
 
 export async function POST(request: Request, { params }: Context) {
@@ -59,6 +70,22 @@ export async function POST(request: Request, { params }: Context) {
     return fail("La acción no es válida.");
   const body = parsed.data;
   try {
+    if (body.action === "lookup-metric") {
+      await database().query(
+        `INSERT INTO vokai_reader_lookup_measurement(owner_id,reading_id,id,outcome,agent_requested,duration_ms)
+         SELECT owner_id,id,$3,$4,$5,$6 FROM vokai_reading WHERE owner_id=$1 AND id=$2
+         ON CONFLICT DO NOTHING`,
+        [
+          owner,
+          id,
+          body.eventId,
+          body.outcome,
+          body.agentRequested,
+          body.durationMs,
+        ],
+      );
+      return new Response(null, { status: 204 });
+    }
     if (body.action === "prepare") {
       await pilotLanguageModel(owner);
       const deck = await prepareReadingDeck(
@@ -103,7 +130,10 @@ export async function POST(request: Request, { params }: Context) {
       return fail("Selecciona una palabra o una expresión de la lectura.");
     if (claimed.term.resolution) {
       await recordReaderCacheEvent(owner, id).catch(() => {});
-      return Response.json(claimed.term);
+      return Response.json({
+        ...claimed.term,
+        lookupOutcome: "cached_meaning",
+      });
     }
     if (!claimed.token) {
       await recordReaderCacheEvent(owner, id, true).catch(() => {});
@@ -111,6 +141,7 @@ export async function POST(request: Request, { params }: Context) {
     }
     const { term, token } = claimed;
     const scope = { owner, reading: id, chapter: body.chapter };
+    let agentRequested = false;
     try {
       if (!body.specific) {
         let sentence = await readPreparedSentence(scope, body);
@@ -124,6 +155,9 @@ export async function POST(request: Request, { params }: Context) {
             body.start,
           );
           pending = Boolean(progress?.pending);
+          agentRequested = Boolean(
+            progress && "agentRequested" in progress && progress.agentRequested,
+          );
           sentence = await readPreparedSentence(scope, body);
         }
         const alignment =
@@ -147,20 +181,29 @@ export async function POST(request: Request, { params }: Context) {
           alignment,
           pronunciation?.ipa,
         );
-        if (ready?.resolution) return Response.json(ready);
+        if (ready?.resolution)
+          return Response.json({
+            ...ready,
+            lookupOutcome: agentRequested
+              ? "agent_meaning"
+              : "prepared_meaning",
+            agentRequested,
+          });
         if (sentence)
           return Response.json({
             sentenceTranslation: sentence.result.translation,
+            agentRequested,
           });
         return pending
-          ? Response.json({ pending: true }, { status: 202 })
-          : Response.json({ sentenceTranslation: null });
+          ? Response.json({ pending: true, agentRequested }, { status: 202 })
+          : Response.json({ sentenceTranslation: null, agentRequested });
       }
       const provider = await pilotLanguageModel(
         owner,
         { lookupId: term.id, operation: "reader_lookup" },
         "fast",
       );
+      agentRequested = true;
       const { lookup, ipa } = await resolveReadingTerm(
         provider,
         term,
@@ -174,14 +217,23 @@ export async function POST(request: Request, { params }: Context) {
         ipa,
       );
       return resolved
-        ? Response.json(resolved)
-        : Response.json({ pending: true }, { status: 202 });
+        ? Response.json({
+            ...resolved,
+            lookupOutcome: "agent_meaning",
+            agentRequested,
+          })
+        : Response.json({ pending: true, agentRequested }, { status: 202 });
     } catch (error) {
       await finishReadingLookup(owner, term.id, token);
-      if (error instanceof AgentFailure) return fail(error.message, 409);
-      return fail(
-        "El agente no pudo resolver este contexto. Puedes reintentar.",
-        422,
+      return Response.json(
+        {
+          error:
+            error instanceof AgentFailure
+              ? error.message
+              : "El agente no pudo resolver este contexto. Puedes reintentar.",
+          agentRequested,
+        },
+        { status: error instanceof AgentFailure ? 409 : 422 },
       );
     }
   } catch (error) {

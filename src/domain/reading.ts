@@ -71,6 +71,15 @@ export const resolutionSchema = z.object({
   expression: z.string().trim().max(90).optional(),
 });
 export type ReaderResolution = z.infer<typeof resolutionSchema>;
+export const readerLookupOutcomeSchema = z.enum([
+  "prepared_meaning",
+  "cached_meaning",
+  "sentence_only",
+  "agent_meaning",
+  "unavailable",
+  "abandoned",
+]);
+export type ReaderLookupOutcome = z.infer<typeof readerLookupOutcomeSchema>;
 export type ReadingTerm = {
   id: string;
   chapter: number;

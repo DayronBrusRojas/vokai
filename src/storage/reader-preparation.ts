@@ -121,11 +121,13 @@ export async function finishReaderAudio(
   token: string,
   key?: string,
   retry = false,
+  cacheHit?: boolean,
 ) {
   await database().query(
     `UPDATE vokai_reader_lookup
-     SET audio_key=$2::text,audio_failed=($2::text IS NULL AND NOT $3::boolean),audio_token=NULL,audio_after=NULL
+     SET audio_key=$2::text,audio_failed=($2::text IS NULL AND NOT $3::boolean),audio_token=NULL,audio_after=NULL,
+         audio_cache_hit=CASE WHEN $2::text IS NOT NULL THEN $4::boolean END
      WHERE audio_token=$1`,
-    [token, key ?? null, retry],
+    [token, key ?? null, retry, cacheHit ?? null],
   );
 }
