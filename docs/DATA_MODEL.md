@@ -17,6 +17,9 @@ Use stable IDs, UTC timestamps, and BCP 47 language tags. Models below describe 
 | MediaAsset | `id, kind, contentHash, cacheKey, mimeType, storageKey, provenance, license?, attribution?`. A card attachment records role and optional example ID. |
 | Review | `id, userId, flashcardId, ratedAt, rating, dueBefore, dueAfter, schedulerVersion`. Unique event ID supports retry. Keep current due time with per-user card review state. |
 | GenerationJob | `id, userId, documentId?, deckId?, status, stage, attempts, leaseUntil?, checkpointVersion, idempotencyKey, warnings, errorCode?`. Owns checkpoints and links the published result. |
+| Agent connection | `provider, ownerId, name, attached, verified, lastChecked`. The private pilot has one installed profile. PostgreSQL stores the connection status. The official runtime stores its own session in the isolated account volume. |
+
+Phase 4.2 adds optional `verbForms.past` and `verbForms.participle` to generated study cards. Old cards remain readable through the same schema. Presentation and default audio preferences are stored in the user's browser. The server continues to store the contextual evidence, attached media and dated review events.
 
 ## Invariants
 

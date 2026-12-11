@@ -23,3 +23,5 @@ Phase 4.1 adds **Tus agentes** to the web app. The opt-in single-user Antigravit
 - [Agent runtime](docs/AGENT_RUNTIME.md), [authentication](docs/AGENT_AUTHENTICATION.md), [multimedia](docs/MULTIMEDIA.md), and [Dokploy](docs/DOKPLOY_DEPLOYMENT.md)
 
 Phase 4.2 makes connected agents the only reasoning path. One verified account is selected automatically. Kokoro retains standalone voice and playback settings. Study starts with the word, IPA and audio, then reveals contextual meaning, media and sentences. Linguistic metadata stays available under progressive disclosure.
+
+Phase 4.3 adds persisted URL analysis stages, reusable reading previews, bounded candidate selection for up to 100 requested cards, and execution history in deck details and agent settings. The private Antigravity pilot remains the verified reasoning route. The Codex catalog exposes the authorization requirement for a hosted Vokai client. [Execution telemetry](docs/AGENT_USAGE.md)

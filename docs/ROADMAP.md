@@ -9,7 +9,8 @@
 | 3.2 | Deck library, annual activity, focused study, card explorer, practice, and destination decks for AI generation. Hierarchical decks, templates and advanced statistics are deferred. |
 | 3.3 | Persisted URL analysis, preview, and confirmation before generation. |
 | 4 | Agent execution policy, generation checkpoints, early study, large pasted-text batches and Dokploy preparation. |
-| Next | Complete the isolated Antigravity pilot and request hosted Codex OAuth approval. Validate real quotas, 25/50/100-card provider latency and Oracle resource limits before production activation. |
+| 4.3 | Reusable URL analysis and difficulty filters, progressive counts and first-party execution history. Codex remains gated on hosted OAuth approval. |
+| Next | Register the hosted Codex client and verify eligible plan usage. Validate larger end-to-end runs and Oracle resource limits before production activation. |
 | Later | Resume Deska integration if needed, add batch scheduling, Anki export and PDF/EPUB ingestion. |
 
 Prioritize the demo from real passage to a saved review. Keep noon Peru as the internal cutoff. [Deskathon](HACKATHON.md)
