@@ -129,6 +129,225 @@ function extractTokens(text: string): string[] {
   return [...new Set(matches.filter((word) => !STOP_WORDS.has(word)))];
 }
 
+export type VisualStrategy = "search" | "generate" | "none";
+export type VisualOutcome =
+  | "retrieved"
+  | "generated"
+  | "reused"
+  | "pending"
+  | "rejected"
+  | "omitted"
+  | "fallback_retrieved";
+
+const CONCRETE_SEARCH_WORDS = new Set([
+  "house",
+  "street",
+  "cat",
+  "dog",
+  "apple",
+  "telescope",
+  "sword",
+  "door",
+  "mountain",
+  "gate",
+  "hinge",
+  "hinges",
+  "rust",
+  "rusted",
+  "lantern",
+  "scabbard",
+  "map",
+  "watchtower",
+  "shelf",
+  "shelves",
+  "bridge",
+  "forest",
+  "river",
+  "book",
+  "key",
+  "window",
+  "castle",
+  "fox",
+  "bread",
+  "doctor",
+  "car",
+  "train",
+  "tree",
+  "flower",
+]);
+
+const GENERATE_PRIORITY_WORDS = new Set([
+  "keep",
+  "kept",
+  "hesitate",
+  "hesitated",
+  "whisper",
+  "whispered",
+  "struggle",
+  "struggled",
+  "overwhelmed",
+  "regret",
+  "give up",
+  "gave up",
+  "sneak",
+  "snuck",
+  "freedom",
+  "accidentally",
+  "peer",
+  "peered",
+  "peering",
+  "refuse",
+  "refusing",
+]);
+
+const FUNCTION_OMIT_WORDS = new Set([
+  "the",
+  "a",
+  "an",
+  "and",
+  "or",
+  "but",
+  "if",
+  "then",
+  "than",
+  "yet",
+  "nor",
+  "so",
+  "because",
+  "although",
+  "though",
+  "however",
+  "therefore",
+]);
+
+export function classifyVisualStrategy(input: {
+  lemma: string;
+  partOfSpeech: string;
+  gloss: string;
+  concept?: string;
+  llmStrategy?: VisualStrategy;
+  confidence?: number;
+  suitability?: "recommended" | "optional" | "omit";
+}): {
+  strategy: VisualStrategy;
+  reasoning: string;
+  confidence: number;
+} {
+  const lemmaLower = input.lemma.trim().toLowerCase();
+  const posLower = input.partOfSpeech.trim().toLowerCase();
+  const textSignal =
+    `${lemmaLower} ${input.gloss} ${input.concept ?? ""}`.toLowerCase();
+
+  if (
+    FUNCTION_OMIT_WORDS.has(lemmaLower) ||
+    input.suitability === "omit" ||
+    input.llmStrategy === "none"
+  ) {
+    return {
+      strategy: "none",
+      reasoning:
+        "Palabra puramente gramatical o sin utilidad visual pedagógica.",
+      confidence: 0.9,
+    };
+  }
+
+  if (GENERATE_PRIORITY_WORDS.has(lemmaLower)) {
+    return {
+      strategy: "generate",
+      reasoning:
+        "Acción, emoción, phrasal verb o relación abstracta que requiere una escena didáctica centrada en el significado.",
+      confidence: 0.92,
+    };
+  }
+
+  if (
+    CONCRETE_SEARCH_WORDS.has(lemmaLower) ||
+    /\b(instrument|tool|object|animal|fruit|building|furniture|weapon|vehicle|plant|food|profession|mountain|door|gate|window)\b/i.test(
+      textSignal,
+    )
+  ) {
+    if (posLower === "verb") {
+      return {
+        strategy: "generate",
+        reasoning:
+          "Aunque menciona objetos concretos, el uso contextual es verbal y enseña una acción.",
+        confidence: 0.82,
+      };
+    }
+    return {
+      strategy: "search",
+      reasoning:
+        "Concepto físico reconocible o sustantivo concreto verificable mediante fotografía o recurso con licencia.",
+      confidence: 0.9,
+    };
+  }
+
+  if (
+    lemmaLower.includes(" ") ||
+    posLower === "verb" ||
+    posLower === "adverb" ||
+    posLower === "phrase" ||
+    /\b(emotion|feeling|abstract|state|uncertain|secret|effort|freedom|regret|attempt|resign|conceal|avoid)\b/i.test(
+      textSignal,
+    )
+  ) {
+    return {
+      strategy: "generate",
+      reasoning:
+        "Verbo, adverbio, frase idiomática o noción abstracta mejor enseñada con ilustración pedagógica.",
+      confidence: input.confidence ?? 0.84,
+    };
+  }
+
+  if (input.llmStrategy) {
+    return {
+      strategy: input.llmStrategy,
+      reasoning: "Estrategia semántica evaluada por contexto y concreción.",
+      confidence: input.confidence ?? 0.78,
+    };
+  }
+
+  if (posLower === "noun") {
+    return {
+      strategy: "search",
+      reasoning: "Sustantivo concreto susceptible de búsqueda documental.",
+      confidence: 0.75,
+    };
+  }
+
+  return {
+    strategy: "generate",
+    reasoning:
+      "Concepto no concreto o relacional adecuado para escena didáctica.",
+    confidence: 0.72,
+  };
+}
+
+export function isApprovedVisualCompatible(
+  asset: ImageAsset,
+  direction: VisualDirection,
+): boolean {
+  const hay =
+    `${asset.title} ${asset.description ?? ""} ${(asset.categories ?? []).join(" ")}`.toLowerCase();
+  const forbidden = [
+    ...(direction.forbiddenAssociations ?? []),
+    ...(direction.avoidTerms ?? []),
+  ];
+  for (const term of forbidden) {
+    const clean = term.trim().toLowerCase();
+    if (
+      clean.length >= 3 &&
+      new RegExp(
+        `\\b${clean.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`,
+        "i",
+      ).test(hay)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export interface VisualScore {
   asset: ImageAsset;
   score: number;
@@ -163,7 +382,11 @@ export function scoreVisualCandidate(
     }
   }
 
-  for (const avoid of direction.avoidTerms ?? []) {
+  const forbidden = [
+    ...(direction.avoidTerms ?? []),
+    ...(direction.forbiddenAssociations ?? []),
+  ];
+  for (const avoid of forbidden) {
     const term = avoid.trim().toLowerCase();
     if (
       term.length >= 3 &&
@@ -176,7 +399,7 @@ export function scoreVisualCandidate(
         score: -100,
         titleMatches: 0,
         matchedTokens: [],
-        reason: `Descartado por término de otro sentido (${term})`,
+        reason: `Descartado por asociación prohibida o de otro sentido (${term})`,
       };
     }
   }
@@ -198,13 +421,20 @@ export function scoreVisualCandidate(
   const queryTokens = extractTokens(
     [
       direction.searchQuery,
+      ...(direction.searchQueries ?? []),
       ...(direction.sceneKeywords ?? []),
+      ...(direction.requiredVisualElements ?? []),
       ...direction.alternatives,
       context?.lemma ?? "",
     ].join(" "),
   );
   const conceptTokens = extractTokens(
-    [direction.concept, context?.gloss ?? ""].join(" "),
+    [
+      direction.targetConcept ?? "",
+      direction.visualDescription ?? "",
+      direction.concept,
+      context?.gloss ?? "",
+    ].join(" "),
   );
 
   const allTargets = [...new Set([...queryTokens, ...conceptTokens])];
@@ -298,11 +528,16 @@ export async function searchVisualCandidates(
     signal: AbortSignal;
     extraQueries?: string[];
   },
-): Promise<{ candidates: VisualScore[]; incomplete: boolean }> {
+): Promise<{
+  candidates: VisualScore[];
+  rejectedCount: number;
+  incomplete: boolean;
+}> {
   const queries = [
     ...new Set(
       [
         ...(options.extraQueries ?? []),
+        ...(direction.searchQueries ?? []),
         direction.searchQuery,
         ...direction.alternatives,
       ]
@@ -343,13 +578,76 @@ export async function searchVisualCandidates(
     if (preliminary.length >= 6) break;
   }
 
-  const scored = rawAssets
-    .map((asset) => scoreVisualCandidate(asset, direction, options.context))
+  const allScored = rawAssets.map((asset) =>
+    scoreVisualCandidate(asset, direction, options.context),
+  );
+  const acceptable = allScored
     .filter((entry) => entry.score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, 12);
 
-  return { candidates: scored, incomplete };
+  return {
+    candidates: acceptable,
+    rejectedCount: allScored.length - acceptable.length,
+    incomplete,
+  };
+}
+
+export type ResolveVisualResult =
+  | {
+      status: "attached";
+      asset: ImageAsset;
+      candidates: ImageAsset[];
+      strategy: VisualStrategy;
+      outcome: "retrieved" | "generated" | "reused" | "fallback_retrieved";
+      avoidedGeneration: boolean;
+      rejectedCount: number;
+      cacheMs: number;
+      searchMs: number;
+      generateMs: number;
+      reason: string;
+    }
+  | {
+      status: "pending";
+      candidates: ImageAsset[];
+      strategy: "generate";
+      outcome: "pending";
+      avoidedGeneration: false;
+      rejectedCount: number;
+      cacheMs: number;
+      searchMs: number;
+      generateMs: number;
+      reason: string;
+    }
+  | {
+      status: "no-image";
+      incomplete: boolean;
+      candidates: ImageAsset[];
+      strategy: VisualStrategy;
+      outcome: "omitted" | "rejected";
+      avoidedGeneration: false;
+      rejectedCount: number;
+      cacheMs: number;
+      searchMs: number;
+      generateMs: number;
+      reason: string;
+    };
+
+function hasRequiredElementMatch(
+  asset: ImageAsset,
+  direction: VisualDirection,
+): boolean {
+  const required = direction.requiredVisualElements ?? [];
+  if (!required.length) return true;
+  const hay =
+    `${asset.title} ${asset.description ?? ""} ${(asset.categories ?? []).join(" ")}`.toLowerCase();
+  return required.some((el) => {
+    const tokens = extractTokens(el);
+    return tokens.some((tok) => {
+      const stem = stemToken(tok);
+      return hay.includes(tok) || (stem.length >= 4 && hay.includes(stem));
+    });
+  });
 }
 
 export async function resolveVisual(
@@ -368,27 +666,65 @@ export async function resolveVisual(
     ) => Promise<boolean>;
     signal: AbortSignal;
   },
-): Promise<
-  | { status: "attached"; asset: ImageAsset; candidates: ImageAsset[] }
-  | { status: "no-image"; incomplete: boolean; candidates: ImageAsset[] }
-> {
+): Promise<ResolveVisualResult> {
+  const strategy: VisualStrategy =
+    direction.suitability === "omit" || direction.visualStrategy === "none"
+      ? "none"
+      : (direction.visualStrategy ?? "search");
+
   if (options.manual) {
     return {
       status: "attached",
-      asset: options.manual,
+      asset: { ...options.manual, originKind: "manual" },
       candidates: [options.manual],
+      strategy,
+      outcome: "retrieved",
+      avoidedGeneration: false,
+      rejectedCount: 0,
+      cacheMs: 0,
+      searchMs: 0,
+      generateMs: 0,
+      reason: "Imagen subida o elegida manualmente por el usuario.",
     };
   }
-  if (direction.suitability === "omit") {
-    return { status: "no-image", incomplete: false, candidates: [] };
+
+  if (strategy === "none") {
+    return {
+      status: "no-image",
+      incomplete: false,
+      candidates: [],
+      strategy: "none",
+      outcome: "omitted",
+      avoidedGeneration: false,
+      rejectedCount: 0,
+      cacheMs: 0,
+      searchMs: 0,
+      generateMs: 0,
+      reason: direction.reasoning || "Estrategia none: sin imagen necesaria.",
+    };
   }
-  if (options.approvedForSense) {
+
+  const cacheStart = performance.now();
+  if (
+    options.approvedForSense &&
+    isApprovedVisualCompatible(options.approvedForSense, direction)
+  ) {
     return {
       status: "attached",
-      asset: options.approvedForSense,
+      asset: { ...options.approvedForSense, originKind: "reused" },
       candidates: [options.approvedForSense],
+      strategy,
+      outcome: "reused",
+      avoidedGeneration: strategy === "generate",
+      rejectedCount: 0,
+      cacheMs: Math.round(performance.now() - cacheStart),
+      searchMs: 0,
+      generateMs: 0,
+      reason:
+        "Imagen reutilizada desde caché aprobada compatible con este sentido.",
     };
   }
+  const cacheMs = Math.round(performance.now() - cacheStart);
 
   const providers = options.searches?.length
     ? options.searches
@@ -396,16 +732,199 @@ export async function resolveVisual(
       ? [options.search]
       : [];
 
+  let rejectedCount = 0;
+  let searchMs = 0;
+  let generateMs = 0;
   let incomplete = false;
   let candidates: ImageAsset[] = [];
 
+  if (strategy === "generate") {
+    const generator = options.generator;
+    let generatorFailureReason = "";
+    if (
+      generator?.billingMode === "local" ||
+      generator?.billingMode === "free-tier"
+    ) {
+      const genStart = performance.now();
+      options.signal.throwIfAborted();
+      try {
+        const generated = await generator.generate(direction, options.signal);
+        const strictGenerated = {
+          ...generated,
+          source: "generated" as const,
+          originKind: "generated" as const,
+        };
+        const ok = options.approve
+          ? await options.approve(strictGenerated, direction)
+          : options.vision
+            ? (
+                await options.vision.assess(
+                  strictGenerated,
+                  direction,
+                  options.signal,
+                )
+              ).relevant
+            : true;
+        generateMs = Math.round(performance.now() - genStart);
+        if (ok) {
+          return {
+            status: "attached",
+            asset: strictGenerated,
+            candidates: [strictGenerated],
+            strategy: "generate",
+            outcome: "generated",
+            avoidedGeneration: false,
+            rejectedCount: 0,
+            cacheMs,
+            searchMs: 0,
+            generateMs,
+            reason: "Ilustración didáctica generada por proveedor autorizado.",
+          };
+        }
+        rejectedCount += 1;
+        generatorFailureReason =
+          "La ilustración generada no superó la comprobación de relevancia.";
+      } catch (err) {
+        options.signal.throwIfAborted();
+        generateMs = Math.round(performance.now() - genStart);
+        incomplete = true;
+        generatorFailureReason =
+          err instanceof Error
+            ? err.message
+            : "Falló la generación visual autorizada.";
+      }
+    } else {
+      generatorFailureReason =
+        "Sin generador IA visual configurado o autorizado sin facturación.";
+    }
+
+    // Strict semantic search fallback: ONLY attach when the retrieved image clearly represents the meaning
+    if (providers.length) {
+      const fbStart = performance.now();
+      const searchOut = await searchVisualCandidates(direction, {
+        searches: providers,
+        context: options.context,
+        signal: options.signal,
+      });
+      searchMs = Math.round(performance.now() - fbStart);
+      incomplete = incomplete || searchOut.incomplete;
+      rejectedCount += searchOut.rejectedCount;
+      candidates = searchOut.candidates.map((item) => item.asset).slice(0, 6);
+
+      const eligible = searchOut.candidates.filter((item) => item.score >= 4.5);
+      for (const candidate of eligible.slice(0, 3)) {
+        options.signal.throwIfAborted();
+        if (candidate.asset.source === "generated") continue;
+        if (options.approve) {
+          if (await options.approve(candidate.asset, direction)) {
+            return {
+              status: "attached",
+              asset: {
+                ...candidate.asset,
+                originKind: "retrieved",
+                isSemanticFallback: true,
+              },
+              candidates,
+              strategy: "generate",
+              outcome: "fallback_retrieved",
+              avoidedGeneration: false,
+              rejectedCount,
+              cacheMs,
+              searchMs,
+              generateMs,
+              reason:
+                "Recurso semántico de internet verificado como respaldo (no generado por IA).",
+            };
+          }
+          rejectedCount += 1;
+          continue;
+        }
+        if (options.vision) {
+          try {
+            const verdict = await options.vision.assess(
+              candidate.asset,
+              direction,
+              options.signal,
+            );
+            if (verdict.relevant) {
+              return {
+                status: "attached",
+                asset: {
+                  ...candidate.asset,
+                  originKind: "retrieved",
+                  isSemanticFallback: true,
+                },
+                candidates,
+                strategy: "generate",
+                outcome: "fallback_retrieved",
+                avoidedGeneration: false,
+                rejectedCount,
+                cacheMs,
+                searchMs,
+                generateMs,
+                reason:
+                  "Recurso semántico de internet validado por visión como respaldo (no generado por IA).",
+              };
+            }
+            rejectedCount += 1;
+          } catch {
+            incomplete = true;
+          }
+        } else if (
+          candidate.titleMatches >= 1 &&
+          candidate.score >= 5.2 &&
+          candidate.matchedTokens.length >= 2 &&
+          hasRequiredElementMatch(candidate.asset, direction)
+        ) {
+          return {
+            status: "attached",
+            asset: {
+              ...candidate.asset,
+              originKind: "retrieved",
+              isSemanticFallback: true,
+            },
+            candidates,
+            strategy: "generate",
+            outcome: "fallback_retrieved",
+            avoidedGeneration: false,
+            rejectedCount,
+            cacheMs,
+            searchMs,
+            generateMs,
+            reason:
+              "Recurso semántico de internet con coincidencia fiel como respaldo (no generado por IA).",
+          };
+        } else {
+          rejectedCount += 1;
+        }
+      }
+    }
+
+    return {
+      status: "pending",
+      candidates,
+      strategy: "generate",
+      outcome: "pending",
+      avoidedGeneration: false,
+      rejectedCount,
+      cacheMs,
+      searchMs,
+      generateMs,
+      reason: generatorFailureReason,
+    };
+  }
+
+  // Strategy: SEARCH (concrete concepts)
   if (providers.length) {
+    const searchStart = performance.now();
     const searchOut = await searchVisualCandidates(direction, {
       searches: providers,
       context: options.context,
       signal: options.signal,
     });
+    searchMs = Math.round(performance.now() - searchStart);
     incomplete = searchOut.incomplete;
+    rejectedCount += searchOut.rejectedCount;
     candidates = searchOut.candidates.map((item) => item.asset).slice(0, 6);
 
     const eligible = searchOut.candidates.filter((item) => item.score >= 3.5);
@@ -413,8 +932,21 @@ export async function resolveVisual(
       options.signal.throwIfAborted();
       if (options.approve) {
         if (await options.approve(candidate.asset, direction)) {
-          return { status: "attached", asset: candidate.asset, candidates };
+          return {
+            status: "attached",
+            asset: { ...candidate.asset, originKind: "retrieved" },
+            candidates,
+            strategy: "search",
+            outcome: "retrieved",
+            avoidedGeneration: false,
+            rejectedCount,
+            cacheMs,
+            searchMs,
+            generateMs: 0,
+            reason: "Imagen recuperada desde fuente autorizada.",
+          };
         }
+        rejectedCount += 1;
         continue;
       }
       if (options.vision) {
@@ -425,8 +957,21 @@ export async function resolveVisual(
             options.signal,
           );
           if (verdict.relevant) {
-            return { status: "attached", asset: candidate.asset, candidates };
+            return {
+              status: "attached",
+              asset: { ...candidate.asset, originKind: "retrieved" },
+              candidates,
+              strategy: "search",
+              outcome: "retrieved",
+              avoidedGeneration: false,
+              rejectedCount,
+              cacheMs,
+              searchMs,
+              generateMs: 0,
+              reason: "Imagen recuperada y validada por visión.",
+            };
           }
+          rejectedCount += 1;
         } catch {
           incomplete = true;
         }
@@ -438,35 +983,39 @@ export async function resolveVisual(
           candidate.score >= minScore &&
           candidate.matchedTokens.length >= minTokens
         ) {
-          return { status: "attached", asset: candidate.asset, candidates };
+          return {
+            status: "attached",
+            asset: { ...candidate.asset, originKind: "retrieved" },
+            candidates,
+            strategy: "search",
+            outcome: "retrieved",
+            avoidedGeneration: false,
+            rejectedCount,
+            cacheMs,
+            searchMs,
+            generateMs: 0,
+            reason: "Imagen recuperada desde fuente autorizada.",
+          };
         }
+        rejectedCount += 1;
       }
     }
   }
 
-  const generator = options.generator;
-  if (
-    generator?.billingMode === "local" ||
-    generator?.billingMode === "free-tier"
-  ) {
-    options.signal.throwIfAborted();
-    try {
-      const asset = await generator.generate(direction, options.signal);
-      const ok = options.approve
-        ? await options.approve(asset, direction)
-        : true;
-      if (ok) {
-        return {
-          status: "attached",
-          asset,
-          candidates: [asset, ...candidates].slice(0, 6),
-        };
-      }
-    } catch {
-      options.signal.throwIfAborted();
-      incomplete = true;
-    }
-  }
-
-  return { status: "no-image", incomplete, candidates };
+  return {
+    status: "no-image",
+    incomplete,
+    candidates,
+    strategy: "search",
+    outcome: "rejected",
+    avoidedGeneration: false,
+    rejectedCount,
+    cacheMs,
+    searchMs,
+    generateMs: 0,
+    reason:
+      rejectedCount > 0
+        ? "Candidatas descartadas por no representar fielmente el concepto."
+        : "No se encontraron coincidencias válidas en las fuentes de búsqueda.",
+  };
 }

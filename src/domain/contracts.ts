@@ -73,11 +73,19 @@ export const phoneticsSchema = z.object({
 
 export const visualDirectionSchema = z.object({
   senseId: z.string().min(1).max(120),
+  visualStrategy: z.enum(["search", "generate", "none"]).optional(),
+  targetConcept: z.string().min(1).max(220).optional(),
+  visualDescription: z.string().min(1).max(400).optional(),
   concept: z.string().min(1).max(300),
   searchQuery: z.string().min(1).max(120),
+  searchQueries: z.array(z.string().min(1).max(120)).max(6).optional(),
   alternatives: z.array(z.string().min(1).max(120)).max(4),
   sceneKeywords: z.array(z.string().min(1).max(60)).max(10).optional(),
   avoidTerms: z.array(z.string().min(1).max(60)).max(10).optional(),
+  requiredVisualElements: z.array(z.string().min(1).max(120)).max(8).optional(),
+  forbiddenAssociations: z.array(z.string().min(1).max(120)).max(8).optional(),
+  reasoning: z.string().max(400).optional(),
+  confidence: z.number().min(0).max(1).optional(),
   generationPrompt: z.string().min(1).max(800),
   relevanceCriteria: z.array(z.string().min(1).max(200)).min(1).max(4),
   suitability: z.enum(["recommended", "optional", "omit"]),
@@ -89,9 +97,16 @@ export const imageSchema = z
       "commons",
       "openverse",
       "wikipedia",
+      "pexels",
+      "pixabay",
       "generated",
       "manual",
     ]),
+    originKind: z
+      .enum(["retrieved", "generated", "manual", "reused"])
+      .optional(),
+    generatorModel: z.string().max(120).optional(),
+    isSemanticFallback: z.boolean().optional(),
     sourceUrl: z.url({ protocol: /^https$/ }).optional(),
     imageUrl: z.url({ protocol: /^https$/ }).optional(),
     assetKey: z
@@ -109,7 +124,11 @@ export const imageSchema = z
     retrievedAt: z.iso.datetime(),
   })
   .superRefine((img, ctx) => {
-    if (img.source !== "manual" && (!img.sourceUrl || !img.imageUrl)) {
+    if (
+      img.source !== "manual" &&
+      img.source !== "generated" &&
+      (!img.sourceUrl || !img.imageUrl)
+    ) {
       ctx.addIssue({
         code: "custom",
         path: ["imageUrl"],

@@ -14,24 +14,30 @@ import {
   type DeckProgress,
   type Stage,
   type StudyCard,
+  type VisualMetrics,
 } from "../domain/decks.ts";
 import {
   lookupCmuVariants,
   arpabetToPhonetics,
   resolveWordPhonetics,
 } from "../domain/phonetics.ts";
-import type { LanguageModelProvider } from "../domain/providers.ts";
+import type {
+  ImageGenerationProvider,
+  ImageSearchProvider,
+  LanguageModelProvider,
+  VisionProvider,
+} from "../domain/providers.ts";
 import { normalizePassage } from "../domain/stages.ts";
-import { resolveVisual } from "../domain/visuals.ts";
-import { commonsSearch } from "../providers/commons.ts";
+import { classifyVisualStrategy, resolveVisual } from "../domain/visuals.ts";
 import {
   estimateIpaWithPhonemizer,
   renderSpeech,
   speechLocale,
 } from "../providers/kokoro.ts";
-import { openverseSearch } from "../providers/openverse.ts";
-import { resolveActiveProviders } from "../providers/registry.ts";
-import { wikipediaImageSearch } from "../providers/wikipedia.ts";
+import {
+  getImageSearchProviders,
+  resolveActiveProviders,
+} from "../providers/registry.ts";
 import { cacheImage } from "../storage/media.ts";
 import { extractSource } from "./source.ts";
 
@@ -67,11 +73,17 @@ const meaningsSchema = z.object({
         cefr: z.enum(["A1", "A2", "B1", "B2", "C1", "C2", "unknown"]),
         register: z.enum(["neutral", "formal", "informal", "unknown"]),
         pronunciationVariant: z.number().int().min(1).max(4),
+        visualStrategy: z.enum(["search", "generate", "none"]),
         concept: z.string().max(160),
+        visualDescription: z.string().max(220),
         visualQuery: z.string().max(100),
         altVisualQuery: z.string().max(100),
+        generationPrompt: z.string().max(240),
+        requiredVisualElements: z.array(z.string().max(40)).max(4),
         sceneKeywords: z.array(z.string().max(40)).max(6),
         avoidTerms: z.array(z.string().max(40)).max(6),
+        reasoning: z.string().max(160),
+        confidence: z.number().min(0).max(1),
         suitability: z.enum(["recommended", "optional", "omit"]),
       }),
     )
@@ -157,6 +169,11 @@ export interface GenerateHooks {
   existingCards?: StudyCard[];
   getApprovedVisual?: (senseId: string) => Promise<ImageAsset | undefined>;
   saveApprovedVisual?: (senseId: string, asset: ImageAsset) => Promise<void>;
+  languageModel?: LanguageModelProvider;
+  searches?: ImageSearchProvider[];
+  imageGenerator?: ImageGenerationProvider;
+  vision?: VisionProvider;
+  skipAudio?: boolean;
 }
 
 export async function generateDeck(
@@ -173,12 +190,47 @@ export async function generateDeck(
   const overallStarted = performance.now();
   const warnings: string[] = [];
   const existingCards = [...(hooks?.existingCards ?? [])];
-  const activeProviders = await resolveActiveProviders();
+  const cards: StudyCard[] = [...existingCards];
+  const activeProviders = hooks?.languageModel
+    ? {
+        providerId: hooks.languageModel.id,
+        model: hooks.languageModel.id,
+        languageModel: hooks.languageModel,
+        vision: hooks.vision,
+        imageGenerator: hooks.imageGenerator,
+      }
+    : await resolveActiveProviders();
   const provider = activeProviders.languageModel;
   if (!provider) {
     throw new Error(
       "El proveedor de IA seleccionado no está configurado o le falta la clave API en Ajustes.",
     );
+  }
+
+  const visualMetrics: VisualMetrics = {
+    imagesRetrieved: 0,
+    imagesGenerated: 0,
+    imagesReused: 0,
+    imagesPending: existingCards.filter((c) => c.imageStatus === "pending")
+      .length,
+    imagesRejected: 0,
+    visualCoverage: 0,
+    searchMs: 0,
+    generateMs: 0,
+    cacheMs: 0,
+    cacheAvoidedGenerations: 0,
+    additionalCostUsd: 0,
+  };
+  for (const prev of existingCards) {
+    if (prev.imageStatus === "attached") {
+      if (prev.imageResolution?.outcome === "generated") {
+        visualMetrics.imagesGenerated += 1;
+      } else if (prev.imageResolution?.outcome === "reused") {
+        visualMetrics.imagesReused += 1;
+      } else {
+        visualMetrics.imagesRetrieved += 1;
+      }
+    }
   }
 
   const metrics: DeckMetrics = {
@@ -196,20 +248,31 @@ export async function generateDeck(
     ),
     imagesFound: existingCards.filter((c) => c.imageStatus === "attached")
       .length,
+    visualMetrics,
     providerId: activeProviders.providerId,
     model: activeProviders.model,
     warnings,
   };
 
-  const makeProgress = (done: number, total: number): DeckProgress => ({
-    done,
-    total,
-    cardsCompleted: metrics.cardsCompleted,
-    audiosGenerated: metrics.audiosGenerated,
-    imagesFound: metrics.imagesFound,
-    warnings: [...warnings],
-    metrics: { ...metrics },
-  });
+  const makeProgress = (done: number, total: number): DeckProgress => {
+    const attached = metrics.imagesFound;
+    const eligible =
+      cards.filter((c) => c.imageStatus !== "omitted").length ||
+      attached + visualMetrics.imagesPending;
+    visualMetrics.visualCoverage =
+      eligible > 0 && done > 0
+        ? Math.min(100, Math.round((attached / eligible) * 100))
+        : 0;
+    return {
+      done,
+      total,
+      cardsCompleted: metrics.cardsCompleted,
+      audiosGenerated: metrics.audiosGenerated,
+      imagesFound: metrics.imagesFound,
+      warnings: [...warnings],
+      metrics: { ...metrics, visualMetrics: { ...visualMetrics } },
+    };
+  };
 
   await report("extracting", makeProgress(0, input.maxCards));
   const extractStart = performance.now();
@@ -283,14 +346,23 @@ export async function generateDeck(
   }
 
   // Skip candidates already published in an interrupted run (resume without duplicates)
-  const remaining = unique.filter(
-    (item) =>
-      !existingCards.some(
-        (card) =>
-          card.lemma.toLowerCase() === item.lemma.toLowerCase() &&
-          card.evidence.text === item.sentence.text,
-      ),
-  );
+  const remaining = unique
+    .filter(
+      (item) =>
+        !existingCards.some((card) => {
+          if (card.lemma.toLowerCase() !== item.lemma.toLowerCase()) {
+            return false;
+          }
+          const quote = card.evidence.originalQuote ?? card.evidence.text;
+          const offset = card.evidence.start - item.sentence.start;
+          return (
+            offset >= 0 &&
+            item.sentence.text.startsWith(quote, offset) &&
+            quote.includes(item.form)
+          );
+        }),
+    )
+    .slice(0, Math.max(0, input.maxCards - existingCards.length));
 
   const enrichmentPrompts = await loadPromptsV2([
     "context",
@@ -299,7 +371,6 @@ export async function generateDeck(
     "validation",
   ]);
   const [translationPrompt] = await loadPromptsV2(["translation"]);
-  const cards: StudyCard[] = [...existingCards];
   const accent = speechLocale(input.voice);
 
   // Use a smaller first batch (2 cards) so the first validated cards publish quickly.
@@ -347,7 +418,7 @@ export async function generateDeck(
       [
         COMMON_SYSTEM_PROMPT,
         ...enrichmentPrompts,
-        "Work ONLY in English in this pass. Return one entry per numbered candidate. For suitability, use 'recommended' or 'optional' when a concrete physical object, action, gesture, or emotion can be depicted, and 'omit' for abstract or non-visual words. For visualQuery and altVisualQuery, describe a concrete human action or physical object in 3-4 words (e.g. 'person whispering in ear', 'person drawing sword', 'rusted iron latch'), never single abstract words like 'silence' or 'struggle'.",
+        "Work ONLY in English in this pass. Return one entry per numbered candidate. Choose visualStrategy ('search' for concrete recognizable nouns/objects/places/animals, 'generate' for verbs/actions/emotions/abstract concepts/phrasal verbs/idioms, 'none' for purely grammatical items). Describe the exact contextual meaning in visualDescription & generationPrompt (no text/watermarks inside illustrations), list requiredVisualElements and avoidTerms/forbiddenAssociations excluding unrelated props from the source sentence.",
       ].join("\n"),
       { level: input.level, candidates: batchInputs },
       signal,
@@ -430,10 +501,24 @@ export async function generateDeck(
         continue;
       }
 
+      const classifiedVisual = classifyVisualStrategy({
+        lemma: candidate.lemma,
+        partOfSpeech: entry.partOfSpeech,
+        gloss: entry.gloss,
+        concept: entry.concept,
+        llmStrategy: entry.visualStrategy,
+        confidence: entry.confidence,
+        suitability: entry.suitability,
+      });
+      const conceptSlug = (entry.concept || entry.gloss)
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 48);
       const senseId = [
         candidate.lemma.toLowerCase(),
         entry.partOfSpeech,
-        entry.gloss.toLowerCase(),
+        conceptSlug || entry.gloss.toLowerCase(),
       ]
         .join(":")
         .slice(0, 120);
@@ -518,22 +603,48 @@ export async function generateDeck(
         phonetics,
         tags: [entry.partOfSpeech],
         difficulty: entry.difficulty,
-        imageStatus: entry.suitability === "omit" ? "omitted" : "unavailable",
+        imageStatus:
+          classifiedVisual.strategy === "none"
+            ? "omitted"
+            : classifiedVisual.strategy === "generate"
+              ? "pending"
+              : "unavailable",
         audioStatus: "unavailable",
         revision: 1,
         visual:
-          entry.suitability !== "omit" && entry.concept && entry.visualQuery
+          classifiedVisual.strategy !== "none" &&
+          (entry.concept || entry.visualDescription)
             ? {
                 senseId,
-                concept: entry.concept,
-                searchQuery: entry.visualQuery,
+                visualStrategy: classifiedVisual.strategy,
+                targetConcept: entry.concept || candidate.lemma,
+                visualDescription:
+                  entry.visualDescription || entry.concept || entry.gloss,
+                concept:
+                  entry.concept || entry.visualDescription || entry.gloss,
+                searchQuery: entry.visualQuery || candidate.lemma,
+                searchQueries: [entry.visualQuery, entry.altVisualQuery]
+                  .map((q) => q.trim())
+                  .filter(Boolean),
                 alternatives: entry.altVisualQuery
                   ? [entry.altVisualQuery]
                   : [],
                 sceneKeywords: entry.sceneKeywords,
                 avoidTerms: entry.avoidTerms,
-                generationPrompt: entry.concept,
-                relevanceCriteria: [entry.concept],
+                requiredVisualElements: entry.requiredVisualElements.length
+                  ? entry.requiredVisualElements
+                  : entry.sceneKeywords.slice(0, 4),
+                forbiddenAssociations: entry.avoidTerms,
+                reasoning: entry.reasoning || classifiedVisual.reasoning,
+                confidence: entry.confidence ?? classifiedVisual.confidence,
+                generationPrompt:
+                  entry.generationPrompt ||
+                  entry.visualDescription ||
+                  entry.concept ||
+                  entry.gloss,
+                relevanceCriteria: entry.requiredVisualElements.length
+                  ? entry.requiredVisualElements
+                  : [entry.concept || entry.gloss],
                 suitability: entry.suitability,
               }
             : undefined,
@@ -550,11 +661,26 @@ export async function generateDeck(
       });
     }
 
-    // Stage: Conceptual images for this batch
+    // Stage: Hybrid conceptual images for this batch (cache -> strategy search/generate -> fallback/pending)
+    const searchProviders = hooks?.searches ?? getImageSearchProviders();
     for (const card of batchCards) {
       await report("images", makeProgress(processedCount, totalCandidates));
-      if (!card.visual || card.visual.suitability === "omit") {
+      if (
+        !card.visual ||
+        card.visual.visualStrategy === "none" ||
+        card.visual.suitability === "omit"
+      ) {
         card.imageStatus = "omitted";
+        card.imageResolution = {
+          strategy: "none",
+          outcome: "omitted",
+          cacheHit: false,
+          avoidedGeneration: false,
+          reason:
+            card.visual?.reasoning ||
+            "Concepto abstracto gramatical sin imagen necesaria.",
+          durationMs: 0,
+        };
         continue;
       }
       const imgStart = performance.now();
@@ -563,43 +689,120 @@ export async function generateDeck(
         : undefined;
       const visual = await resolveVisual(card.visual, {
         approvedForSense: reused,
-        searches: [wikipediaImageSearch, commonsSearch, openverseSearch],
+        searches: searchProviders,
+        generator: activeProviders.imageGenerator,
         vision: activeProviders.vision,
         context: { lemma: card.lemma, gloss: card.gloss },
-        signal: AbortSignal.any([signal, AbortSignal.timeout(16_000)]),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(24_000)]),
       }).catch(() => ({
-        status: "no-image" as const,
+        status:
+          card.visual?.visualStrategy === "generate"
+            ? ("pending" as const)
+            : ("no-image" as const),
         incomplete: true,
         candidates: [],
+        strategy: card.visual?.visualStrategy ?? ("search" as const),
+        outcome:
+          card.visual?.visualStrategy === "generate"
+            ? ("pending" as const)
+            : ("rejected" as const),
+        avoidedGeneration: false as const,
+        rejectedCount: 0,
+        cacheMs: 0,
+        searchMs: 0,
+        generateMs: 0,
+        reason:
+          "No se pudo completar la resolución visual dentro del límite de tiempo.",
       }));
 
+      visualMetrics.cacheMs += visual.cacheMs;
+      visualMetrics.searchMs += visual.searchMs;
+      visualMetrics.generateMs += visual.generateMs;
+      visualMetrics.imagesRejected += visual.rejectedCount;
+
       card.visualCandidates = visual.candidates.slice(0, 6);
+      const stepDurationMs = Math.round(performance.now() - imgStart);
       if (visual.status === "attached") {
-        const assetKey = await cacheImage(visual.asset, signal).catch(
-          () => undefined,
-        );
+        const assetKey =
+          visual.asset.assetKey ||
+          (await cacheImage(visual.asset, signal).catch(() => undefined));
         if (assetKey) {
           const attached = { ...visual.asset, assetKey };
           card.image = attached;
           card.imageStatus = "attached";
+          card.imageResolution = {
+            strategy: visual.strategy,
+            outcome: visual.outcome,
+            cacheHit: visual.outcome === "reused",
+            avoidedGeneration: visual.avoidedGeneration,
+            reason: visual.reason,
+            durationMs: stepDurationMs,
+          };
           metrics.imagesFound += 1;
-          if (!reused && hooks?.saveApprovedVisual) {
+          if (visual.outcome === "generated") {
+            visualMetrics.imagesGenerated += 1;
+          } else if (visual.outcome === "reused") {
+            visualMetrics.imagesReused += 1;
+            if (visual.avoidedGeneration) {
+              visualMetrics.cacheAvoidedGenerations += 1;
+            }
+          } else {
+            visualMetrics.imagesRetrieved += 1;
+          }
+          if (visual.outcome !== "reused" && hooks?.saveApprovedVisual) {
             await hooks
               .saveApprovedVisual(card.senseId, attached)
               .catch(() => {});
           }
         } else {
-          card.imageStatus = "unavailable";
+          card.imageStatus =
+            visual.strategy === "generate" ? "pending" : "unavailable";
+          card.imageResolution = {
+            strategy: visual.strategy,
+            outcome: visual.strategy === "generate" ? "pending" : "rejected",
+            cacheHit: false,
+            avoidedGeneration: false,
+            reason:
+              "La imagen candidata no pudo descargarse ni validarse en caché local.",
+            durationMs: stepDurationMs,
+          };
+          if (card.imageStatus === "pending") {
+            visualMetrics.imagesPending += 1;
+          } else {
+            visualMetrics.imagesRejected += 1;
+          }
         }
+      } else if (visual.status === "pending") {
+        card.imageStatus = "pending";
+        card.imageResolution = {
+          strategy: "generate",
+          outcome: "pending",
+          cacheHit: false,
+          avoidedGeneration: false,
+          reason: visual.reason,
+          durationMs: stepDurationMs,
+        };
+        visualMetrics.imagesPending += 1;
       } else {
         card.imageStatus = "unavailable";
+        card.imageResolution = {
+          strategy: visual.strategy,
+          outcome: "rejected",
+          cacheHit: false,
+          avoidedGeneration: false,
+          reason: visual.reason,
+          durationMs: stepDurationMs,
+        };
       }
-      metrics.imageMs =
-        (metrics.imageMs ?? 0) + Math.round(performance.now() - imgStart);
+      metrics.imageMs = (metrics.imageMs ?? 0) + stepDurationMs;
     }
 
     // Stage: Kokoro contextual audio for this batch
     for (const card of batchCards) {
+      if (hooks?.skipAudio) {
+        card.audioStatus = "unavailable";
+        continue;
+      }
       await report("audio", makeProgress(processedCount, totalCandidates));
       const audioStart = performance.now();
       const speechContext = {

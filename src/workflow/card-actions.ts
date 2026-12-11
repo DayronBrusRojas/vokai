@@ -6,17 +6,21 @@ import {
   resolveWordPhonetics,
   type Accent,
 } from "../domain/phonetics.ts";
-import { searchVisualCandidates, resolveVisual } from "../domain/visuals.ts";
-import { commonsSearch } from "../providers/commons.ts";
+import {
+  classifyVisualStrategy,
+  resolveVisual,
+  searchVisualCandidates,
+} from "../domain/visuals.ts";
 import {
   estimateIpaWithPhonemizer,
   renderSpeech,
   speechLocale,
   type KokoroVoice,
 } from "../providers/kokoro.ts";
-import { openverseSearch } from "../providers/openverse.ts";
-import { resolveActiveProviders } from "../providers/registry.ts";
-import { wikipediaImageSearch } from "../providers/wikipedia.ts";
+import {
+  getImageSearchProviders,
+  resolveActiveProviders,
+} from "../providers/registry.ts";
 import { cacheImage } from "../storage/media.ts";
 import {
   COMMON_SYSTEM_PROMPT,
@@ -31,10 +35,20 @@ export async function searchImagesForCard(
 ) {
   const direction = card.visual ?? {
     senseId: card.senseId,
+    visualStrategy: classifyVisualStrategy({
+      lemma: card.lemma,
+      partOfSpeech: card.partOfSpeech,
+      gloss: card.gloss,
+    }).strategy,
+    targetConcept: `${card.lemma}: ${card.gloss}`,
+    visualDescription: card.gloss,
     concept: `${card.lemma}: ${card.gloss}`,
     searchQuery: customQuery?.trim() || card.lemma,
+    searchQueries: [customQuery?.trim() || card.lemma],
     alternatives: [],
     sceneKeywords: [card.lemma],
+    requiredVisualElements: [card.lemma],
+    forbiddenAssociations: [],
     avoidTerms: [],
     generationPrompt: card.gloss,
     relevanceCriteria: [card.gloss],
@@ -44,12 +58,13 @@ export async function searchImagesForCard(
     ? {
         ...direction,
         searchQuery: customQuery.trim(),
+        searchQueries: [customQuery.trim()],
         alternatives: [],
       }
     : direction;
 
   const result = await searchVisualCandidates(effectiveDirection, {
-    searches: [wikipediaImageSearch, commonsSearch, openverseSearch],
+    searches: getImageSearchProviders(),
     context: { lemma: card.lemma, gloss: card.gloss },
     signal,
     extraQueries: customQuery?.trim() ? [customQuery.trim()] : undefined,
@@ -64,24 +79,46 @@ export async function searchImagesForCard(
 
 export async function regenerateCardImage(
   card: StudyCard,
-  signal: AbortSignal = AbortSignal.timeout(18_000),
+  signal: AbortSignal = AbortSignal.timeout(25_000),
 ) {
   const active = await resolveActiveProviders();
+  const classified = classifyVisualStrategy({
+    lemma: card.lemma,
+    partOfSpeech: card.partOfSpeech,
+    gloss: card.gloss,
+    concept: card.visual?.concept,
+    llmStrategy: card.visual?.visualStrategy,
+  });
   const direction = card.visual ?? {
     senseId: card.senseId,
+    visualStrategy:
+      classified.strategy === "none" ? "search" : classified.strategy,
+    targetConcept: `${card.lemma}: ${card.gloss}`,
+    visualDescription: card.gloss,
     concept: `${card.lemma}: ${card.gloss}`,
     searchQuery: card.lemma,
+    searchQueries: [card.lemma],
     alternatives: [],
     sceneKeywords: [card.lemma],
+    requiredVisualElements: [card.lemma],
+    forbiddenAssociations: [],
     avoidTerms: [],
     generationPrompt: card.gloss,
     relevanceCriteria: [card.gloss],
     suitability: "optional" as const,
   };
   const visual = await resolveVisual(
-    { ...direction, suitability: "recommended" },
     {
-      searches: [wikipediaImageSearch, commonsSearch, openverseSearch],
+      ...direction,
+      visualStrategy:
+        direction.visualStrategy === "none"
+          ? "search"
+          : direction.visualStrategy,
+      suitability: "recommended",
+    },
+    {
+      searches: getImageSearchProviders(),
+      generator: active.imageGenerator,
       vision: active.vision,
       context: { lemma: card.lemma, gloss: card.gloss },
       signal,
@@ -90,21 +127,46 @@ export async function regenerateCardImage(
   if (visual.status !== "attached") {
     return {
       image: undefined,
-      imageStatus: "unavailable" as const,
+      imageStatus:
+        visual.status === "pending"
+          ? ("pending" as const)
+          : ("unavailable" as const),
+      imageResolution: {
+        strategy: visual.strategy,
+        outcome: visual.outcome,
+        reason: visual.reason,
+      },
       visualCandidates: visual.candidates.slice(0, 6),
     };
   }
-  const assetKey = await cacheImage(visual.asset, signal);
+  const assetKey =
+    visual.asset.assetKey || (await cacheImage(visual.asset, signal));
   if (!assetKey) {
     return {
       image: undefined,
-      imageStatus: "unavailable" as const,
+      imageStatus:
+        visual.strategy === "generate"
+          ? ("pending" as const)
+          : ("unavailable" as const),
+      imageResolution: {
+        strategy: visual.strategy,
+        outcome:
+          visual.strategy === "generate"
+            ? ("pending" as const)
+            : ("rejected" as const),
+        reason: "No se pudo almacenar localmente la imagen encontrada.",
+      },
       visualCandidates: visual.candidates.slice(0, 6),
     };
   }
   return {
     image: { ...visual.asset, assetKey },
     imageStatus: "attached" as const,
+    imageResolution: {
+      strategy: visual.strategy,
+      outcome: visual.outcome,
+      reason: visual.reason,
+    },
     visualCandidates: visual.candidates.slice(0, 6),
   };
 }

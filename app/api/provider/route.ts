@@ -3,9 +3,11 @@ import { sameSiteWrite, fail } from "../../../src/http/session";
 import { listLiveFreeOpenRouterModels } from "../../../src/providers/openrouter";
 import {
   getProviderCatalog,
+  testImageGeneratorConnection,
   testProviderConnection,
 } from "../../../src/providers/registry";
 import {
+  imageGeneratorModeSchema,
   providerIdSchema,
   updateProviderConfig,
 } from "../../../src/storage/settings";
@@ -51,6 +53,27 @@ const postSchema = z.discriminatedUnion("action", [
     action: z.literal("clearKey"),
     providerId: providerIdSchema,
   }),
+  z.object({
+    action: z.literal("saveImageSettings"),
+    mode: imageGeneratorModeSchema.optional(),
+    endpoint: z.string().trim().max(300).optional(),
+    model: z.string().trim().max(160).optional(),
+    accountId: z.string().trim().max(120).optional(),
+    apiKey: z.string().trim().max(300).optional(),
+    clearApiKey: z.boolean().optional(),
+    pexelsKey: z.string().trim().max(300).optional(),
+    pixabayKey: z.string().trim().max(300).optional(),
+    clearPexelsKey: z.boolean().optional(),
+    clearPixabayKey: z.boolean().optional(),
+  }),
+  z.object({
+    action: z.literal("testImageGenerator"),
+    mode: imageGeneratorModeSchema,
+    endpoint: z.string().trim().max(300).optional(),
+    model: z.string().trim().max(160).optional(),
+    accountId: z.string().trim().max(120).optional(),
+    apiKey: z.string().trim().max(300).optional(),
+  }),
 ]);
 
 export async function POST(request: Request) {
@@ -77,6 +100,35 @@ export async function POST(request: Request) {
       await updateProviderConfig({ clearApiKey: body.providerId });
       const catalog = await getProviderCatalog();
       return Response.json({ catalog });
+    }
+    if (body.action === "saveImageSettings") {
+      await updateProviderConfig({
+        ...(body.mode
+          ? {
+              imageGenerator: {
+                mode: body.mode,
+                endpoint: body.endpoint,
+                model: body.model,
+                accountId: body.accountId,
+                apiKey: body.apiKey,
+                clearApiKey: body.clearApiKey,
+              },
+            }
+          : {}),
+        imageSearch: {
+          pexelsKey: body.pexelsKey,
+          pixabayKey: body.pixabayKey,
+          clearPexelsKey: body.clearPexelsKey,
+          clearPixabayKey: body.clearPixabayKey,
+        },
+      });
+      const catalog = await getProviderCatalog();
+      const imageStatus = await testImageGeneratorConnection();
+      return Response.json({ catalog, imageStatus });
+    }
+    if (body.action === "testImageGenerator") {
+      const imageStatus = await testImageGeneratorConnection(body);
+      return Response.json({ imageStatus });
     }
     const status = await testProviderConnection(
       body.providerId,

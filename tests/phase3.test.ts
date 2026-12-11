@@ -6,7 +6,16 @@ import {
   lookupCmuVariants,
   resolveWordPhonetics,
 } from "../src/domain/phonetics.ts";
-import { resolveVisual, scoreVisualCandidate } from "../src/domain/visuals.ts";
+import { generateDeck } from "../src/workflow/generate.ts";
+import {
+  buildEducationalIllustrationPrompt,
+  checkImageGeneratorConnection,
+} from "../src/providers/image-gen.ts";
+import {
+  classifyVisualStrategy,
+  resolveVisual,
+  scoreVisualCandidate,
+} from "../src/domain/visuals.ts";
 import {
   assertPublicHttpsUrl,
   isPrivateOrReservedIp,
@@ -410,4 +419,336 @@ test("Deterministic heteronym grammar beats default preferredVariantIndex and no
     );
     assert.ok(scored.score < 0, `Expected ${noisyTitle} to be rejected`);
   }
+});
+
+test("Phase 3.1 hybrid image classifier routes concrete SEARCH vs abstract/action GENERATE, protects cache senses, and never mislabels fallback as AI-generated", async () => {
+  for (const concrete of [
+    "house",
+    "street",
+    "cat",
+    "apple",
+    "telescope",
+    "sword",
+    "door",
+    "mountain",
+  ]) {
+    const out = classifyVisualStrategy({
+      lemma: concrete,
+      partOfSpeech: "noun",
+      gloss: `a physical ${concrete}`,
+    });
+    assert.equal(out.strategy, "search", `Expected search for ${concrete}`);
+  }
+
+  for (const abstractOrAction of [
+    { lemma: "keep", pos: "verb", gloss: "guard and keep something precious" },
+    { lemma: "hesitate", pos: "verb", gloss: "pause in uncertainty" },
+    { lemma: "whisper", pos: "verb", gloss: "speak softly into an ear" },
+    { lemma: "struggle", pos: "verb", gloss: "make intense effort" },
+    { lemma: "overwhelmed", pos: "adjective", gloss: "emotionally swamped" },
+    { lemma: "regret", pos: "noun", gloss: "sorrow over past choice" },
+    { lemma: "give up", pos: "phrase", gloss: "surrender or stop trying" },
+    { lemma: "sneak", pos: "verb", gloss: "move secretly" },
+    { lemma: "freedom", pos: "noun", gloss: "state of being free" },
+    { lemma: "accidentally", pos: "adverb", gloss: "by chance unexpectedly" },
+  ]) {
+    const out = classifyVisualStrategy({
+      lemma: abstractOrAction.lemma,
+      partOfSpeech: abstractOrAction.pos,
+      gloss: abstractOrAction.gloss,
+    });
+    assert.equal(
+      out.strategy,
+      "generate",
+      `Expected generate for ${abstractOrAction.lemma}`,
+    );
+  }
+
+  assert.equal(
+    classifyVisualStrategy({
+      lemma: "although",
+      partOfSpeech: "conjunction",
+      gloss: "in spite of",
+      suitability: "omit",
+    }).strategy,
+    "none",
+  );
+
+  const keepDirection = {
+    senseId: "en:keep:preserve-valuable",
+    visualStrategy: "generate" as const,
+    targetConcept: "person protecting a precious box",
+    visualDescription: "Hands carefully holding a small treasured box",
+    concept: "person protecting a precious box",
+    searchQuery: "holding precious treasure box",
+    searchQueries: ["person guarding box"],
+    alternatives: [],
+    requiredVisualElements: ["hands", "box"],
+    forbiddenAssociations: ["watchtower", "card"],
+    avoidTerms: ["watchtower", "card"],
+    generationPrompt:
+      "A person gently holding and protecting a wooden keepsake",
+    relevanceCriteria: ["person keeping an object safe"],
+    suitability: "recommended" as const,
+  };
+
+  const eduPrompt = buildEducationalIllustrationPrompt(keepDirection);
+  assert.match(eduPrompt, /Strictly NO text/i);
+  assert.match(eduPrompt, /Avoid unrelated objects.*watchtower/i);
+
+  // 1) Cache hit avoids calling generator or search
+  let calls = 0;
+  const cachedRes = await resolveVisual(keepDirection, {
+    approvedForSense: {
+      source: "generated",
+      originKind: "generated",
+      assetKey: `${"a".repeat(64)}.png`,
+      creator: "Local SD",
+      title: "person protecting keepsake",
+      license: "Generación local",
+      retrievedAt: "2026-12-10T00:00:00Z",
+    },
+    generator: {
+      id: "mock-gen",
+      capabilities: ["imageGeneration"],
+      requiresApiKey: false,
+      billingMode: "local",
+      async generate() {
+        calls += 1;
+        throw new Error("Should not regenerate");
+      },
+    },
+    signal: AbortSignal.timeout(1000),
+  });
+  assert.equal(cachedRes.status, "attached");
+  assert.equal(cachedRes.outcome, "reused");
+  assert.equal(cachedRes.avoidedGeneration, true);
+  assert.equal(calls, 0);
+
+  // 2) Incompatible cached asset matching forbiddenAssociations is ignored; falls through cleanly
+  const incompatibleCached = await resolveVisual(keepDirection, {
+    approvedForSense: {
+      source: "commons",
+      sourceUrl: "https://commons.wikimedia.org/wiki/File:Watchtower.jpg",
+      imageUrl: "https://upload.wikimedia.org/watchtower.jpg",
+      creator: "Unknown",
+      title: "File:Stone watchtower fortress.jpg",
+      license: "CC0",
+      retrievedAt: "2026-12-10T00:00:00Z",
+    },
+    signal: AbortSignal.timeout(1000),
+  });
+  assert.equal(incompatibleCached.status, "pending");
+  assert.equal(incompatibleCached.outcome, "pending");
+
+  // 3) Without generator, a faithful web photo uses fallback_retrieved and NEVER claims source === 'generated'
+  const fallbackRes = await resolveVisual(keepDirection, {
+    searches: [
+      {
+        id: "mock-commons",
+        capabilities: ["imageSearch"],
+        requiresApiKey: false,
+        billingMode: "local",
+        async search() {
+          return [
+            {
+              source: "commons",
+              sourceUrl:
+                "https://commons.wikimedia.org/wiki/File:Hands_holding_box.jpg",
+              imageUrl: "https://upload.wikimedia.org/hands_box.jpg",
+              creator: "Photographer",
+              title: "File:Hands holding precious treasure box.jpg",
+              description: "Person gently holding box",
+              license: "CC BY 4.0",
+              retrievedAt: "2026-12-10T00:00:00Z",
+            },
+          ];
+        },
+      },
+    ],
+    signal: AbortSignal.timeout(1000),
+  });
+  assert.equal(fallbackRes.status, "attached");
+  assert.equal(fallbackRes.outcome, "fallback_retrieved");
+  assert.equal(fallbackRes.asset.source, "commons");
+  assert.equal(fallbackRes.asset.isSemanticFallback, true);
+
+  // 4) Independent generator check: mode 'none' does not assume generation from LLM text tiers
+  const genStatus = await checkImageGeneratorConnection({ mode: "none" });
+  assert.equal(genStatus.configured, false);
+  assert.equal(genStatus.connected, false);
+});
+
+test("generateDeck end-to-end executes hybrid image metrics without TDZ or runtime errors", async () => {
+  const sourceText =
+    "Dr. Mara held a telescope while she kept her grandmother's ring safe.";
+  const generatedAssetKey = `${"b".repeat(64)}.png`;
+  const mockLlm = {
+    id: "mock-llm",
+    capabilities: ["structuredOutput", "textGeneration"] as const,
+    requiresApiKey: false,
+    billingMode: "local" as const,
+    async generate(input: { instructions: string; data: unknown }) {
+      const payload = input.data as Record<string, unknown>;
+      if ("sentences" in payload) {
+        assert.deepEqual(payload.sentences, [{ id: "s1", text: sourceText }]);
+        return {
+          candidates: [
+            { lemma: "telescope", form: "telescope", sentenceId: "s1" },
+            { lemma: "keep", form: "kept", sentenceId: "s1" },
+          ],
+        };
+      }
+      if ("candidates" in payload) {
+        return {
+          entries: [
+            {
+              candidate: 1,
+              partOfSpeech: "noun",
+              gloss: "optical instrument for distant viewing",
+              example: "She adjusted the telescope carefully.",
+              difficulty: "low",
+              cefr: "B1",
+              register: "neutral",
+              pronunciationVariant: 1,
+              visualStrategy: "search",
+              concept: "brass astronomical telescope",
+              visualDescription: "A brass optical telescope",
+              visualQuery: "brass astronomical telescope",
+              altVisualQuery: "telescope observatory",
+              generationPrompt: "A brass telescope",
+              requiredVisualElements: ["telescope"],
+              sceneKeywords: ["telescope"],
+              avoidTerms: ["logo"],
+              reasoning: "Concrete physical object.",
+              confidence: 0.95,
+              suitability: "recommended",
+            },
+            {
+              candidate: 2,
+              partOfSpeech: "verb",
+              gloss: "preserve safely and guard",
+              example: "He kept his ring inside a locked box.",
+              difficulty: "low",
+              cefr: "A2",
+              register: "neutral",
+              pronunciationVariant: 1,
+              visualStrategy: "generate",
+              concept: "hands guarding a ring",
+              visualDescription: "Hands protecting a ring gently",
+              visualQuery: "hands protecting ring",
+              altVisualQuery: "keeping ring safe",
+              generationPrompt: "A person guarding a ring in their palms",
+              requiredVisualElements: ["hands", "ring"],
+              sceneKeywords: ["hands", "ring"],
+              avoidTerms: ["telescope"],
+              reasoning: "Action/conservation concept.",
+              confidence: 0.9,
+              suitability: "recommended",
+            },
+          ],
+        };
+      }
+      return {
+        entries: [
+          {
+            candidate: 1,
+            spanishMeaning: "telescopio",
+            spanishOriginal:
+              "Mara sostuvo un telescopio mientras guardaba el anillo de su abuela a salvo.",
+            spanishExample: "Ella ajustó el telescopio con cuidado.",
+          },
+          {
+            candidate: 2,
+            spanishMeaning: "guardar",
+            spanishOriginal:
+              "Mara sostuvo un telescopio mientras guardaba el anillo de su abuela a salvo.",
+            spanishExample: "Él guardó su anillo dentro de una caja cerrada.",
+          },
+        ],
+      };
+    },
+  };
+
+  const input = {
+    title: "Mock híbrido",
+    requestId: "11111111-1111-4111-8111-111111111111",
+    level: "B1",
+    maxCards: 2,
+    voice: "af_heart",
+    speed: 1,
+    source: { kind: "text", text: sourceText },
+  } as const;
+  const out = await generateDeck(
+    input,
+    async () => {},
+    AbortSignal.timeout(5000),
+    {
+      languageModel: mockLlm,
+      searches: [],
+      imageGenerator: {
+        id: "mock-local-img",
+        capabilities: ["imageGeneration"],
+        requiresApiKey: false,
+        billingMode: "local",
+        async generate(dir) {
+          return {
+            source: "generated",
+            originKind: "generated",
+            assetKey: generatedAssetKey,
+            creator: "Mock Gen",
+            title: dir.concept,
+            license: "Local",
+            retrievedAt: "2026-12-10T00:00:00Z",
+          };
+        },
+      },
+      skipAudio: true,
+    },
+  );
+
+  assert.equal(out.cards.length, 2);
+  const vm = out.progress?.metrics?.visualMetrics;
+  assert.ok(vm);
+  assert.equal(vm.additionalCostUsd, 0);
+  assert.equal(vm.imagesGenerated, 1);
+  assert.equal(
+    out.cards.find((c) => c.lemma === "keep")?.image?.source,
+    "generated",
+  );
+  assert.equal(
+    out.cards.find((c) => c.lemma === "telescope")?.imageStatus,
+    "unavailable",
+  );
+
+  const legacyCard = out.cards.find((card) => card.lemma === "telescope");
+  assert.ok(legacyCard);
+  assert.equal(legacyCard.evidence.text, sourceText);
+  const legacyStart = "Dr. ".length;
+  const legacyQuote = sourceText.slice(legacyStart);
+  legacyCard.evidence = {
+    ...legacyCard.evidence,
+    sentenceId: "s2",
+    start: legacyStart,
+    text: legacyQuote,
+    originalQuote: legacyQuote,
+  };
+  const resumed = await generateDeck(
+    input,
+    async () => {},
+    AbortSignal.timeout(5000),
+    {
+      languageModel: {
+        ...mockLlm,
+        async generate(input) {
+          assert.ok("sentences" in (input.data as Record<string, unknown>));
+          return mockLlm.generate(input);
+        },
+      },
+      existingCards: out.cards,
+      searches: [],
+      skipAudio: true,
+    },
+  );
+  assert.deepEqual(resumed.cards, out.cards);
 });

@@ -1,12 +1,14 @@
-import { resolveVisual } from "../src/domain/visuals.ts";
-import { commonsSearch } from "../src/providers/commons.ts";
-import { openverseSearch } from "../src/providers/openverse.ts";
-import { wikipediaImageSearch } from "../src/providers/wikipedia.ts";
+import {
+  classifyVisualStrategy,
+  resolveVisual,
+} from "../src/domain/visuals.ts";
+import { getImageSearchProviders } from "../src/providers/registry.ts";
 import { cacheImage } from "../src/storage/media.ts";
 
 const testCases = [
   {
     lemma: "telescope",
+    pos: "noun",
     gloss: "optical instrument for viewing distant objects",
     direction: {
       senseId: "en:telescope:optical",
@@ -21,15 +23,54 @@ const testCases = [
     },
   },
   {
+    lemma: "sword",
+    pos: "noun",
+    gloss: "bladed weapon with a hilt and metal blade",
+    direction: {
+      senseId: "en:sword:weapon",
+      concept: "A historical steel sword with hilt and blade",
+      searchQuery: "medieval steel sword",
+      alternatives: ["steel sword blade"],
+      sceneKeywords: ["sword", "blade", "steel"],
+      avoidTerms: ["logo", "diagram"],
+      generationPrompt: "Simple clean illustration of a sword",
+      relevanceCriteria: ["Shows a steel sword"],
+      suitability: "recommended" as const,
+    },
+  },
+  {
+    lemma: "keep",
+    pos: "verb",
+    gloss: "preserve or protect something valuable safely",
+    direction: {
+      senseId: "en:keep:preserve-valuable",
+      concept: "A person guarding or carefully holding a precious keepsake",
+      visualDescription: "Hands protecting a treasured keepsake safely",
+      searchQuery: "hands holding keepsake safely",
+      alternatives: ["guarding precious box"],
+      sceneKeywords: ["keep", "protecting", "keepsake", "holding"],
+      requiredVisualElements: ["hands", "holding"],
+      avoidTerms: ["watchtower", "card", "fortress"],
+      forbiddenAssociations: ["watchtower", "playing card"],
+      generationPrompt:
+        "Clear simple illustration of a person carefully holding a precious keepsake box to keep it safe",
+      relevanceCriteria: ["Shows keeping or protecting an item"],
+      suitability: "recommended" as const,
+    },
+  },
+  {
     lemma: "whisper",
+    pos: "verb",
     gloss: "speak very softly into someone's ear",
     direction: {
       senseId: "en:whisper:speak-softly",
       concept:
         "Someone leaning close to whisper softly into another person's ear",
+      visualDescription: "A person whispering softly into another ear",
       searchQuery: "whispering ear secret",
       alternatives: ["whisper ear", "person whispering"],
       sceneKeywords: ["whisper", "whispering", "ear", "secret"],
+      requiredVisualElements: ["whisper", "ear"],
       avoidTerms: ["asmr", "grass", "pdf", "book"],
       generationPrompt:
         "A person cupping a hand near another person's ear to whisper",
@@ -39,6 +80,7 @@ const testCases = [
   },
   {
     lemma: "hesitate",
+    pos: "verb",
     gloss: "pause before acting because of uncertainty",
     direction: {
       senseId: "en:hesitate:pause-uncertain",
@@ -52,6 +94,7 @@ const testCases = [
         "doubt",
         "uncertain",
       ],
+      requiredVisualElements: ["hesitation"],
       avoidTerms: ["gryphon", "blow", "nsfw"],
       generationPrompt:
         "A person pausing with an uncertain expression at a doorway",
@@ -61,6 +104,7 @@ const testCases = [
   },
   {
     lemma: "overwhelmed",
+    pos: "adjective",
     gloss: "feeling unable to cope due to excessive stress or emotion",
     direction: {
       senseId: "en:overwhelmed:emotionally-swamped",
@@ -75,6 +119,7 @@ const testCases = [
         "headache",
         "anxiety",
       ],
+      requiredVisualElements: ["stress", "headache"],
       avoidTerms: ["flood", "deployment"],
       generationPrompt:
         "A person sitting with head in hands feeling overwhelmed",
@@ -84,6 +129,7 @@ const testCases = [
   },
   {
     lemma: "struggle",
+    pos: "verb",
     gloss: "make forceful effort against difficulty or an opponent",
     direction: {
       senseId: "en:struggle:effort-conflict",
@@ -91,6 +137,7 @@ const testCases = [
       searchQuery: "wrestlers grappling",
       alternatives: ["tug of war effort", "climbing steep struggle"],
       sceneKeywords: ["struggle", "grappling", "wrestling", "tug", "effort"],
+      requiredVisualElements: ["wrestling"],
       avoidTerms: ["mein kampf", "hitler", "class struggle", "thamzing"],
       generationPrompt:
         "A person pushing forward against resistance with visible effort",
@@ -102,6 +149,7 @@ const testCases = [
   },
   {
     lemma: "sneak",
+    pos: "verb",
     gloss: "move quietly and secretly so as not to be noticed",
     direction: {
       senseId: "en:sneak:move-secretly",
@@ -110,6 +158,7 @@ const testCases = [
       searchQuery: "sneaking tiptoe",
       alternatives: ["person peeking hiding", "creeping quietly"],
       sceneKeywords: ["sneak", "sneaking", "tiptoe", "creep", "peeking"],
+      requiredVisualElements: ["tiptoe", "sneaking"],
       avoidTerms: ["adidas", "sneaker", "sneaks", "shoe", "nightclub"],
       generationPrompt: "A figure tiptoeing quietly along a shadowed hallway",
       relevanceCriteria: ["Shows stealthy movement or hiding"],
@@ -118,6 +167,7 @@ const testCases = [
   },
   {
     lemma: "draw",
+    pos: "verb",
     gloss: "pull a weapon out of its sheath",
     direction: {
       senseId: "en:draw:unsheathe",
@@ -125,6 +175,7 @@ const testCases = [
       searchQuery: "unsheathing sword",
       alternatives: ["infantryman drawing sword", "drawing sword scabbard"],
       sceneKeywords: ["sword", "scabbard", "unsheathing", "drawing", "blade"],
+      requiredVisualElements: ["sword", "drawing"],
       avoidTerms: ["pencil", "sketch", "crayon", "paintbrush", "design for"],
       generationPrompt:
         "Two hands pulling a steel blade halfway out of a leather scabbard",
@@ -134,6 +185,7 @@ const testCases = [
   },
   {
     lemma: "give up",
+    pos: "phrase",
     gloss: "stop trying or surrender",
     direction: {
       senseId: "en:give-up:surrender",
@@ -141,6 +193,7 @@ const testCases = [
       searchQuery: "white flag surrender",
       alternatives: ["surrender flag", "exhausted giving up"],
       sceneKeywords: ["surrender", "white flag", "give up", "resign"],
+      requiredVisualElements: ["surrender"],
       avoidTerms: ["exhaust pipe", "motorcycle", "church", "clock"],
       generationPrompt:
         "A person raising a white flag or lowering their arms in surrender",
@@ -150,13 +203,25 @@ const testCases = [
   },
 ];
 
+const searchProviders = getImageSearchProviders();
+
 for (const tc of testCases) {
   const signal = AbortSignal.timeout(30_000);
-  const res = await resolveVisual(tc.direction, {
-    searches: [wikipediaImageSearch, commonsSearch, openverseSearch],
-    context: { lemma: tc.lemma, gloss: tc.gloss },
-    signal,
+  const strategy = classifyVisualStrategy({
+    lemma: tc.lemma,
+    partOfSpeech: tc.pos,
+    gloss: tc.gloss,
+    concept: tc.direction.concept,
+    suitability: tc.direction.suitability,
   });
+  const res = await resolveVisual(
+    { ...tc.direction, visualStrategy: strategy.strategy },
+    {
+      searches: searchProviders,
+      context: { lemma: tc.lemma, gloss: tc.gloss },
+      signal,
+    },
+  );
   let cached = false;
   if (res.status === "attached") {
     cached = Boolean(
@@ -164,9 +229,9 @@ for (const tc of testCases) {
     );
   }
   console.log(
-    `${tc.lemma} => ${res.status} (cached=${cached}, candidates=${res.candidates.length})`,
+    `${tc.lemma} [strategy=${strategy.strategy}] => ${res.status} (${res.outcome}, cached=${cached}, candidates=${res.candidates.length})`,
     res.status === "attached"
-      ? `| ${res.asset.source} | ${res.asset.license} | ${res.asset.title} | ${res.asset.imageUrl}`
-      : `| top=${res.candidates[0]?.title ?? "none"}`,
+      ? `| ${res.asset.source} | ${res.asset.license} | ${res.asset.title}`
+      : `| ${res.reason}`,
   );
 }

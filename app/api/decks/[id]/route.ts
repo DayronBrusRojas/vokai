@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { editCardSchema, ratingSchema } from "../../../../src/domain/decks";
+import {
+  editCardSchema,
+  manualCardSchema,
+  ratingSchema,
+} from "../../../../src/domain/decks";
 import {
   currentOwner,
   fail,
@@ -7,9 +11,12 @@ import {
   serviceFailure,
 } from "../../../../src/http/session";
 import {
+  addManualCard,
   deleteCard,
   deleteDeck,
+  editDeckDetails,
   getDeck,
+  moveCard,
   recordReview,
   reorderCard,
   retryDeck,
@@ -20,6 +27,12 @@ type Params = { params: Promise<{ id: string }> };
 
 const command = z.discriminatedUnion("action", [
   z.object({ action: z.literal("retry") }),
+  z.object({ action: z.literal("manual"), card: manualCardSchema }),
+  z.object({
+    action: z.literal("moveCard"),
+    cardId: z.uuid(),
+    target: z.uuid(),
+  }),
   z.object({
     action: z.literal("edit"),
     cardId: z.uuid(),
@@ -30,10 +43,17 @@ const command = z.discriminatedUnion("action", [
     cardId: z.uuid(),
     eventId: z.uuid(),
     rating: ratingSchema,
+    activeMs: z.number().int().min(0).max(300000).optional(),
+    expectedInterval: z.number().int().min(0).max(90).optional(),
   }),
   z.object({
     action: z.literal("deleteCard"),
     cardId: z.uuid(),
+  }),
+  z.object({
+    action: z.literal("details"),
+    title: z.string().trim().min(1).max(100),
+    description: z.string().trim().max(2000),
   }),
   z.object({
     action: z.literal("reorderCard"),
@@ -85,6 +105,25 @@ export async function PATCH(request: Request, { params }: Params) {
         ? Response.json({ ok: true })
         : fail("Este deck no se puede reintentar.", 409);
     }
+    if (body.action === "details") {
+      return (await editDeckDetails(owner, id, body.title, body.description))
+        ? Response.json({ ok: true })
+        : fail("Mazo no disponible para editar.", 409);
+    }
+    if (body.action === "manual") {
+      const card = await addManualCard(owner, id, body.card);
+      return card
+        ? Response.json({ card }, { status: 201 })
+        : fail("Mazo no disponible.", 409);
+    }
+    if (body.action === "moveCard") {
+      return (await moveCard(owner, id, body.target, body.cardId))
+        ? Response.json({ ok: true })
+        : fail(
+            "No se pudo mover la tarjeta. Revisa el mazo de destino y si ya contiene ese significado.",
+            409,
+          );
+    }
     if (body.action === "edit") {
       const result = await updateCard(owner, id, body.cardId, body.edit);
       if (result === "conflict")
@@ -112,7 +151,14 @@ export async function PATCH(request: Request, { params }: Params) {
       body.cardId,
       body.eventId,
       body.rating,
+      body.activeMs,
+      body.expectedInterval,
     );
+    if (review === "schedule-conflict")
+      return fail(
+        "Esta tarjeta ya se repasó en otra sesión. Vuelve al mazo para actualizar la cola.",
+        409,
+      );
     return review
       ? Response.json(review)
       : fail("Tarjeta no encontrada o repaso incompatible.", 404);

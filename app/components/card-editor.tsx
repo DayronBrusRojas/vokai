@@ -922,6 +922,63 @@ export function CardEditor({
 
       {tab === "image" && (
         <div className="form">
+          {card.visual && (
+            <div className="subcard">
+              <div className="badge-row">
+                <span className="pill">
+                  Estrategia:{" "}
+                  {card.visual.visualStrategy === "generate"
+                    ? "Ilustración IA (concepto/acción)"
+                    : card.visual.visualStrategy === "none"
+                      ? "Sin imagen (gramatical)"
+                      : "Búsqueda en internet (objeto concreto)"}
+                </span>
+                {card.imageResolution && (
+                  <span
+                    className={
+                      card.imageResolution.outcome === "generated" ||
+                      card.imageResolution.outcome === "reused" ||
+                      card.imageResolution.outcome === "retrieved"
+                        ? "pill pill-verified"
+                        : card.imageResolution.outcome === "pending"
+                          ? "pill pill-estimate"
+                          : "pill"
+                    }
+                  >
+                    {card.imageResolution.outcome === "generated"
+                      ? "Generada por IA"
+                      : card.imageResolution.outcome === "reused"
+                        ? "Reutilizada desde caché"
+                        : card.imageResolution.outcome === "fallback_retrieved"
+                          ? "Respaldo web (no generada por IA)"
+                          : card.imageResolution.outcome === "pending"
+                            ? "Generación pendiente"
+                            : card.imageResolution.outcome === "retrieved"
+                              ? "Recuperada de internet"
+                              : card.imageResolution.outcome === "rejected"
+                                ? "Rechazada por relevancia"
+                                : "Omitida"}
+                  </span>
+                )}
+              </div>
+              {card.visual.reasoning && <small>{card.visual.reasoning}</small>}
+              {card.visual.visualDescription && (
+                <small>Escena objetivo: {card.visual.visualDescription}</small>
+              )}
+              {card.visual.requiredVisualElements?.length ? (
+                <small>
+                  Elementos clave:{" "}
+                  {card.visual.requiredVisualElements.join(", ")}
+                </small>
+              ) : null}
+              {card.visual.forbiddenAssociations?.length ? (
+                <small>
+                  Excluye: {card.visual.forbiddenAssociations.join(", ")}
+                </small>
+              ) : null}
+            </div>
+          )}
+
           {card.image?.assetKey ? (
             <div className="current-image subcard">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -933,7 +990,11 @@ export function CardEditor({
               <div className="image-meta-col">
                 <strong>{card.image.title.replace(/^File:/, "")}</strong>
                 <small>
-                  Fuente: {card.image.source} · Autor: {card.image.creator}
+                  {card.image.source === "generated"
+                    ? `Ilustración generada por IA · ${card.image.creator}`
+                    : card.image.isSemanticFallback
+                      ? `Respaldo semántico desde ${card.image.source} (no generada por IA) · Autor: ${card.image.creator}`
+                      : `Fuente: ${card.image.source} · Autor: ${card.image.creator}`}
                 </small>
                 <small>
                   Licencia:{" "}
@@ -978,12 +1039,17 @@ export function CardEditor({
           ) : (
             <div className="subcard">
               <p className="muted">
-                Esta tarjeta no tiene imagen adjunta todavía. Busca por
-                concepto, regenera o sube una imagen propia.
+                {card.imageStatus === "pending"
+                  ? "Generación visual pendiente: requiere un generador autorizado sin costo en Ajustes o puedes subir/seleccionar una imagen manualmente."
+                  : "Esta tarjeta no tiene imagen adjunta todavía. Busca por concepto, regenera o sube una imagen propia."}
               </p>
-              {card.visual?.concept && (
-                <small>Concepto sugerido: {card.visual.concept}</small>
+              {card.imageResolution?.reason && (
+                <small>{card.imageResolution.reason}</small>
               )}
+              {card.visual?.generationPrompt &&
+                card.visual.visualStrategy === "generate" && (
+                  <small>Prompt sugerido: {card.visual.generationPrompt}</small>
+                )}
             </div>
           )}
 

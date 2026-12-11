@@ -1,6 +1,8 @@
 import {
   providerOrder,
   type Capability,
+  type ImageGenerationProvider,
+  type ImageSearchProvider,
   type LanguageModelProvider,
   type VisionProvider,
 } from "../domain/providers.ts";
@@ -8,19 +10,29 @@ import {
   isProviderConfigLocked,
   maskKeyHint,
   readProviderConfig,
+  type ImageGeneratorMode,
   type ProviderId,
 } from "../storage/settings.ts";
+import { commonsSearch } from "./commons.ts";
 import {
   checkGeminiConnection,
   createGeminiProvider,
   GEMINI_FREE_MODELS,
 } from "./gemini.ts";
+import {
+  checkImageGeneratorConnection,
+  createImageGenerationProvider,
+} from "./image-gen.ts";
 import { checkModel, localModel, modelName } from "./local-model.ts";
 import {
   checkOpenRouterConnection,
   createOpenRouterProvider,
   OPENROUTER_FREE_MODELS,
 } from "./openrouter.ts";
+import { openverseSearch } from "./openverse.ts";
+import { pexelsSearch } from "./pexels.ts";
+import { pixabaySearch } from "./pixabay.ts";
+import { wikipediaImageSearch } from "./wikipedia.ts";
 
 export interface ProviderDescriptor {
   id: ProviderId;
@@ -38,11 +50,22 @@ export interface ProviderDescriptor {
   envVar?: string;
 }
 
+export function getImageSearchProviders(): ImageSearchProvider[] {
+  return [
+    wikipediaImageSearch,
+    commonsSearch,
+    openverseSearch,
+    pexelsSearch,
+    pixabaySearch,
+  ];
+}
+
 export async function resolveActiveProviders(): Promise<{
   providerId: ProviderId;
   model: string;
   languageModel: LanguageModelProvider | undefined;
   vision: VisionProvider | undefined;
+  imageGenerator: ImageGenerationProvider | undefined;
 }> {
   const config = await readProviderConfig();
   const candidates: LanguageModelProvider[] = [localModel];
@@ -78,23 +101,105 @@ export async function resolveActiveProviders(): Promise<{
         ? config.models.gemini || "gemini-2.5-flash"
         : config.models.openrouter || "openrouter/free";
 
+  const imageGenerator = createImageGenerationProvider(config.imageGenerator);
+
   return {
     providerId: config.activeProvider,
     model: activeModel,
     languageModel: selected,
     vision,
+    imageGenerator,
   };
+}
+
+export interface ImageSettingsSummary {
+  generator: {
+    mode: ImageGeneratorMode;
+    endpoint?: string;
+    model?: string;
+    accountId?: string;
+    keyConfigured: boolean;
+    keyHint: string | null;
+    status: {
+      mode: ImageGeneratorMode;
+      configured: boolean;
+      connected: boolean;
+      message: string;
+    };
+  };
+  searchSources: Array<{
+    id: string;
+    label: string;
+    requiresApiKey: boolean;
+    configured: boolean;
+    keyHint: string | null;
+    envVar?: string;
+  }>;
 }
 
 export async function getProviderCatalog(): Promise<{
   activeProvider: ProviderId;
   locked: boolean;
   providers: ProviderDescriptor[];
+  imageSettings: ImageSettingsSummary;
 }> {
   const config = await readProviderConfig();
+  const generatorStatus = await checkImageGeneratorConnection(
+    config.imageGenerator,
+  );
   return {
     activeProvider: config.activeProvider,
     locked: isProviderConfigLocked(),
+    imageSettings: {
+      generator: {
+        mode: config.imageGenerator.mode,
+        endpoint: config.imageGenerator.endpoint,
+        model: config.imageGenerator.model,
+        accountId: config.imageGenerator.accountId,
+        keyConfigured: Boolean(config.imageGenerator.apiKey),
+        keyHint: maskKeyHint(config.imageGenerator.apiKey),
+        status: generatorStatus,
+      },
+      searchSources: [
+        {
+          id: "commons",
+          label: "Wikimedia Commons",
+          requiresApiKey: false,
+          configured: true,
+          keyHint: null,
+        },
+        {
+          id: "wikipedia",
+          label: "Wikipedia PageImages",
+          requiresApiKey: false,
+          configured: true,
+          keyHint: null,
+        },
+        {
+          id: "openverse",
+          label: "Openverse",
+          requiresApiKey: false,
+          configured: true,
+          keyHint: null,
+        },
+        {
+          id: "pexels",
+          label: "Pexels API",
+          requiresApiKey: true,
+          configured: Boolean(config.imageSearch.pexelsKey),
+          keyHint: maskKeyHint(config.imageSearch.pexelsKey),
+          envVar: "PEXELS_API_KEY",
+        },
+        {
+          id: "pixabay",
+          label: "Pixabay API",
+          requiresApiKey: true,
+          configured: Boolean(config.imageSearch.pixabayKey),
+          keyHint: maskKeyHint(config.imageSearch.pixabayKey),
+          envVar: "PIXABAY_API_KEY",
+        },
+      ],
+    },
     providers: [
       {
         id: "llama.cpp",
@@ -184,4 +289,21 @@ export async function testProviderConnection(
   const key = overrideKey?.trim() || config.keys.openrouter || "";
   const result = await checkOpenRouterConnection(key, targetModel);
   return { providerId, model: targetModel, ...result };
+}
+
+export async function testImageGeneratorConnection(override?: {
+  mode: ImageGeneratorMode;
+  endpoint?: string;
+  model?: string;
+  accountId?: string;
+  apiKey?: string;
+}) {
+  const config = await readProviderConfig();
+  return checkImageGeneratorConnection({
+    mode: override?.mode ?? config.imageGenerator.mode,
+    endpoint: override?.endpoint ?? config.imageGenerator.endpoint,
+    model: override?.model ?? config.imageGenerator.model,
+    accountId: override?.accountId ?? config.imageGenerator.accountId,
+    apiKey: override?.apiKey?.trim() || config.imageGenerator.apiKey,
+  });
 }

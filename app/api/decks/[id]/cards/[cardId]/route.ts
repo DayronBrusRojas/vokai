@@ -90,7 +90,12 @@ export async function POST(request: Request, { params }: Params) {
       if (!assetKey) {
         return fail("No pudimos descargar esa imagen desde su fuente.", 422);
       }
-      const attached = { ...body.asset, assetKey };
+      const attached = {
+        ...body.asset,
+        assetKey,
+        originKind: "manual" as const,
+        isSemanticFallback: false,
+      };
       const existingCandidates = card.visualCandidates ?? [];
       const merged = [
         attached,
@@ -103,6 +108,11 @@ export async function POST(request: Request, { params }: Params) {
       const updated = await updateCardImage(owner, id, cardId, {
         image: attached,
         imageStatus: "attached",
+        imageResolution: {
+          strategy: card.visual?.visualStrategy ?? "search",
+          outcome: "retrieved",
+          reason: "Imagen seleccionada manualmente por el estudiante.",
+        },
         visualCandidates: merged,
       });
       return updated
@@ -122,6 +132,11 @@ export async function POST(request: Request, { params }: Params) {
       const updated = await updateCardImage(owner, id, cardId, {
         image: undefined,
         imageStatus: "omitted",
+        imageResolution: {
+          strategy: "none",
+          outcome: "omitted",
+          reason: "Imagen retirada manualmente por el usuario.",
+        },
       });
       return updated
         ? Response.json({ card: updated })

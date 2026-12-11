@@ -20,6 +20,24 @@ export const createDeckSchema = requestSchema
 
 export const ratingSchema = z.enum(["again", "hard", "good", "easy"]);
 
+const manualSentence = z.object({
+  text: z.string().trim().min(1).max(600),
+  translation: z.string().trim().min(1).max(600),
+});
+export const manualCardSchema = z
+  .object({
+    id: z.uuid(),
+    lemma: z.string().trim().min(1).max(120),
+    originalForm: z.string().trim().min(1).max(120),
+    partOfSpeech: z.string().trim().min(1).max(60),
+    gloss: z.string().trim().min(1).max(500),
+    translation: z.string().trim().min(1).max(500),
+    evidence: manualSentence,
+    example: manualSentence,
+  })
+  .refine((card) => card.evidence.text.includes(card.originalForm));
+export type ManualCard = z.infer<typeof manualCardSchema>;
+
 export const editCardSchema = z.object({
   revision: z.number().int().positive(),
   lemma: z.string().trim().min(1).max(120).optional(),
@@ -74,15 +92,49 @@ export type EditCard = z.infer<typeof editCardSchema>;
 export type Stage = keyof typeof stages;
 export type VoiceId = z.infer<typeof voiceIdSchema>;
 
+export const visualResolutionSchema = z.object({
+  strategy: z.enum(["search", "generate", "none"]),
+  outcome: z.enum([
+    "retrieved",
+    "generated",
+    "reused",
+    "pending",
+    "rejected",
+    "omitted",
+    "fallback_retrieved",
+  ]),
+  cacheHit: z.boolean().optional(),
+  avoidedGeneration: z.boolean().optional(),
+  reason: z.string().max(320).optional(),
+  durationMs: z.number().nonnegative().optional(),
+});
+
 export const studyCardSchema = cardSchema.and(
   z.object({
     difficulty: z.enum(["low", "medium", "high"]),
     tags: z.array(z.string()).max(8),
-    imageStatus: z.enum(["attached", "unavailable", "omitted"]),
+    imageStatus: z.enum(["attached", "pending", "unavailable", "omitted"]),
+    imageResolution: visualResolutionSchema.optional(),
     audioStatus: z.enum(["ready", "partial", "unavailable"]),
+    sourceUrl: z.url().nullable().optional(),
   }),
 );
 export type StudyCard = z.infer<typeof studyCardSchema>;
+export type VisualResolution = z.infer<typeof visualResolutionSchema>;
+
+export interface VisualMetrics {
+  imagesRetrieved: number;
+  imagesGenerated: number;
+  imagesReused: number;
+  imagesPending: number;
+  imagesRejected: number;
+  visualCoverage: number;
+  searchMs: number;
+  generateMs: number;
+  cacheMs: number;
+  cacheAvoidedGenerations: number;
+  additionalCostUsd: number;
+}
 
 export interface DeckMetrics {
   extractMs?: number;
@@ -97,6 +149,7 @@ export interface DeckMetrics {
   cardsCompleted: number;
   audiosGenerated: number;
   imagesFound: number;
+  visualMetrics?: VisualMetrics;
   providerId?: string;
   model?: string;
   warnings: string[];
@@ -120,6 +173,10 @@ export interface DeckSummary {
   progress: DeckProgress;
   total: number;
   newCount: number;
+  learningCount: number;
+  reviewCount: number;
+  description: string;
+  targetDeckId: string | null;
   due: number;
   error: string | null;
 }
@@ -128,5 +185,6 @@ export interface DeckDetail extends DeckSummary {
   cards: StudyCard[];
   dueIds: string[];
   newIds: string[];
+  reviewStates: Record<string, number>;
   sourceUrl: string | null;
 }

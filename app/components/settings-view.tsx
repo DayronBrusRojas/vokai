@@ -20,10 +20,36 @@ interface ProviderDescriptor {
   envVar?: string;
 }
 
+interface ImageSettingsSummary {
+  generator: {
+    mode: "none" | "local-http" | "cloudflare-workers-ai" | "huggingface-free";
+    endpoint?: string;
+    model?: string;
+    accountId?: string;
+    keyConfigured: boolean;
+    keyHint: string | null;
+    status: {
+      mode: string;
+      configured: boolean;
+      connected: boolean;
+      message: string;
+    };
+  };
+  searchSources: Array<{
+    id: string;
+    label: string;
+    requiresApiKey: boolean;
+    configured: boolean;
+    keyHint: string | null;
+    envVar?: string;
+  }>;
+}
+
 interface CatalogResponse {
   activeProvider: ProviderId;
   locked: boolean;
   providers: ProviderDescriptor[];
+  imageSettings?: ImageSettingsSummary;
   status?: {
     providerId: ProviderId;
     model: string;
@@ -54,6 +80,20 @@ export function SettingsView() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
 
+  const [imgMode, setImgMode] = useState<
+    "none" | "local-http" | "cloudflare-workers-ai" | "huggingface-free"
+  >("none");
+  const [imgEndpoint, setImgEndpoint] = useState("");
+  const [imgModel, setImgModel] = useState("");
+  const [imgAccountId, setImgAccountId] = useState("");
+  const [imgApiKey, setImgApiKey] = useState("");
+  const [pexelsKeyInput, setPexelsKeyInput] = useState("");
+  const [pixabayKeyInput, setPixabayKeyInput] = useState("");
+  const [imgStatusMsg, setImgStatusMsg] = useState<{
+    ok: boolean;
+    text: string;
+  }>();
+
   const loadCatalog = useCallback(
     async (fetchOpenRouter = false) => {
       try {
@@ -69,6 +109,16 @@ export function SettingsView() {
         );
         if (activeDesc) {
           setModelInput(activeDesc.selectedModel);
+        }
+        if (data.imageSettings && !fetchOpenRouter) {
+          setImgMode(data.imageSettings.generator.mode);
+          setImgEndpoint(data.imageSettings.generator.endpoint ?? "");
+          setImgModel(data.imageSettings.generator.model ?? "");
+          setImgAccountId(data.imageSettings.generator.accountId ?? "");
+          setImgStatusMsg({
+            ok: data.imageSettings.generator.status.connected,
+            text: data.imageSettings.generator.status.message,
+          });
         }
         if (data.status && !fetchOpenRouter) {
           setStatusMessage({
@@ -133,6 +183,74 @@ export function SettingsView() {
     } catch (failure) {
       setError(
         failure instanceof Error ? failure.message : "Error de conexión.",
+      );
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function submitImageSettings(
+    action: "saveImageSettings" | "testImageGenerator",
+    extra?: {
+      clearApiKey?: boolean;
+      clearPexelsKey?: boolean;
+      clearPixabayKey?: boolean;
+    },
+  ) {
+    setBusy(action);
+    setError("");
+    try {
+      const response = await fetch("/api/provider", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          action === "testImageGenerator"
+            ? {
+                action,
+                mode: imgMode,
+                endpoint: imgEndpoint.trim() || undefined,
+                model: imgModel.trim() || undefined,
+                accountId: imgAccountId.trim() || undefined,
+                apiKey: imgApiKey.trim() || undefined,
+              }
+            : {
+                action,
+                mode: imgMode,
+                endpoint: imgEndpoint,
+                model: imgModel,
+                accountId: imgAccountId,
+                apiKey: imgApiKey.trim() || undefined,
+                clearApiKey: extra?.clearApiKey,
+                pexelsKey: pexelsKeyInput.trim() || undefined,
+                pixabayKey: pixabayKeyInput.trim() || undefined,
+                clearPexelsKey: extra?.clearPexelsKey,
+                clearPixabayKey: extra?.clearPixabayKey,
+              },
+        ),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "No se pudo actualizar el motor visual.");
+      }
+      if (data.catalog) {
+        setCatalog(data.catalog);
+      }
+      if (data.imageStatus) {
+        setImgStatusMsg({
+          ok: Boolean(data.imageStatus.connected),
+          text: data.imageStatus.message,
+        });
+      }
+      if (action === "saveImageSettings") {
+        setImgApiKey("");
+        setPexelsKeyInput("");
+        setPixabayKeyInput("");
+      }
+    } catch (failure) {
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : "Error al guardar la configuración visual.",
       );
     } finally {
       setBusy("");
@@ -362,6 +480,203 @@ export function SettingsView() {
                   Quitar clave guardada
                 </button>
               )}
+          </div>
+        </section>
+      )}
+
+      {catalog?.imageSettings && (
+        <section className="panel form">
+          <div className="provider-head">
+            <div>
+              <h2>Motor visual híbrido (Búsqueda + Ilustración IA)</h2>
+              <small className="muted">
+                Los objetos concretos usan búsqueda con licencia y las acciones
+                o conceptos abstractos se ilustran aparte sin asumir generación
+                en los planes de texto ni activar facturación.
+              </small>
+            </div>
+          </div>
+
+          <div className="badge-row">
+            {catalog.imageSettings.searchSources.map((src) => (
+              <span
+                key={src.id}
+                className={src.configured ? "pill pill-verified" : "pill"}
+              >
+                {src.label}:{" "}
+                {src.requiresApiKey
+                  ? src.configured
+                    ? `Activa (${src.keyHint})`
+                    : "Opcional (sin clave)"
+                  : "Activa"}
+              </span>
+            ))}
+          </div>
+
+          <div className="form-grid">
+            <label>
+              Adaptador de generación visual (independiente del LLM)
+              <select
+                value={imgMode}
+                disabled={catalog.locked}
+                onChange={(e) =>
+                  setImgMode(
+                    e.target.value as
+                      | "none"
+                      | "local-http"
+                      | "cloudflare-workers-ai"
+                      | "huggingface-free",
+                  )
+                }
+              >
+                <option value="none">
+                  Sin generador activo (solo búsqueda semántica + estado
+                  pendiente)
+                </option>
+                <option value="local-http">
+                  Endpoint local HTTP (SD WebUI / OpenAI-images)
+                </option>
+                <option value="cloudflare-workers-ai">
+                  Cloudflare Workers AI (cuota gratuita diaria)
+                </option>
+                <option value="huggingface-free">
+                  Hugging Face Inference (crédito gratuito)
+                </option>
+              </select>
+            </label>
+
+            {imgMode !== "none" && (
+              <label>
+                Modelo visual
+                <input
+                  value={imgModel}
+                  disabled={catalog.locked}
+                  onChange={(e) => setImgModel(e.target.value)}
+                  placeholder={
+                    imgMode === "cloudflare-workers-ai"
+                      ? "@cf/black-forest-labs/flux-1-schnell"
+                      : imgMode === "huggingface-free"
+                        ? "black-forest-labs/FLUX.1-schnell"
+                        : "sdxl-turbo"
+                  }
+                />
+              </label>
+            )}
+          </div>
+
+          {imgMode === "local-http" && (
+            <label>
+              URL del servidor local de generación
+              <input
+                value={imgEndpoint}
+                disabled={catalog.locked}
+                onChange={(e) => setImgEndpoint(e.target.value)}
+                placeholder="http://127.0.0.1:7860"
+              />
+            </label>
+          )}
+
+          {imgMode === "cloudflare-workers-ai" && (
+            <label>
+              Cloudflare Account ID
+              <input
+                value={imgAccountId}
+                disabled={catalog.locked}
+                onChange={(e) => setImgAccountId(e.target.value)}
+                placeholder="Account ID"
+              />
+            </label>
+          )}
+
+          {(imgMode === "cloudflare-workers-ai" ||
+            imgMode === "huggingface-free") &&
+            !catalog.locked && (
+              <label>
+                Token del generador visual (solo cuota gratuita, sin
+                facturación)
+                <input
+                  type="password"
+                  autoComplete="off"
+                  value={imgApiKey}
+                  onChange={(e) => setImgApiKey(e.target.value)}
+                  placeholder={
+                    catalog.imageSettings.generator.keyConfigured
+                      ? `Token guardado (${catalog.imageSettings.generator.keyHint})`
+                      : "Pega tu token gratuito aquí…"
+                  }
+                />
+              </label>
+            )}
+
+          {!catalog.locked && (
+            <div className="form-grid">
+              <label>
+                Pexels API Key (opcional, búsqueda de objetos)
+                <input
+                  type="password"
+                  autoComplete="off"
+                  value={pexelsKeyInput}
+                  onChange={(e) => setPexelsKeyInput(e.target.value)}
+                  placeholder={
+                    catalog.imageSettings.searchSources.find(
+                      (s) => s.id === "pexels",
+                    )?.configured
+                      ? "Configurada — escribe para reemplazar"
+                      : "PEXELS_API_KEY"
+                  }
+                />
+              </label>
+              <label>
+                Pixabay API Key (opcional, búsqueda de ilustraciones)
+                <input
+                  type="password"
+                  autoComplete="off"
+                  value={pixabayKeyInput}
+                  onChange={(e) => setPixabayKeyInput(e.target.value)}
+                  placeholder={
+                    catalog.imageSettings.searchSources.find(
+                      (s) => s.id === "pixabay",
+                    )?.configured
+                      ? "Configurada — escribe para reemplazar"
+                      : "PIXABAY_API_KEY"
+                  }
+                />
+              </label>
+            </div>
+          )}
+
+          {imgStatusMsg && (
+            <div
+              className={imgStatusMsg.ok ? "notice" : "subcard"}
+              role="status"
+            >
+              {imgStatusMsg.ok && <CheckIcon size={14} />}
+              <span>{imgStatusMsg.text}</span>
+            </div>
+          )}
+
+          <div className="action-bar">
+            {!catalog.locked && (
+              <button
+                type="button"
+                className="primary"
+                disabled={Boolean(busy)}
+                onClick={() => void submitImageSettings("saveImageSettings")}
+              >
+                {busy === "saveImageSettings"
+                  ? "Guardando…"
+                  : "Guardar ajustes visuales"}
+              </button>
+            )}
+            <button
+              type="button"
+              className="secondary icon-btn"
+              disabled={Boolean(busy)}
+              onClick={() => void submitImageSettings("testImageGenerator")}
+            >
+              <RefreshIcon />
+              <span>Comprobar generador</span>
+            </button>
           </div>
         </section>
       )}
