@@ -46,7 +46,7 @@ export function MazoList({
         <h1>Mazos</h1>
         <div className="learning-actions">
           <button className="secondary" onClick={onCreate}>
-            Crear mazo
+            Crear mazo vacío
           </button>
           <button
             className="secondary"
@@ -56,7 +56,7 @@ export function MazoList({
             Añadir tarjeta
           </button>
           <button className="primary" onClick={onGenerate}>
-            Generar con IA
+            Crear desde una lectura
           </button>
         </div>
       </div>
@@ -72,93 +72,86 @@ export function MazoList({
           Crea un mazo vacío o genera tarjetas a partir de una lectura.
         </p>
       ) : (
-        <div className="mazo-table-wrap">
-          <table className="mazo-table">
-            <thead>
-              <tr>
-                <th scope="col">Mazo</th>
-                {counts.map(({ key, label }) => (
-                  <th key={key} scope="col">
-                    {label}
-                  </th>
-                ))}
-                <th scope="col">
-                  <span className="visually-hidden">Acciones</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {library.map((deck) => (
-                <tr key={deck.id}>
-                  <th scope="row">
-                    <button
-                      className="mazo-title"
-                      onClick={() => onOpen(deck.id)}
-                    >
-                      {deck.title}
-                    </button>
-                    {deck.stage !== "completed" && (
-                      <small className="muted">{stages[deck.stage]}</small>
-                    )}
-                  </th>
-                  {counts.map(({ key, color }) => (
-                    <td
-                      key={key}
-                      className={deck[key] ? `count-${color}` : "muted"}
-                    >
-                      {deck[key]}
-                    </td>
-                  ))}
-                  <td>
-                    <div
-                      className="mazo-menu"
-                      onKeyDown={(event) => {
-                        if (event.key === "Escape") setMenu("");
-                      }}
-                    >
-                      <button
-                        className="secondary compact"
-                        aria-label={`Acciones de ${deck.title}`}
-                        aria-expanded={menu === deck.id}
-                        onClick={() => setMenu(menu === deck.id ? "" : deck.id)}
-                      >
-                        ···
-                      </button>
-                      {menu === deck.id && (
-                        <div className="mazo-popover">
-                          {deck.stage === "completed" && (
-                            <>
-                              <button
-                                disabled={!deck.due}
-                                onClick={() => onOpen(deck.id, true)}
-                              >
-                                Estudiar
-                              </button>
-                              <button onClick={() => onDetails(deck.id)}>
-                                Renombrar o editar descripción
-                              </button>
-                              <button onClick={() => onExplore(deck.id)}>
-                                Explorar tarjetas
-                              </button>
-                            </>
-                          )}
-                          <button
-                            onClick={() => {
-                              setDeleting(deck.id);
-                              setMenu("");
-                            }}
-                          >
-                            Eliminar mazo
-                          </button>
-                        </div>
-                      )}
+        <ul className="deck-collection">
+          {library.map((deck) => (
+            <li key={deck.id}>
+              <div className="deck-collection-title">
+                <button className="mazo-title" onClick={() => onOpen(deck.id)}>
+                  {deck.title}
+                </button>
+                {deck.readingTitle && deck.readingTitle !== deck.title && (
+                  <small>{deck.readingTitle}</small>
+                )}
+                {deck.stage !== "completed" && (
+                  <small>{stages[deck.stage]}</small>
+                )}
+              </div>
+              <dl className="deck-collection-counts">
+                <div>
+                  <dt>Total</dt>
+                  <dd>{deck.total}</dd>
+                </div>
+                {counts
+                  .filter(({ key }) => key !== "learningCount")
+                  .map(({ key, label, color }) => (
+                    <div key={key}>
+                      <dt>{label}</dt>
+                      <dd className={deck[key] ? `count-${color}` : "muted"}>
+                        {deck[key]}
+                      </dd>
                     </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  ))}
+              </dl>
+              <div className="deck-collection-actions">
+                {Boolean(!deck.targetDeckId && deck.due) && (
+                  <button
+                    className="primary compact"
+                    onClick={() => onOpen(deck.id, true)}
+                  >
+                    Estudiar
+                  </button>
+                )}
+                <div
+                  className="mazo-menu"
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") setMenu("");
+                  }}
+                >
+                  <button
+                    className="secondary compact"
+                    aria-label={`Acciones de ${deck.title}`}
+                    aria-expanded={menu === deck.id}
+                    onClick={() => setMenu(menu === deck.id ? "" : deck.id)}
+                  >
+                    ···
+                  </button>
+                  {menu === deck.id && (
+                    <div className="mazo-popover">
+                      {deck.stage === "completed" && (
+                        <>
+                          <button onClick={() => onDetails(deck.id)}>
+                            Renombrar o editar descripción
+                          </button>
+                          <button onClick={() => onExplore(deck.id)}>
+                            Explorar tarjetas
+                          </button>
+                        </>
+                      )}
+                      <button
+                        onClick={() => {
+                          setDeleting(deck.id);
+                          setMenu("");
+                        }}
+                      >
+                        Eliminar mazo
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
       {deleting && (
         <section className="delete-confirm" role="alert">
@@ -229,6 +222,17 @@ export function MazoDetail({
   return (
     <section className="learning-page mazo-detail">
       <h1>{deck.title}</h1>
+      {(deck.readingTitle || deck.sourceUrl) && (
+        <p className="muted">
+          {deck.sourceUrl ? (
+            <a href={deck.sourceUrl} target="_blank" rel="noreferrer">
+              {deck.readingTitle || "Abrir lectura de origen"}
+            </a>
+          ) : (
+            deck.readingTitle
+          )}
+        </p>
+      )}
       {deck.description && (
         <p className="mazo-description">{deck.description}</p>
       )}
@@ -271,7 +275,7 @@ export function MazoDetail({
           Añadir tarjeta
         </button>
         <button className="secondary" onClick={onGenerate}>
-          Generar con IA
+          Crear más tarjetas
         </button>
         <button
           className="secondary"

@@ -1,5 +1,6 @@
 import {
   activityDate,
+  establishedReviewDays,
   studyStreaks,
   type ActivityDay,
 } from "../domain/activity.ts";
@@ -13,8 +14,15 @@ export async function studyActivity(
   deckId: string | null,
 ) {
   const today = activityDate(new Date(), timeZone);
-  const { rows } = await database().query<ActivityDay & Record<Rating, number>>(
-    `WITH events AS (
+  const pool = database();
+  const [
+    { rows },
+    {
+      rows: [established],
+    },
+  ] = await Promise.all([
+    pool.query<ActivityDay & Record<Rating, number>>(
+      `WITH events AS (
        SELECT e.*, row_number() OVER (PARTITION BY card_id ORDER BY created_at, id) AS review_number
        FROM vokai_review_event e WHERE owner_id=$1
      ), local_events AS (
@@ -29,8 +37,14 @@ export async function studyActivity(
        count(*) FILTER (WHERE rating IN ('good', 'remembered'))::int AS good,
        count(*) FILTER (WHERE rating='easy')::int AS easy
      FROM local_events WHERE day <= $4::date GROUP BY day ORDER BY day`,
-    [owner, timeZone, deckId, today],
-  );
+      [owner, timeZone, deckId, today],
+    ),
+    pool.query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM vokai_review_state
+       WHERE owner_id=$1 AND ($2::uuid IS NULL OR deck_id=$2) AND interval_days >= $3`,
+      [owner, deckId, establishedReviewDays],
+    ),
+  ]);
   const ratings = { again: 0, hard: 0, good: 0, easy: 0 };
   const days: ActivityDay[] = [];
   let todayActivity: ActivityDay | null = null;
@@ -54,5 +68,6 @@ export async function studyActivity(
     days,
     todayActivity,
     ratings,
+    establishedCards: established.count,
   };
 }

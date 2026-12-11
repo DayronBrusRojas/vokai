@@ -4,12 +4,12 @@
 
 :root {
   color-scheme: light;
-  --ink: #192236;
-  --muted: #586175;
-  --line: #e1dfd9;
+  --ink: #242923;
+  --muted: #555c52;
+  --line: #dedad0;
   --surface: #fff;
   --surface-alt: #f9f7f2;
-  --background: #faf9f7;
+  --background: #f7f4ed;
   --brand: #9c3e2c;
   --brand-hover: #813323;
   --soft: #f7e8de;
@@ -1798,34 +1798,6 @@ footer {
   padding: 1.15rem 0;
   color: var(--muted);
 }
-.mazo-table {
-  width: 100%;
-  border-collapse: collapse;
-  background: var(--surface);
-}
-.mazo-table :is(th, td) {
-  border-bottom: 1px solid var(--line);
-  text-align: right;
-  padding: 0.55rem 0.85rem;
-  font-variant-numeric: tabular-nums;
-}
-.mazo-table :is(th, td):first-child {
-  text-align: left;
-  width: 100%;
-}
-.mazo-table thead th {
-  color: var(--muted);
-  font-size: 0.76rem;
-  white-space: nowrap;
-  border-top: 1px solid var(--line);
-}
-.mazo-table tbody tr:hover {
-  background: var(--surface-alt);
-}
-.mazo-table tbody th small {
-  display: block;
-  font-weight: 400;
-}
 .mazo-title {
   border: 0;
   background: transparent;
@@ -2120,16 +2092,6 @@ footer {
     min-height: 44px;
     padding-inline: 0.1rem;
     font-size: 0.76rem;
-  }
-  .mazo-table :is(th, td) {
-    padding-inline: 0.34rem;
-  }
-  .mazo-table thead th {
-    white-space: normal;
-    font-size: 0.66rem;
-  }
-  .mazo-title {
-    font-size: 0.82rem;
   }
   .learning-actions button {
     font-size: 0.78rem;

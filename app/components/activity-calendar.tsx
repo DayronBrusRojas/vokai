@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { ActivityReport } from "../../src/domain/activity";
+import {
+  establishedReviewDays,
+  type ActivityReport,
+} from "../../src/domain/activity";
 
 const daysOfWeek = ["L", "M", "X", "J", "V", "S", "D"];
 const month = new Intl.DateTimeFormat("es", {
@@ -255,6 +258,11 @@ export function ActivityCalendar({
               <div>
                 <dt>Pendientes hoy</dt>
                 <dd>{pending ?? 0}</dd>
+              </div>
+              <div>
+                <dt>Tarjetas afianzadas</dt>
+                <dd>{report.establishedCards}</dd>
+                <small>Intervalo de {establishedReviewDays} días o más</small>
               </div>
               {(
                 [

@@ -44,6 +44,8 @@ import {
 import { SettingsView } from "./components/settings-view";
 import { StudyView } from "./components/study-view";
 import { ReadingStatistics, ReadingWorkspace } from "./components/readings";
+import { LearningHome } from "./components/learning-home";
+import Link from "next/link";
 
 async function request<T>(
   path: string,
@@ -55,8 +57,11 @@ async function request<T>(
     cache: "no-store",
     ...(body
       ? {
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
+          headers:
+            body instanceof FormData
+              ? undefined
+              : { "Content-Type": "application/json" },
+          body: body instanceof FormData ? body : JSON.stringify(body),
         }
       : {}),
   });
@@ -77,6 +82,7 @@ const isTerminalStage = (stage: Stage) =>
   stage === "cancelled";
 
 type View =
+  | "home"
   | "library"
   | "readings"
   | "add"
@@ -141,20 +147,27 @@ function AnalysisProgress({
 }
 
 const navigation = [
+  ["home", "Inicio"],
   ["library", "Mazos"],
   ["readings", "Lecturas"],
   ["add", "Añadir"],
-  ["explore", "Explorar"],
   ["stats", "Estadísticas"],
   ["settings", "Ajustes"],
 ] as const;
 
-export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
+export function Workspace({
+  urlEnabled,
+  entry,
+}: {
+  urlEnabled: boolean;
+  entry: "home" | "create" | "readings";
+}) {
   const pendingDeckRequest = useRef<{ signature: string; id: string }>(
     undefined,
   );
-  const [view, setView] = useState<View>("library");
-  const [readingImport, setReadingImport] = useState(false);
+  const [view, setView] = useState<View>(entry);
+  const [readingImport, setReadingImport] = useState(entry === "readings");
+  const [readingId, setReadingId] = useState("");
   const [library, setLibrary] = useState<DeckSummary[]>([]);
   const [deck, setDeck] = useState<DeckDetail>();
   const [deckId, setDeckId] = useState("");
@@ -191,9 +204,15 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
 
   useEffect(() => {
     if (
-      !["library", "explore", "stats", "create", "manual", "settings"].includes(
-        view,
-      )
+      ![
+        "home",
+        "library",
+        "explore",
+        "stats",
+        "create",
+        "manual",
+        "settings",
+      ].includes(view)
     )
       return;
     const timer = setTimeout(() => {
@@ -205,7 +224,7 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
   const hasActiveDeck = library.some((item) => !isTerminalStage(item.stage));
 
   useEffect(() => {
-    if (view !== "library" || !hasActiveDeck) return;
+    if ((view !== "library" && view !== "home") || !hasActiveDeck) return;
     const timer = setInterval(() => {
       void refreshLibrary();
     }, 2500);
@@ -314,6 +333,7 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
     setError("");
     const fields = new FormData(event.currentTarget);
     const kind = fields.get("sourceKind");
+    const file = fields.get("file");
     const targetDeckId = String(fields.get("targetDeckId") || "");
     const source =
       kind === "url"
@@ -324,28 +344,54 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
         title: targetDeckId
           ? (library.find((item) => item.id === targetDeckId)?.title ??
             deck?.title)
-          : fields.get("title"),
+          : String(fields.get("title") || "") ||
+            (kind === "file"
+              ? ""
+              : kind === "url"
+                ? new URL(String(fields.get("source"))).pathname
+                    .split("/")
+                    .filter(Boolean)
+                    .at(-1)
+                    ?.replaceAll("-", " ")
+                    .slice(0, 100) ||
+                  new URL(String(fields.get("source"))).hostname
+                : "Mi lectura en inglés"),
         ...(targetDeckId ? { targetDeckId } : {}),
         source,
         ...(kind === "url"
-          ? {
-              analysisId: fields.get("analysisId"),
-              selectedCandidates: fields.getAll("selectedCandidates"),
-            }
+          ? fields.get("analysisId")
+            ? {
+                analysisId: fields.get("analysisId"),
+                selectedCandidates: fields.getAll("selectedCandidates"),
+              }
+            : { automaticSource: true }
           : {}),
         level: fields.get("level"),
         maxCards: Number(fields.get("count")),
-        voice: fields.get("voice") as VoiceId,
+        voice: (fields.get("voice") || loadAudioSettings().voice) as VoiceId,
         speed: Number(fields.get("speed") || 1),
       };
-      const signature = JSON.stringify(input);
+      const signature = JSON.stringify({
+        input,
+        file:
+          file instanceof File
+            ? [file.name, file.size, file.lastModified]
+            : null,
+      });
       if (pendingDeckRequest.current?.signature !== signature) {
         pendingDeckRequest.current = { signature, id: crypto.randomUUID() };
       }
-      const result = await request<{ id: string }>("/api/decks", "POST", {
+      const options = {
         ...input,
         requestId: pendingDeckRequest.current.id,
-      });
+      };
+      let body: typeof options | FormData = options;
+      if (kind === "file" && file instanceof File) {
+        body = new FormData();
+        body.append("options", JSON.stringify(options));
+        body.append("file", file);
+      }
+      const result = await request<{ id: string }>("/api/decks", "POST", body);
       pendingDeckRequest.current = undefined;
       openDeck(result.id);
     } catch (failure) {
@@ -453,7 +499,7 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
           <button
             type="button"
             className="logo"
-            onClick={() => navigate("library")}
+            onClick={() => navigate("home")}
           >
             <span className="logo-mark" aria-hidden="true">
               V
@@ -476,12 +522,10 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
                   className={active ? "nav-active" : ""}
                   aria-current={active ? "page" : undefined}
                   onClick={() => {
-                    if (destination === "explore") explore(deckId);
-                    else {
-                      setAddTarget("");
-                      setReadingImport(false);
-                      navigate(destination);
-                    }
+                    setAddTarget("");
+                    setReadingImport(false);
+                    setReadingId("");
+                    navigate(destination);
                   }}
                 >
                   {label}
@@ -493,6 +537,29 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
       </header>
 
       <main>
+        {view === "home" && (
+          <LearningHome
+            decks={library}
+            loading={loading}
+            error={error}
+            onCreate={() => {
+              setAddTarget("");
+              navigate("create");
+            }}
+            onImport={() => {
+              setReadingId("");
+              setReadingImport(true);
+              navigate("readings");
+            }}
+            onRead={(id) => {
+              setReadingId(id);
+              setReadingImport(false);
+              navigate("readings");
+            }}
+            onDeck={openDeck}
+            onLibrary={() => navigate("library")}
+          />
+        )}
         {view === "add" && (
           <section className="reading-library">
             <h1>Añadir</h1>
@@ -510,6 +577,7 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
               <button
                 className="reading-list-button"
                 onClick={() => {
+                  setReadingId("");
                   setReadingImport(true);
                   navigate("readings");
                 }}
@@ -526,6 +594,7 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
           <ReadingWorkspace
             urlEnabled={urlEnabled}
             initialImport={readingImport}
+            initialReading={readingId}
             decks={library}
             onDeck={openDeck}
           />
@@ -751,7 +820,7 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
               onClick={() => navigate("library")}
             >
               <ArrowLeftIcon size={15} />
-              <span>Mazos</span>
+              <span>Volver a mis mazos</span>
             </button>
             {error && (
               <p className="alert" role="alert">
@@ -874,6 +943,7 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
       </main>
 
       <footer hidden={view === "study"}>
+        <Link href="/">Portada de Vokai</Link>
         <span>READ. DISCOVER. REMEMBER.</span>
         <span>Vokai</span>
       </footer>
@@ -902,7 +972,10 @@ function CreateForm({
   onBack: () => void;
   onAgentSettings: () => void;
 }) {
-  const [kind, setKind] = useState<"text" | "url">(urlEnabled ? "url" : "text");
+  const [kind, setKind] = useState<"text" | "url" | "file">(
+    urlEnabled ? "url" : "text",
+  );
+  const [inspectSource, setInspectSource] = useState(false);
   const [count, setCount] = useState(10);
   const [url, setUrl] = useState("");
   const [level, setLevel] = useState("B1");
@@ -915,16 +988,33 @@ function CreateForm({
   const [included, setIncluded] = useState<string[]>([]);
   const result = analysis?.result;
   const canGenerate =
-    kind === "text" ||
+    kind !== "url" ||
+    !inspectSource ||
     Boolean(result && isUsable(result.state) && included.length);
   const maxAllowed =
-    kind === "url"
+    kind === "url" && inspectSource
       ? Math.min(maxGeneratedCards, included.length)
       : maxGeneratedCards;
   const requested = canGenerate ? Math.min(count, maxAllowed) : count;
 
   useEffect(() => {
     if (!urlEnabled) return;
+    const timer = setTimeout(() => {
+      try {
+        const initial = sessionStorage.getItem("vokai-start-url");
+        if (initial) {
+          sessionStorage.removeItem("vokai-start-url");
+          setUrl(initial);
+        }
+      } catch {
+        /* The form also works without browser storage. */
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [urlEnabled]);
+
+  useEffect(() => {
+    if (!urlEnabled || !inspectSource) return;
     let live = true;
     try {
       const saved = sessionStorage.getItem(analysisSessionKey);
@@ -950,7 +1040,7 @@ function CreateForm({
     return () => {
       live = false;
     };
-  }, [urlEnabled]);
+  }, [urlEnabled, inspectSource]);
 
   useEffect(() => {
     if (!analysisId) return;
@@ -1035,14 +1125,11 @@ function CreateForm({
         <ArrowLeftIcon size={15} />
         <span>Mazos</span>
       </button>
-      <section className="heading">
-        <p className="eyebrow">MATERIAL DE ESTUDIO</p>
-        <h1>
-          Generar con IA<span className="dot">.</span>
-        </h1>
+      <section className="heading creation-heading">
+        <h1>Crea tu mazo</h1>
         <p className="lead">
-          Introduce el texto o artículo y Vokai preparará las tarjetas listas
-          para repasar.
+          Elige algo que quieras leer. Vokai seleccionará vocabulario y
+          preparará las tarjetas para que puedas estudiarlo.
         </p>
       </section>
 
@@ -1056,18 +1143,9 @@ function CreateForm({
           void onSubmit(event);
         }}
       >
-        {urlEnabled && (
-          <div className="segmented" role="group" aria-label="Tipo de fuente">
-            <input type="hidden" name="sourceKind" value={kind} />
-            <button
-              type="button"
-              className={kind === "text" ? "seg-btn active" : "seg-btn"}
-              aria-pressed={kind === "text"}
-              disabled={analyzing}
-              onClick={() => setKind("text")}
-            >
-              Texto pegado
-            </button>
+        <div className="segmented" role="group" aria-label="Tipo de fuente">
+          <input type="hidden" name="sourceKind" value={kind} />
+          {urlEnabled && (
             <button
               type="button"
               className={kind === "url" ? "seg-btn active" : "seg-btn"}
@@ -1075,10 +1153,28 @@ function CreateForm({
               disabled={analyzing}
               onClick={() => setKind("url")}
             >
-              URL pública
+              Enlace
             </button>
-          </div>
-        )}
+          )}
+          <button
+            type="button"
+            className={kind === "text" ? "seg-btn active" : "seg-btn"}
+            aria-pressed={kind === "text"}
+            disabled={analyzing}
+            onClick={() => setKind("text")}
+          >
+            Texto
+          </button>
+          <button
+            type="button"
+            className={kind === "file" ? "seg-btn active" : "seg-btn"}
+            aria-pressed={kind === "file"}
+            disabled={analyzing}
+            onClick={() => setKind("file")}
+          >
+            Documento
+          </button>
+        </div>
 
         {kind === "text" ? (
           <label>
@@ -1096,9 +1192,23 @@ function CreateForm({
               lotes.
             </small>
           </label>
+        ) : kind === "file" ? (
+          <label>
+            Documento en inglés
+            <input
+              type="file"
+              name="file"
+              accept=".pdf,.epub,.docx,.txt"
+              required
+            />
+            <small>
+              PDF con texto, EPUB, DOCX o TXT de hasta 8 MB. Se usan hasta
+              60.000 caracteres.
+            </small>
+          </label>
         ) : (
           <label>
-            URL pública (HTTPS)
+            Enlace a la lectura
             <input
               name="source"
               type="url"
@@ -1108,13 +1218,13 @@ function CreateForm({
                 setUrl(event.target.value);
                 resetAnalysis();
               }}
-              placeholder="https://en.wikipedia.org/wiki/…"
+              placeholder="https://…"
               maxLength={2048}
               required
             />
             <small>
-              Analiza la página antes de generar. Si requiere acceso o
-              JavaScript, puedes pegar el texto.
+              Si la página requiere iniciar sesión, pega un fragmento o sube el
+              archivo.
             </small>
           </label>
         )}
@@ -1142,6 +1252,17 @@ function CreateForm({
         </div>
 
         {kind === "url" && (
+          <label className="create-review-option">
+            <input
+              type="checkbox"
+              checked={inspectSource}
+              disabled={analyzing}
+              onChange={(event) => setInspectSource(event.target.checked)}
+            />
+            Revisar la lectura y elegir vocabulario antes de generar
+          </label>
+        )}
+        {kind === "url" && inspectSource && (
           <>
             {analyzing && (
               <AnalysisProgress status={analysis} startedAt={analysisStart} />
@@ -1249,7 +1370,6 @@ function CreateForm({
                   defaultValue={result?.title?.slice(0, 100) ?? ""}
                   placeholder="Ej. Capítulo 3 · La puerta del farol"
                   maxLength={100}
-                  required
                 />
               </label>
             )}
@@ -1271,7 +1391,7 @@ function CreateForm({
                     onClick={() => setCount(preset)}
                   >
                     {preset === maxAllowed
-                      ? kind === "url"
+                      ? kind === "url" && inspectSource
                         ? `${preset} · Todos los disponibles`
                         : `${preset} · Límite actual`
                       : preset === 10
@@ -1302,40 +1422,27 @@ function CreateForm({
 
         {canGenerate && (
           <>
-            <label>
-              Acento y voz de pronunciación (Kokoro)
-              <select name="voice" defaultValue={loadAudioSettings().voice}>
-                <option value="af_heart">
-                  Estados Unidos (en-US) · Heart (femenina)
-                </option>
-                <option value="am_michael">
-                  Estados Unidos (en-US) · Michael (masculina)
-                </option>
-                <option value="bf_emma">
-                  Reino Unido (en-GB) · Emma (femenina)
-                </option>
-                <option value="bm_george">
-                  Reino Unido (en-GB) · George (masculina)
-                </option>
-              </select>
-            </label>
-
             <details>
               <summary>Opciones avanzadas</summary>
               <div className="form-grid">
                 <label>
-                  Velocidad de síntesis inicial
+                  Voz de pronunciación
+                  <select name="voice" defaultValue="">
+                    <option value="">Usar mi preferencia de Ajustes</option>
+                    <option value="af_heart">Estados Unidos · Heart</option>
+                    <option value="am_michael">Estados Unidos · Michael</option>
+                    <option value="bf_emma">Reino Unido · Emma</option>
+                    <option value="bm_george">Reino Unido · George</option>
+                  </select>
+                </label>
+                <label>
+                  Velocidad de pronunciación
                   <select name="speed" defaultValue="1">
                     <option value="0.85">0,85× (más pausada)</option>
                     <option value="1">1× (natural)</option>
                     <option value="1.15">1,15× (ágil)</option>
                   </select>
                 </label>
-                <div className="muted advanced-note">
-                  <small>
-                    El modelo de IA activo se configura en la pestaña Ajustes.
-                  </small>
-                </div>
               </div>
             </details>
 
@@ -1355,7 +1462,7 @@ function CreateForm({
             )}
 
             <button type="submit" className="primary icon-btn" disabled={busy}>
-              <span>{busy ? "Iniciando generación…" : "Generar mazo"}</span>
+              <span>{busy ? "Preparando…" : "Crear mi mazo"}</span>
               <ArrowRightIcon size={16} weight="bold" />
             </button>
           </>
@@ -1395,10 +1502,6 @@ function GenerationView({
   const requested = deck.cardsRequested ?? deck.progress.total;
   const selected = metrics?.candidatesSelected;
   const active = !isTerminalStage(deck.stage);
-  const remainingCards =
-    selected === undefined
-      ? undefined
-      : Math.max(0, selected - deck.progress.done);
   const elapsedSeconds =
     (metrics?.linguisticCompletedMs ?? metrics?.totalMs ?? 0) / 1000;
   const cardsPerMinute =
@@ -1433,18 +1536,8 @@ function GenerationView({
   return (
     <div className="gen-shell">
       <section className="panel" aria-live="polite">
-        <p className="eyebrow">GENERACIÓN DE MAZO</p>
         <h1>{deck.title}</h1>
         <h2 className="gen-stage-title">{stages[deck.stage]}</h2>
-        <p className="muted">
-          {metrics?.providerId === "antigravity"
-            ? "Antigravity"
-            : (metrics?.providerId ?? "Agente pendiente")}
-          {metrics?.model ? ` · ${metrics.model}` : ""}
-          {metrics?.totalMs === undefined
-            ? ""
-            : ` · ${Math.round(metrics.totalMs / 1000)} s de procesamiento registrado`}
-        </p>
 
         {deck.stage === "cancelled" ? (
           <p className="muted">
@@ -1488,7 +1581,7 @@ function GenerationView({
               </div>
               <div className="counter-box">
                 <strong>{audiosDone}</strong>
-                <span>audios Kokoro</span>
+                <span>audios disponibles</span>
               </div>
               <div className="counter-box">
                 <strong>{imagesDone}</strong>
@@ -1496,67 +1589,79 @@ function GenerationView({
               </div>
             </div>
 
-            <dl className="learning-metrics">
-              <div>
-                <dt>Tarjetas con audio e imagen resueltos</dt>
-                <dd>
-                  {mediaFinished} / {cardsDone}
-                </dd>
-              </div>
-              <div>
-                <dt>Recursos por procesar</dt>
-                <dd>
-                  Audio {audioPending} · Imagen {imagePending}
-                </dd>
-              </div>
-              <div>
-                <dt>Imágenes pendientes de una fuente autorizada</dt>
-                <dd>{metrics?.visualMetrics?.imagesPending ?? 0}</dd>
-              </div>
-              {cardsPerMinute > 0 && (
+            <p className="muted">
+              Audio en proceso en {audioPending} tarjetas · Imágenes en proceso
+              en {imagePending} tarjetas
+            </p>
+            {active && (
+              <p className="muted">
+                Puedes seguir leyendo y volver a este mazo más tarde.
+              </p>
+            )}
+            <details className="generation-details">
+              <summary>Detalles de preparación</summary>
+              <p className="muted">
+                {metrics?.providerId === "antigravity"
+                  ? "Antigravity"
+                  : (metrics?.providerId ?? "Agente pendiente")}
+                {metrics?.model ? ` · ${metrics.model}` : ""}
+                {metrics?.totalMs === undefined
+                  ? ""
+                  : ` · ${Math.round(metrics.totalMs / 1000)} s registrados`}
+              </p>
+              <dl className="learning-metrics">
                 <div>
-                  <dt>Ritmo de publicación</dt>
+                  <dt>Tarjetas con audio e imagen resueltos</dt>
                   <dd>
-                    {cardsPerMinute.toLocaleString("es", {
-                      maximumFractionDigits: 1,
-                    })}{" "}
-                    tarjetas/min
+                    {mediaFinished} / {cardsDone}
                   </dd>
                 </div>
-              )}
-              {active &&
-                cardsDone >= 12 &&
-                Boolean(remainingCards) &&
-                cardsPerMinute > 0 && (
+                <div>
+                  <dt>Recursos por procesar</dt>
+                  <dd>
+                    Audio {audioPending} · Imagen {imagePending}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Imágenes pendientes de una fuente autorizada</dt>
+                  <dd>{metrics?.visualMetrics?.imagesPending ?? 0}</dd>
+                </div>
+                {cardsPerMinute > 0 && (
                   <div>
-                    <dt>Tiempo estimado de publicación restante</dt>
-                    <dd>≈ {Math.ceil(remainingCards! / cardsPerMinute)} min</dd>
+                    <dt>Ritmo de publicación</dt>
+                    <dd>
+                      {cardsPerMinute.toLocaleString("es", {
+                        maximumFractionDigits: 1,
+                      })}{" "}
+                      tarjetas/min
+                    </dd>
                   </div>
                 )}
-              {stageCounts.map(([label, done, total]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
+                {stageCounts.map(([label, done, total]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>
+                      {done ?? "Pendiente"}
+                      {done !== undefined && total ? ` / ${total}` : ""}
+                    </dd>
+                  </div>
+                ))}
+                <div>
+                  <dt>Candidatos por procesar</dt>
                   <dd>
-                    {done ?? "Pendiente"}
-                    {done !== undefined && total ? ` / ${total}` : ""}
+                    {selected === undefined
+                      ? "Pendiente"
+                      : Math.max(0, selected - deck.progress.done)}
                   </dd>
                 </div>
-              ))}
-              <div>
-                <dt>Candidatos por procesar</dt>
-                <dd>
-                  {selected === undefined
-                    ? "Pendiente"
-                    : Math.max(0, selected - deck.progress.done)}
-                </dd>
-              </div>
-              {metrics?.recoverableCards !== undefined && (
-                <div>
-                  <dt>Tarjetas por reintentar</dt>
-                  <dd>{metrics.recoverableCards}</dd>
-                </div>
-              )}
-            </dl>
+                {metrics?.recoverableCards !== undefined && (
+                  <div>
+                    <dt>Tarjetas por reintentar</dt>
+                    <dd>{metrics.recoverableCards}</dd>
+                  </div>
+                )}
+              </dl>
+            </details>
           </>
         )}
 

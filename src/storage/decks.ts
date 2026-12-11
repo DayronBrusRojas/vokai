@@ -71,6 +71,7 @@ type Row = {
   progress: DeckProgress;
   cards: StudyCard[];
   source_url: string | null;
+  reading_title?: string;
   error: string | null;
   due_ids: string[];
   new_ids: string[];
@@ -111,6 +112,9 @@ const reviewStates = `LATERAL (
   WHERE r.owner_id=d.owner_id AND r.deck_id=d.id
 ) review`;
 
+const readingTitle = `(SELECT title FROM vokai_reading
+  WHERE owner_id=d.owner_id AND deck_id=d.id ORDER BY created_at DESC LIMIT 1) AS reading_title`;
+
 function summarize(row: Row): DeckSummary {
   return {
     id: row.id,
@@ -127,14 +131,17 @@ function summarize(row: Row): DeckSummary {
     due: row.due_ids?.length ?? 0,
     createdAt: row.created_at?.toISOString(),
     cardsRequested: row.input.maxCards,
+    sourceUrl: row.source_url,
+    readingTitle: row.reading_title ?? undefined,
     error: row.error,
   };
 }
 
 export async function listDecks(owner: string) {
   const { rows } = await database().query<Row>(
-    `SELECT d.*, ${dueIds}, ${newIds}, review.* FROM vokai_deck d CROSS JOIN ${reviewStates}
-      WHERE owner_id=$1 AND (target_deck_id IS NULL OR stage<>'completed') ORDER BY created_at DESC LIMIT 100`,
+    `SELECT d.*, ${dueIds}, ${newIds}, review.*, ${readingTitle}
+      FROM vokai_deck d CROSS JOIN ${reviewStates}
+      WHERE d.owner_id=$1 AND (d.target_deck_id IS NULL OR d.stage<>'completed') ORDER BY d.created_at DESC LIMIT 100`,
     [owner],
   );
   return rows.map(summarize);
@@ -147,7 +154,7 @@ export async function getDeck(
   const {
     rows: [row],
   } = await database().query<Row>(
-    `SELECT d.*, ${dueIds}, ${newIds}, review.* FROM vokai_deck d CROSS JOIN ${reviewStates} WHERE owner_id=$1 AND id=$2`,
+    `SELECT d.*, ${dueIds}, ${newIds}, review.*, ${readingTitle} FROM vokai_deck d CROSS JOIN ${reviewStates} WHERE owner_id=$1 AND id=$2`,
     [owner, id],
   );
   return (

@@ -1,5 +1,7 @@
 import type { Rating } from "./decks.ts";
 
+export const establishedReviewDays = 21;
+
 export interface ActivityDay {
   date: string;
   reviews: number;
@@ -16,6 +18,7 @@ export interface ActivityReport {
   days: ActivityDay[];
   todayActivity: ActivityDay | null;
   ratings: Partial<Record<Rating, number>>;
+  establishedCards: number;
 }
 
 export function activityDate(now: Date, timeZone: string) {

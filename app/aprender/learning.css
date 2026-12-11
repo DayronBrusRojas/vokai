@@ -1,0 +1,253 @@
+.learning-home {
+  width: min(100%, 60rem);
+  margin-inline: auto;
+}
+
+.learning-home-header {
+  padding-block: clamp(1rem, 5vw, 3rem);
+}
+
+.learning-home-header h1,
+.creation-heading h1 {
+  max-width: 16ch;
+  margin: 0;
+  text-wrap: balance;
+  font-size: clamp(2.8rem, 7vw, 5.2rem);
+  font-weight: 500;
+}
+
+.learning-home-header p {
+  max-width: 45ch;
+  margin: 0.75rem 0 1.3rem;
+  color: var(--muted);
+}
+
+.learning-home-feature {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  background: var(--surface-alt);
+  border-block: 1px solid var(--line);
+}
+
+.learning-home-feature > div {
+  min-width: 0;
+  padding: clamp(1.25rem, 4vw, 2.7rem);
+}
+
+.learning-home-feature > div + div {
+  background: #e8eee3;
+}
+
+.learning-home h2 {
+  margin-block: 0 0.55rem;
+  font-weight: 500;
+}
+
+.home-reading-title {
+  margin-block: 0.45rem;
+  overflow-wrap: anywhere;
+  font:
+    500 clamp(1.45rem, 3vw, 2.2rem) / 1.15 var(--font-serif),
+    Georgia,
+    serif;
+}
+
+.learning-home progress,
+.reading-book progress {
+  width: min(100%, 18rem);
+  height: 0.45rem;
+  accent-color: var(--brand);
+}
+
+.learning-home-recent {
+  margin-block-start: clamp(1.6rem, 6vw, 3.5rem);
+}
+
+.learning-home-recent ul {
+  padding: 0;
+  list-style: none;
+}
+
+.learning-home-recent li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.learning-home-recent li button {
+  min-width: 0;
+  padding: 0.72rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  text-align: left;
+  font-weight: 700;
+}
+
+.learning-home-recent li span {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.reading-list-button.reading-book {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+  padding: 0.85rem;
+}
+
+.reading-book-cover {
+  display: grid;
+  place-items: center;
+  width: clamp(3rem, 8vw, 4.8rem);
+  aspect-ratio: 3 / 4;
+  background: #9d432e;
+  color: #fff8e8;
+  border-radius: 2px 8px 8px 2px;
+  box-shadow: inset 4px 0 oklch(0 0 0 / 0.15);
+  font:
+    500 clamp(1.75rem, 4vw, 3rem) var(--font-serif),
+    Georgia,
+    serif;
+}
+
+.reading-book-cover[data-palette="1"] {
+  background: #48634b;
+}
+
+.reading-book-cover[data-palette="2"] {
+  background: #594c3e;
+}
+
+.reading-book-info {
+  display: grid;
+  gap: 0.18rem;
+  overflow-wrap: anywhere;
+}
+
+.reader-page {
+  width: min(100%, 42rem);
+}
+
+.reader-lookup .reader-meaning {
+  margin-block: 0.5rem 0.15rem;
+  font:
+    600 1.45rem var(--font-serif),
+    Georgia,
+    serif;
+}
+
+.create-review-option {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.create-review-option input {
+  width: auto;
+  accent-color: var(--brand);
+}
+
+.generation-details {
+  margin-block: 1rem;
+}
+
+.deck-collection {
+  padding: 0;
+  list-style: none;
+}
+
+.deck-collection > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: clamp(0.65rem, 3vw, 2.15rem);
+  padding-block: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.deck-collection-title {
+  display: grid;
+  justify-items: start;
+  gap: 0.2rem;
+  overflow-wrap: anywhere;
+}
+
+.deck-collection-title .mazo-title {
+  width: auto;
+  max-width: 100%;
+  font:
+    600 clamp(1.2rem, 2.5vw, 1.5rem) var(--font-serif),
+    Georgia,
+    serif;
+}
+
+.deck-collection-title small {
+  color: var(--muted);
+}
+
+.deck-collection-counts,
+.deck-collection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: clamp(0.5rem, 2vw, 1.2rem);
+  margin: 0;
+}
+
+.deck-collection-counts dt {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.deck-collection-counts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.study-shell .flashcard {
+  background: #fffdfa;
+  border-color: var(--line);
+}
+
+.study-shell .flashcard-word h1 {
+  font-weight: 500;
+  text-wrap: balance;
+}
+
+@media (max-width: 610px) {
+  .learning-home-feature {
+    grid-template-columns: 1fr;
+  }
+
+  .deck-collection > li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .deck-collection-title {
+    grid-column: 1 / -1;
+  }
+
+  .deck-collection-actions {
+    justify-content: flex-end;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .learning-home :is(button, a),
+  .reading-book {
+    transition:
+      background-color 150ms ease-out,
+      scale 150ms ease-out;
+  }
+
+  .learning-home button:not(:disabled):active,
+  .reading-book:active {
+    scale: 0.96;
+  }
+}
