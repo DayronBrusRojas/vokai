@@ -19,8 +19,9 @@ export function citeStudyExcerpt(
   sentence: SourceSentence,
   form: string,
   original = sentence,
+  sourceOffset?: number,
 ) {
-  const match = targetOffset(sentence.text, form, true);
+  const match = sourceOffset ?? targetOffset(sentence.text, form, true);
   if (match < 0)
     return { ...sentence, targetOffset: sentence.text.indexOf(form) };
   const tokens = [...sentence.text.matchAll(/\S+/gu)];

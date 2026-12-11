@@ -151,24 +151,26 @@ function learningTask(outputSchema: Record<string, unknown>) {
     string,
     { items?: { properties?: object } }
   >;
-  return properties.englishExample
-    ? "example"
-    : properties.gloss
-      ? "meaning"
-      : properties.spanishMeaning
-        ? "translation"
-        : properties.spanishExample
-          ? "exampleTranslation"
-          : properties.blocks
-            ? "document"
-            : properties.candidates
-              ? "vocabulary"
-              : properties.entries?.items?.properties &&
-                  "spanishMeaning" in properties.entries.items.properties
-                ? "gloss" in properties.entries.items.properties
-                  ? "combined"
-                  : "translations"
-                : "meanings";
+  return properties.lookup
+    ? "readerLookup"
+    : properties.englishExample
+      ? "example"
+      : properties.gloss
+        ? "meaning"
+        : properties.spanishMeaning
+          ? "translation"
+          : properties.spanishExample
+            ? "exampleTranslation"
+            : properties.blocks
+              ? "document"
+              : properties.candidates
+                ? "vocabulary"
+                : properties.entries?.items?.properties &&
+                    "spanishMeaning" in properties.entries.items.properties
+                  ? "gloss" in properties.entries.items.properties
+                    ? "combined"
+                    : "translations"
+                  : "meanings";
 }
 
 const authorizedProviders = new WeakSet<LanguageModelProvider>();
@@ -248,10 +250,11 @@ function accountProvider(
 export async function pilotLanguageModel(
   owner: string,
   scope?: ExecutionScope,
+  preference?: PilotAccount["reasoning_mode"],
 ) {
   if (!pilotEnabled()) throw new AgentFailure("session");
   const account = await getPilotAccount(owner);
   if (account?.attached && account.verified)
-    return accountProvider(owner, account.reasoning_mode, scope);
+    return accountProvider(owner, preference ?? account.reasoning_mode, scope);
   throw new AgentFailure("session");
 }

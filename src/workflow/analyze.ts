@@ -101,6 +101,7 @@ export async function analyzeRecovered(
   report: (stage: AnalysisStage) => Promise<void>,
   signal: AbortSignal,
   providedModel?: LanguageModelProvider,
+  purpose: "deck" | "reader" = "deck",
 ): Promise<AnalyzedDocument> {
   const {
     state,
@@ -142,7 +143,7 @@ export async function analyzeRecovered(
     return result;
   }
   const provider = providedModel;
-  if (!provider) {
+  if (!provider && (!recovered.markupNarration || purpose === "deck")) {
     result.state = "UNCERTAIN_EXTRACTION";
     result.warnings.push(
       "Conecta un agente en Ajustes y vuelve a intentar el análisis.",
@@ -171,7 +172,7 @@ export async function analyzeRecovered(
         continue;
       }
       const classified = await runStructured(
-        provider,
+        provider!,
         decisions,
         prompt!,
         { blocks: batch },
@@ -216,6 +217,11 @@ export async function analyzeRecovered(
     0,
   );
   result.excludedBlocks = recovered.blocks.length - included.length;
+  if (purpose === "reader")
+    result.notes = recovered.blocks
+      .filter((block) => block.kind === "translator_note")
+      .slice(0, 20)
+      .map((block) => block.text.slice(0, 1000));
   result.stats = passageStats(result.text);
   if (skipped || result.blocks.some((block) => block.kind === "uncertain")) {
     result.state = "PARTIAL_CONTENT";
@@ -243,13 +249,14 @@ export async function analyzeRecovered(
     );
     return result;
   }
+  if (purpose === "reader") return result;
   await report("mining");
   const mining = performance.now();
   try {
     const sentences = vocabularySentences(normalizePassage(result.text));
     if (sentences.length)
       result.candidates = await minePassage(
-        provider,
+        provider!,
         sentences,
         level,
         maxGeneratedCards,
@@ -287,6 +294,7 @@ export async function analyzeUrl(
   report: (stage: AnalysisStage) => Promise<void>,
   signal: AbortSignal,
   provider?: LanguageModelProvider,
+  purpose: "deck" | "reader" = "deck",
 ) {
   const result = await analyzeRecovered(
     await recoverWebDocument(url, signal, undefined, report),
@@ -294,6 +302,7 @@ export async function analyzeUrl(
     report,
     signal,
     provider,
+    purpose,
   );
   if (isUsable(result.state)) await report("preview");
   return result;

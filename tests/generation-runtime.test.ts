@@ -139,6 +139,24 @@ test("controlled workflow delivers 10, 25, 50 and 100 grounded cards by bounded 
   }
 });
 
+test("automatic generation omits only the matching known sense", async () => {
+  const result = await generateDeck(
+    inputFor(3),
+    async () => {},
+    AbortSignal.timeout(5000),
+    {
+      languageModel: fixtureModel({ mining: 0 }),
+      knownReadingSenses: new Set(["apple:noun:objeto", "arrow:noun:flecha"]),
+      skipAudio: true,
+      searches: [],
+    },
+  );
+  assert.deepEqual(result.cards.map((card) => card.lemma).sort(), [
+    "arrow",
+    "bag",
+  ]);
+});
+
 test("two published cards survive provider quota exhaustion and keep their IDs on resume", async () => {
   const input = inputFor(5);
   const calls = { mining: 0 };

@@ -82,7 +82,9 @@ export const candidateSchema = z.object({
     ])
     .optional(),
 });
-export type DocumentCandidate = z.infer<typeof candidateSchema>;
+export type DocumentCandidate = z.infer<typeof candidateSchema> & {
+  selectionId?: string;
+};
 
 export const sourceCharacterLimit = 60_000;
 const words = (text: string) => text.match(/\p{L}+(?:[’'-]\p{L}+)*/gu) ?? [];
@@ -106,6 +108,7 @@ export interface AnalyzedDocument {
   author?: string;
   translator?: string;
   attributions?: string[];
+  notes?: string[];
   language?: string;
   recoveredWords?: number;
   reviewedParagraphs?: number;
@@ -136,5 +139,5 @@ export type AnalysisView = {
 };
 
 export function candidateKey(item: DocumentCandidate) {
-  return `${item.sentenceId}:${item.lemma}`;
+  return item.selectionId ?? `${item.sentenceId}:${item.lemma}`;
 }

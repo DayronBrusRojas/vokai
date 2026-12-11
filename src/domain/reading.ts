@@ -1,0 +1,180 @@
+import { z } from "zod";
+import type { AccessState, AnalysisStage } from "./document.ts";
+import { normalizePassage, vocabularySentences } from "./stages.ts";
+import { citeStudyExcerpt } from "./study-evidence.ts";
+
+export const maxReadingCharacters = 500_000;
+export const maxReadingFileBytes = 8_000_000;
+
+export type ReadingChapter = { title: string; paragraphs: string[] };
+export type ReadingMetadata = {
+  coverage: AccessState;
+  recoveredWords: number;
+  words: number;
+  uniqueWords: number;
+  paragraphs: number;
+  sentences: number;
+  excludedBlocks: number;
+  credits: string[];
+  notes?: string[];
+  warnings: string[];
+};
+
+export type ReadingPosition = {
+  chapter: number;
+  paragraph: number;
+  offset: number;
+  fraction: number;
+  version: number;
+  activeMs?: number;
+};
+export type ReadingSummary = {
+  id: string;
+  title: string;
+  author: string | null;
+  sourceUrl: string | null;
+  format: string;
+  stage?: AnalysisStage;
+  error?: string;
+  createdAt: string;
+  lastReadAt: string | null;
+  metadata?: ReadingMetadata;
+  position: ReadingPosition;
+  deckId: string | null;
+  consulted: number;
+  unclassified?: number;
+  known: number;
+  saved: number;
+  generated: number;
+  activeMs: number;
+};
+export type ReadingView = ReadingSummary & {
+  chapters: { title: string; count: number }[];
+  chapter?: ReadingChapter;
+  terms: ReadingTerm[];
+};
+
+export const resolutionSchema = z.object({
+  lemma: z.string().trim().min(1).max(100),
+  partOfSpeech: z.enum([
+    "noun",
+    "verb",
+    "adjective",
+    "adverb",
+    "phrase",
+    "other",
+  ]),
+  meaning: z.string().trim().min(1).max(140),
+  gloss: z.string().trim().min(1).max(220),
+  translation: z.string().trim().min(1).max(520),
+  otherMeanings: z.array(z.string().trim().min(1).max(100)).max(3),
+  expression: z.string().trim().max(90).optional(),
+});
+export type ReaderResolution = z.infer<typeof resolutionSchema>;
+export type ReadingTerm = {
+  id: string;
+  chapter: number;
+  paragraph: number;
+  start: number;
+  end: number;
+  form: string;
+  quote: string;
+  offset: number;
+  resolution?: ReaderResolution;
+  ipa?: string;
+  status: "consulted" | "known" | "saved" | "learning" | "learned";
+  meaning?: string;
+  audio?: boolean;
+  cached?: boolean;
+};
+
+export const locationSchema = z.object({
+  chapter: z.number().int().min(0),
+  paragraph: z.number().int().min(0),
+  start: z.number().int().min(0),
+  end: z.number().int().min(1),
+});
+export type ReadingLocation = z.infer<typeof locationSchema>;
+
+export function readingWords(text: string) {
+  return Array.from(
+    text.matchAll(/\p{L}[\p{L}\p{M}]*(?:[’'-][\p{L}\p{M}]+)*/gu),
+    (match) => ({
+      text: match[0],
+      start: match.index,
+      end: match.index + match[0].length,
+    }),
+  );
+}
+
+export function readingCitation(text: string, start: number, end: number) {
+  if (start >= end || end > text.length || end - start > 90) return;
+  const form = text.slice(start, end);
+  const words = readingWords(form);
+  if (
+    !words.length ||
+    words.length > 8 ||
+    words[0].start !== 0 ||
+    words.at(-1)?.end !== form.length ||
+    !/^[\p{L}\p{M}’'\- ]+$/u.test(form)
+  )
+    return;
+  if (
+    /[\p{L}\p{M}]/u.test(text[start - 1] ?? "") ||
+    /[\p{L}\p{M}]/u.test(text[end] ?? "")
+  )
+    return;
+  if (text.length > 60_000) return;
+  const sentence = vocabularySentences(normalizePassage(text)).find(
+    (item) => item.start <= start && item.start + item.text.length >= end,
+  );
+  if (!sentence) return;
+  const excerpt = citeStudyExcerpt(
+    sentence,
+    form,
+    sentence,
+    start - sentence.start,
+  );
+  return { form, quote: excerpt.text, offset: excerpt.start };
+}
+
+export function lemmaKey(text: string) {
+  return text.toLowerCase().normalize("NFC").replaceAll("’", "'").trim();
+}
+
+export function readerSense(
+  resolution: Pick<ReaderResolution, "lemma" | "partOfSpeech" | "meaning">,
+) {
+  return [
+    lemmaKey(resolution.lemma),
+    resolution.partOfSpeech,
+    resolution.meaning
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim(),
+  ].join(":");
+}
+
+export function readingMetadata(
+  chapters: ReadingChapter[],
+  fields: Partial<ReadingMetadata> = {},
+): ReadingMetadata {
+  const paragraphs = chapters.flatMap((chapter) => chapter.paragraphs);
+  const words = paragraphs.flatMap(readingWords);
+  const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
+  return {
+    coverage: "SUCCESS",
+    recoveredWords: words.length,
+    words: words.length,
+    uniqueWords: new Set(words.map(({ text }) => lemmaKey(text))).size,
+    paragraphs: paragraphs.length,
+    sentences: paragraphs.reduce(
+      (total, p) => total + [...segmenter.segment(p)].length,
+      0,
+    ),
+    excludedBlocks: 0,
+    credits: [],
+    warnings: [],
+    ...fields,
+  };
+}

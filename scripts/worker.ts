@@ -27,6 +27,7 @@ import {
   writeAnalysis,
 } from "../src/storage/analysis.ts";
 import { analyzeUrl, emptyAnalysis } from "../src/workflow/analyze.ts";
+import { getKnownReadingSenses } from "../src/storage/readings.ts";
 
 const controller = new AbortController();
 process.once("SIGINT", () => controller.abort());
@@ -57,7 +58,19 @@ try {
             AbortSignal.any([controller.signal, timeout]),
             await pilotLanguageModel(analysis.owner_id, {
               analysisId: analysis.id,
+              operation:
+                analysis.purpose === "reader"
+                  ? "reading_import"
+                  : "automatic_analysis",
+            }).catch((error) => {
+              if (
+                analysis.purpose === "reader" &&
+                error instanceof AgentFailure
+              )
+                return undefined;
+              throw error;
             }),
+            analysis.purpose,
           );
           await writeAnalysis(analysis, "done", result);
           console.log(
@@ -103,6 +116,7 @@ try {
     try {
       const languageModel = await pilotLanguageModel(job.ownerId, {
         jobId: job.id,
+        operation: job.plan?.reading ? "reader_deck" : "automatic_deck",
       });
       const result = await generateDeck(
         job.input,
@@ -118,6 +132,9 @@ try {
             ? (await getDeck(job.ownerId, job.targetDeckId))?.cards
             : undefined,
           existingCards: job.existingCards,
+          knownReadingSenses: job.plan?.reading
+            ? undefined
+            : await getKnownReadingSenses(job.ownerId),
           previousMetrics: job.previousMetrics,
           retryCandidates: job.retryCandidates,
           plan: job.plan,

@@ -1,0 +1,1257 @@
+"use client";
+
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type MouseEvent,
+} from "react";
+import { analysisStages } from "../../src/domain/document";
+import {
+  maxReadingCharacters,
+  readingWords,
+  type ReadingLocation,
+  type ReadingSummary,
+  type ReadingTerm,
+  type ReadingView,
+} from "../../src/domain/reading";
+import { preliminaryGloss } from "../../src/domain/reader-lexicon";
+import type { DeckSummary } from "../../src/domain/decks";
+import { loadAudioSettings } from "./maze-options";
+
+type ReadingMode = "url" | "text" | "file";
+const locationKey = (location: ReadingLocation) =>
+  `${location.chapter}:${location.paragraph}:${location.start}:${location.end}`;
+const termKey = (term: ReadingTerm) => locationKey(term);
+const labels = {
+  consulted: "Consultada",
+  known: "Conocida",
+  saved: "Guardada",
+  learning: "Aprendiendo",
+  learned: "Aprendida",
+} as const;
+const part = {
+  noun: "Sustantivo",
+  verb: "Verbo",
+  adjective: "Adjetivo",
+  adverb: "Adverbio",
+  phrase: "Expresión",
+  other: "Otro",
+} as const;
+const readingStages = {
+  ...analysisStages,
+  classifying: "Limpiando elementos ajenos",
+  language: "Organizando párrafos",
+  preview: "Preparando el lector",
+};
+
+async function api<T>(
+  path: string,
+  body?: object | FormData,
+  method = "POST",
+): Promise<T> {
+  const response = await fetch(path, {
+    cache: "no-store",
+    ...(body
+      ? {
+          method,
+          body: body instanceof FormData ? body : JSON.stringify(body),
+          headers:
+            body instanceof FormData
+              ? undefined
+              : { "Content-Type": "application/json" },
+        }
+      : {}),
+  });
+  const data = await response.json();
+  if (!response.ok)
+    throw new Error(data.error || "La lectura no está disponible.");
+  return data;
+}
+
+function useReadingList(openId = "") {
+  const [items, setItems] = useState<ReadingSummary[]>();
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (openId) return;
+    let active = true;
+    void api<ReadingSummary[]>("/api/readings")
+      .then((r) => {
+        if (active) setItems(r);
+      })
+      .catch((e) => {
+        if (active) setError(e.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [openId]);
+  return { items, error };
+}
+
+export function ReadingStatistics() {
+  const { items, error } = useReadingList();
+  return (
+    <section className="panel reading-stats">
+      <h2>Lectura y vocabulario</h2>
+      {error && <p role="alert">{error}</p>}
+      {items
+        ?.filter((r) => r.metadata)
+        .map((r) => (
+          <details key={r.id}>
+            <summary>{r.title}</summary>
+            <dl className="learning-metrics">
+              <div>
+                <dt>Ocurrencias</dt>
+                <dd>{r.metadata?.words}</dd>
+              </div>
+              <div>
+                <dt>Formas diferentes</dt>
+                <dd>{r.metadata?.uniqueWords}</dd>
+              </div>
+              <div>
+                <dt>Consultas resueltas por ubicación</dt>
+                <dd>{r.consulted}</dd>
+              </div>
+              <div>
+                <dt>Sentidos conocidos</dt>
+                <dd>{r.known}</dd>
+              </div>
+              <div>
+                <dt>Sentidos guardados</dt>
+                <dd>{r.saved}</dd>
+              </div>
+              <div>
+                <dt>Ocurrencias sin clasificar</dt>
+                <dd>{r.unclassified}</dd>
+              </div>
+              <div>
+                <dt>Progreso de lectura</dt>
+                <dd>{Math.round(r.position.fraction * 100)} %</dd>
+              </div>
+              <div>
+                <dt>Tiempo con actividad</dt>
+                <dd>{Math.round(r.activeMs / 60000)} min</dd>
+              </div>
+              <div>
+                <dt>Tarjetas de esta lectura</dt>
+                <dd>{r.generated}</dd>
+              </div>
+            </dl>
+          </details>
+        ))}
+      {items && !items.some((r) => r.metadata) && (
+        <p className="muted">
+          Tus lecturas aparecerán aquí después de importarlas.
+        </p>
+      )}
+    </section>
+  );
+}
+
+export function ReadingWorkspace({
+  urlEnabled,
+  initialImport,
+  decks,
+  onDeck,
+}: {
+  urlEnabled: boolean;
+  initialImport?: boolean;
+  decks: DeckSummary[];
+  onDeck: (id: string) => void;
+}) {
+  const [importing, setImporting] = useState(Boolean(initialImport));
+  const [mode, setMode] = useState<ReadingMode>(urlEnabled ? "url" : "text");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [id, setId] = useState("");
+  const [chapter, setChapter] = useState<number>();
+  const [view, setView] = useState<ReadingView>();
+  const options = useReadingList(id);
+  useEffect(() => {
+    if (!id) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function read() {
+      try {
+        const detail = await api<ReadingView>(
+          `/api/readings/${id}${chapter === undefined ? "" : `?chapter=${chapter}`}`,
+        );
+        if (!active) return;
+        setView(detail);
+        if (detail.stage && detail.stage !== "done")
+          timer = setTimeout(() => void read(), 900);
+      } catch (e) {
+        if (active) setError((e as Error).message);
+      }
+    }
+    void read();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [id, chapter]);
+
+  function open(reading: string) {
+    setChapter(undefined);
+    setView(undefined);
+    setId(reading);
+    setError("");
+    setImporting(false);
+  }
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    const data = new FormData(event.currentTarget);
+    try {
+      const result = await api<{ id: string }>(
+        "/api/readings",
+        mode === "file"
+          ? data
+          : {
+              kind: mode,
+              url: data.get("url"),
+              title: data.get("title"),
+              text: data.get("text"),
+            },
+      );
+      open(result.id);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (id) {
+    const ready = view?.chapter;
+    if (ready && view)
+      return (
+        <ReadingPage
+          key={`${id}:${chapter ?? view.position.chapter}`}
+          reading={view}
+          chapter={chapter ?? view.position.chapter}
+          decks={decks}
+          onChapter={(number) => {
+            setView(undefined);
+            setChapter(number);
+            window.scrollTo(0, 0);
+          }}
+          onBack={() => {
+            setId("");
+            setView(undefined);
+            setImporting(false);
+          }}
+          onDeck={onDeck}
+        />
+      );
+    return (
+      <section className="reading-library">
+        <button
+          className="secondary"
+          onClick={() => {
+            setId("");
+            setError("");
+          }}
+        >
+          Volver a lecturas
+        </button>
+        <h1>{view?.title || "Preparando la lectura"}</h1>
+        {error || view?.error ? (
+          <>
+            <p className="alert" role="alert">
+              {error || view?.error}
+            </p>
+            <button
+              className="primary"
+              onClick={() => {
+                setId("");
+                setError("");
+                setImporting(true);
+                setMode("text");
+              }}
+            >
+              Pegar el texto
+            </button>
+          </>
+        ) : (
+          <>
+            <p role="status">
+              {view?.stage ? readingStages[view.stage] : "Abriendo la lectura…"}
+            </p>
+            <progress aria-label="Progreso de la importación" />
+          </>
+        )}
+      </section>
+    );
+  }
+  return (
+    <section className="reading-library">
+      <header className="reading-library-head">
+        <div>
+          <p className="eyebrow">Read. Discover. Remember.</p>
+          <h1>Lecturas</h1>
+          <p className="muted">
+            Lee en inglés y guarda el vocabulario que quieras recordar.
+          </p>
+        </div>
+        {!importing && (
+          <button className="primary" onClick={() => setImporting(true)}>
+            Importar lectura
+          </button>
+        )}
+      </header>
+      {importing && (
+        <form className="panel form reader-import" onSubmit={submit}>
+          <h2>Importar lectura</h2>
+          <div className="learning-actions" aria-label="Formato de importación">
+            {(
+              (urlEnabled
+                ? ["url", "text", "file"]
+                : ["text", "file"]) as ReadingMode[]
+            ).map((option) => (
+              <button
+                type="button"
+                className="secondary"
+                aria-pressed={mode === option}
+                key={option}
+                onClick={() => {
+                  setMode(option);
+                  setError("");
+                }}
+              >
+                {
+                  { url: "Página web", text: "Texto pegado", file: "Archivo" }[
+                    option
+                  ]
+                }
+              </button>
+            ))}
+          </div>
+          {mode === "url" ? (
+            <label>
+              URL de la lectura
+              <input name="url" type="url" placeholder="https://…" required />
+            </label>
+          ) : (
+            <>
+              <label>
+                Título {mode === "file" && "(opcional)"}
+                <input
+                  name="title"
+                  maxLength={200}
+                  required={mode === "text"}
+                />
+              </label>
+              {mode === "text" ? (
+                <label>
+                  Texto original
+                  <textarea
+                    name="text"
+                    rows={7}
+                    minLength={20}
+                    maxLength={maxReadingCharacters}
+                    required
+                  />
+                </label>
+              ) : (
+                <label>
+                  EPUB, PDF con texto, DOCX o TXT
+                  <input
+                    name="file"
+                    type="file"
+                    accept=".epub,.pdf,.docx,.txt"
+                    required
+                  />
+                  <small>Hasta 8 MB.</small>
+                </label>
+              )}
+            </>
+          )}
+          {error && (
+            <p className="alert" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="learning-actions">
+            <button className="primary" disabled={busy}>
+              {busy ? "Importando…" : "Abrir en el lector"}
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => setImporting(false)}
+            >
+              Cerrar
+            </button>
+          </div>
+        </form>
+      )}
+      {options.error && (
+        <p className="alert" role="alert">
+          {options.error}
+        </p>
+      )}
+      {options.items?.length ? (
+        <ul className="reading-list">
+          {options.items.map((r) => (
+            <li key={r.id}>
+              <button
+                type="button"
+                className="reading-list-button"
+                onClick={() => open(r.id)}
+              >
+                <strong>{r.title}</strong>
+                <small>
+                  {r.author ? `${r.author} · ` : ""}
+                  {r.metadata
+                    ? `${r.metadata.words.toLocaleString("es")} palabras · ${Math.round(r.position.fraction * 100)} % leído`
+                    : r.error
+                      ? "Importación no disponible"
+                      : "Importación en curso"}
+                </small>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        !importing && (
+          <p className="muted">
+            {options.items ? "Aún no hay lecturas." : "Cargando lecturas…"}
+          </p>
+        )
+      )}
+    </section>
+  );
+}
+
+type Panel = {
+  where: ReadingLocation;
+  form: string;
+  rect: DOMRect;
+  term?: ReadingTerm;
+  error?: string;
+  busy: boolean;
+};
+const readerSettings = { font: 21, spacing: 1.75, highlights: true };
+
+function ReadingPage({
+  reading,
+  chapter,
+  decks,
+  onChapter,
+  onBack,
+  onDeck,
+}: {
+  reading: ReadingView;
+  chapter: number;
+  decks: DeckSummary[];
+  onChapter: (n: number) => void;
+  onBack: () => void;
+  onDeck: (id: string) => void;
+}) {
+  const [settings, setSettings] = useState(() => {
+    try {
+      return {
+        ...readerSettings,
+        ...JSON.parse(localStorage.getItem("vokai-reader-settings") ?? "{}"),
+      } as typeof readerSettings;
+    } catch {
+      return readerSettings;
+    }
+  });
+  const [focus, setFocus] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showWords, setShowWords] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
+  const [terms, setTerms] = useState(reading.terms);
+  const saved = terms.filter(
+    (t) => t.status === "saved" || t.status === "learning",
+  );
+  const [target, setTarget] = useState(reading.deckId ?? "");
+  const [panel, setPanel] = useState<Panel>();
+  const [notice, setNotice] = useState("");
+  const [preparing, setPreparing] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [progress, setProgress] = useState(reading.position.fraction);
+  const article = useRef<HTMLElement>(null);
+  const lookupVersion = useRef(0);
+  const requestId = useRef("");
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const cache = useRef(new Map<string, ReadingTerm>());
+  const anchor = useRef<ReadingLocation>(null);
+  const endpoint = `/api/readings/${reading.id}`;
+  const vocabulary = `${endpoint}/vocabulary`;
+  const before = reading.chapters
+    .slice(0, chapter)
+    .reduce((sum, c) => sum + c.count, 0);
+  const total = reading.chapters.reduce((sum, c) => sum + c.count, 0);
+  const paragraphs = reading.chapter!.paragraphs;
+
+  const close = useCallback(() => {
+    lookupVersion.current++;
+    audio.current?.pause();
+    setPanel(undefined);
+  }, []);
+  useEffect(() => {
+    const keyboard = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    window.addEventListener("keydown", keyboard);
+    return () => window.removeEventListener("keydown", keyboard);
+  }, [close]);
+
+  useEffect(() => {
+    const root = article.current;
+    if (!root) return;
+    const initial =
+      reading.position.chapter === chapter ? reading.position.paragraph : 0;
+    const initialOffset =
+      reading.position.chapter === chapter ? reading.position.offset : 0;
+    const start = root.querySelector<HTMLElement>(
+      `[data-paragraph="${initial}"]`,
+    );
+    const raf = requestAnimationFrame(() => {
+      if (!initial && !initialOffset) return;
+      const token = initialOffset
+        ? [
+            ...(start?.querySelectorAll<HTMLElement>("button[data-start]") ??
+              []),
+          ].findLast((node) => Number(node.dataset.start) <= initialOffset)
+        : undefined;
+      (token ?? start)?.scrollIntoView({ block: "start" });
+    });
+    let timer: ReturnType<typeof setTimeout>;
+    let version = Math.max(Date.now(), reading.position.version);
+    let lastEvent = 0;
+    let lastSave = 0;
+    let previous = "";
+    function persist(flush = false) {
+      if (!root || (!lastEvent && !flush)) return;
+      const visible = [
+        ...root.querySelectorAll<HTMLElement>("[data-paragraph]"),
+      ];
+      const reachedEnd =
+        window.scrollY + window.innerHeight >=
+        document.documentElement.scrollHeight - 12;
+      const paragraph =
+        (reachedEnd
+          ? visible.at(-1)
+          : visible.find((el) => el.getBoundingClientRect().bottom > 145)) ??
+        visible.at(-1);
+      if (!paragraph) return;
+      const number = Number(paragraph.dataset.paragraph);
+      const word = [
+        ...paragraph.querySelectorAll<HTMLElement>("button[data-start]"),
+      ].find((el) => el.getBoundingClientRect().bottom > 145);
+      const offset = Number(word?.dataset.start ?? 0);
+      const fraction = Math.min(
+        1,
+        (before +
+          number +
+          (reachedEnd
+            ? 1
+            : offset / Math.max(1, paragraph.textContent?.length ?? 1))) /
+          Math.max(1, total),
+      );
+      if (!flush) setProgress(fraction);
+      const key = `${number}:${offset}:${fraction}`;
+      if (previous === key) return;
+      previous = key;
+      const now = Date.now();
+      const activeMs =
+        lastSave && lastEvent && now - lastEvent < 60000 && !document.hidden
+          ? Math.min(60000, now - lastSave)
+          : 0;
+      lastSave = now;
+      version = Math.max(now, version + 1);
+      void fetch(endpoint, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chapter,
+          paragraph: number,
+          offset,
+          fraction,
+          version,
+          activeMs,
+        }),
+        keepalive: true,
+      }).catch(() => {
+        previous = "";
+      });
+    }
+    const onScroll = () => {
+      lastEvent = Date.now();
+      clearTimeout(timer);
+      timer = setTimeout(() => persist(), 500);
+    };
+    const onHide = () => {
+      if (lastEvent) persist(true);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("pagehide", onHide);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("pagehide", onHide);
+      onHide();
+      audio.current?.pause();
+    };
+  }, [
+    before,
+    chapter,
+    endpoint,
+    reading.position.chapter,
+    reading.position.offset,
+    reading.position.paragraph,
+    reading.position.version,
+    total,
+  ]);
+
+  async function lookup(where: ReadingLocation, form: string, rect: DOMRect) {
+    const version = ++lookupVersion.current;
+    const key = locationKey(where);
+    const found = cache.current.get(key);
+    if (found) {
+      setPanel({ where, form, rect, busy: false, term: found });
+      return;
+    }
+    setPanel({ where, form, rect, busy: true });
+    try {
+      for (let i = 0; i < 30; i++) {
+        const data = await api<ReadingTerm | { pending: true }>(vocabulary, {
+          action: "lookup",
+          ...where,
+        });
+        if (version !== lookupVersion.current) return;
+        if ("id" in data) {
+          cache.current.set(key, data);
+          setPanel({ where, form, rect, busy: false, term: data });
+          return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 750));
+      }
+      throw new Error(
+        "La consulta sigue en curso. Puedes reabrirla en un momento.",
+      );
+    } catch (e) {
+      if (version === lookupVersion.current)
+        setPanel({
+          where,
+          form,
+          rect,
+          busy: false,
+          error: (e as Error).message,
+        });
+    }
+  }
+
+  function select(
+    event: MouseEvent<HTMLButtonElement>,
+    p: number,
+    word: ReturnType<typeof readingWords>[number],
+  ) {
+    if (window.getSelection()?.toString().trim()) return;
+    const last = anchor.current;
+    const here = { chapter, paragraph: p, start: word.start, end: word.end };
+    const where =
+      event.shiftKey && last?.paragraph === p
+        ? {
+            ...here,
+            start: Math.min(last.start, word.start),
+            end: Math.max(last.end, word.end),
+          }
+        : here;
+    anchor.current = here;
+    void lookup(
+      where,
+      paragraphs[p].slice(where.start, where.end),
+      event.currentTarget.getBoundingClientRect(),
+    );
+  }
+
+  function selectedText() {
+    const selection = window.getSelection();
+    if (!selection || selection.isCollapsed || !selection.rangeCount) return;
+    const range = selection.getRangeAt(0);
+    const start =
+      range.startContainer.parentElement?.closest<HTMLElement>(
+        "[data-paragraph]",
+      );
+    const end =
+      range.endContainer.parentElement?.closest<HTMLElement>(
+        "[data-paragraph]",
+      );
+    if (!start || start !== end || !selection.toString().trim()) return;
+    const startRange = new Range();
+    startRange.selectNodeContents(start);
+    startRange.setEnd(range.startContainer, range.startOffset);
+    const startIndex = startRange.toString().length;
+    const selected = selection.toString();
+    const p = Number(start.dataset.paragraph);
+    const words = readingWords(paragraphs[p]).filter(
+      (w) => w.end > startIndex && w.start < startIndex + selected.length,
+    );
+    if (!words.length || words.length > 8) return;
+    const where = {
+      chapter,
+      paragraph: p,
+      start: words[0].start,
+      end: words.at(-1)!.end,
+    };
+    const rect = range.getBoundingClientRect();
+    selection.removeAllRanges();
+    void lookup(where, paragraphs[p].slice(where.start, where.end), rect);
+  }
+
+  async function termAction(
+    term: ReadingTerm,
+    action: "save" | "known" | "remove",
+    meaning?: string,
+  ) {
+    setNotice("");
+    try {
+      const updated = await api<ReadingTerm>(vocabulary, {
+        action,
+        termId: term.id,
+        meaning,
+      });
+      cache.current.set(termKey(updated), updated);
+      setTerms((current) => [
+        ...current.filter((t) => t.id !== updated.id),
+        updated,
+      ]);
+      setPanel((current) =>
+        current?.term?.id === updated.id
+          ? { ...current, term: updated }
+          : current,
+      );
+      setNotice(
+        action === "save"
+          ? "Guardado en Mi vocabulario."
+          : action === "known"
+            ? "Marcada como conocida."
+            : "Retirado de Mi vocabulario.",
+      );
+    } catch (e) {
+      setNotice((e as Error).message);
+    }
+  }
+
+  async function pronounce(term: ReadingTerm) {
+    audio.current?.pause();
+    setSpeaking(true);
+    try {
+      const result = await api<{ url: string }>(vocabulary, {
+        action: "audio",
+        termId: term.id,
+      });
+      if (!audio.current) audio.current = new Audio();
+      audio.current.src = result.url;
+      await audio.current.play();
+    } catch (e) {
+      setNotice((e as Error).message);
+    } finally {
+      setSpeaking(false);
+    }
+  }
+
+  async function prepare() {
+    setPreparing(true);
+    setNotice("");
+    requestId.current ||= crypto.randomUUID();
+    try {
+      const result = await api<{ id: string }>(vocabulary, {
+        action: "prepare",
+        requestId: requestId.current,
+        target: target || null,
+        voice: loadAudioSettings().voice,
+      });
+      onDeck(result.id);
+    } catch (e) {
+      setNotice((e as Error).message);
+    } finally {
+      setPreparing(false);
+    }
+  }
+
+  function setting<K extends keyof typeof readerSettings>(
+    key: K,
+    value: (typeof readerSettings)[K],
+  ) {
+    const next = { ...settings, [key]: value };
+    setSettings(next);
+    try {
+      localStorage.setItem("vokai-reader-settings", JSON.stringify(next));
+    } catch {
+      /* optional preference */
+    }
+  }
+  const byParagraph = Map.groupBy(
+    terms.filter((t) => t.chapter === chapter),
+    (t) => t.paragraph,
+  );
+  return (
+    <div className={`reader${focus ? " reader-focus" : ""}`}>
+      <header className="reader-tools">
+        <div className="reader-tools-row">
+          <button className="secondary compact" onClick={onBack}>
+            ← Lecturas
+          </button>
+          {!focus && (
+            <>
+              <button
+                className="secondary compact"
+                aria-expanded={showWords}
+                onClick={() => setShowWords(!showWords)}
+              >
+                Mi vocabulario{saved.length ? ` · ${saved.length}` : ""}
+              </button>
+              <button
+                className="secondary compact"
+                aria-expanded={showSettings}
+                onClick={() => setShowSettings(!showSettings)}
+              >
+                Lectura
+              </button>
+            </>
+          )}
+          <button
+            className="secondary compact"
+            aria-pressed={focus}
+            onClick={() => {
+              setFocus(!focus);
+              setShowSettings(false);
+              setShowWords(false);
+            }}
+          >
+            {focus ? "Salir de concentración" : "Concentración"}
+          </button>
+        </div>
+        <div className="reader-progress">
+          <progress max={1} value={progress} aria-label="Progreso de lectura" />
+          <span>{Math.round(progress * 100)} %</span>
+        </div>
+      </header>
+      {showSettings && (
+        <section
+          className="reader-preferences panel"
+          aria-label="Preferencias de lectura"
+        >
+          <label>
+            Tamaño de letra{" "}
+            <input
+              type="range"
+              min={17}
+              max={29}
+              value={settings.font}
+              onChange={(e) => setting("font", Number(e.target.value))}
+            />
+          </label>
+          <label>
+            Interlineado
+            <select
+              value={settings.spacing}
+              onChange={(e) => setting("spacing", Number(e.target.value))}
+            >
+              <option value={1.5}>Compacto</option>
+              <option value={1.75}>Normal</option>
+              <option value={2}>Amplio</option>
+            </select>
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={settings.highlights}
+              onChange={(e) => setting("highlights", e.target.checked)}
+            />{" "}
+            Resaltar vocabulario
+          </label>
+        </section>
+      )}
+      <div className="reader-layout">
+        <section
+          className="reader-page"
+          aria-label="Texto original en inglés"
+          ref={article}
+        >
+          <header className="reader-chapter-head">
+            <p className="eyebrow">
+              {reading.chapters.length > 1
+                ? `CAPÍTULO ${chapter + 1} DE ${reading.chapters.length}`
+                : "LECTURA EN INGLÉS"}
+            </p>
+            <h1>{reading.chapter?.title || reading.title}</h1>
+            {reading.author && <p className="muted">{reading.author}</p>}
+            {!focus && (
+              <button
+                className="link"
+                type="button"
+                aria-expanded={showDetails}
+                onClick={() => setShowDetails(!showDetails)}
+              >
+                Datos de la lectura
+              </button>
+            )}
+          </header>
+          {showDetails && reading.metadata && (
+            <section className="panel reader-metadata">
+              <strong>
+                {reading.metadata.coverage === "SUCCESS"
+                  ? "Cobertura completa del texto recuperado"
+                  : "Cobertura parcial"}
+              </strong>
+              <p>
+                {reading.metadata.recoveredWords} palabras recuperadas ·{" "}
+                {reading.metadata.words} conservadas ·{" "}
+                {reading.metadata.uniqueWords} formas diferentes
+              </p>
+              <p>
+                {reading.metadata.paragraphs} párrafos ·{" "}
+                {reading.metadata.sentences} oraciones ·{" "}
+                {Math.ceil(reading.metadata.words / 180)} min ·{" "}
+                {reading.metadata.excludedBlocks} bloques excluidos
+              </p>
+              {reading.sourceUrl && (
+                <a href={reading.sourceUrl} target="_blank" rel="noreferrer">
+                  Fuente original ↗
+                </a>
+              )}
+              {[
+                ...reading.metadata.warnings,
+                ...reading.metadata.credits,
+                ...(reading.metadata.notes ?? []),
+              ].map((message, index) => (
+                <p key={index}>{message}</p>
+              ))}
+            </section>
+          )}
+          {reading.chapters.length > 1 && (
+            <label className="reader-chapter-select">
+              Capítulo{" "}
+              <select
+                value={chapter}
+                onChange={(e) => {
+                  close();
+                  onChapter(Number(e.target.value));
+                }}
+              >
+                {reading.chapters.map((c, i) => (
+                  <option key={i} value={i}>
+                    {c.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <div
+            className="reader-prose"
+            lang="en"
+            style={{ fontSize: settings.font, lineHeight: settings.spacing }}
+            onPointerUp={() => window.setTimeout(selectedText, 0)}
+          >
+            {paragraphs.map((p, index) => {
+              const marked = (byParagraph.get(index) ?? []).filter(
+                (term) => term.status !== "consulted",
+              );
+              let offset = 0;
+              return (
+                <p key={index} data-paragraph={index}>
+                  {readingWords(p).map((word, i) => {
+                    const separator = p.slice(offset, word.start);
+                    offset = word.end;
+                    const term = marked.find(
+                      (t) => t.start <= word.start && t.end >= word.end,
+                    );
+                    const status = settings.highlights
+                      ? (term?.status ?? "")
+                      : "";
+                    const selected =
+                      panel?.where.paragraph === index &&
+                      panel.where.start <= word.start &&
+                      panel.where.end >= word.end;
+                    return (
+                      <span key={word.start}>
+                        {separator}
+                        <button
+                          type="button"
+                          tabIndex={i === 0 ? 0 : -1}
+                          className="reader-token"
+                          data-start={word.start}
+                          data-status={status || undefined}
+                          aria-pressed={selected}
+                          onClick={(event) => select(event, index, word)}
+                          onKeyDown={(event) => {
+                            if (
+                              event.key !== "ArrowLeft" &&
+                              event.key !== "ArrowRight"
+                            )
+                              return;
+                            const sibling =
+                              event.key === "ArrowLeft"
+                                ? event.currentTarget.parentElement
+                                    ?.previousElementSibling
+                                : event.currentTarget.parentElement
+                                    ?.nextElementSibling;
+                            sibling?.querySelector("button")?.focus();
+                            event.preventDefault();
+                          }}
+                        >
+                          {word.text}
+                        </button>
+                      </span>
+                    );
+                  })}
+                  {p.slice(offset)}
+                </p>
+              );
+            })}
+          </div>
+          <div className="learning-actions reader-chapter-actions">
+            {chapter > 0 && (
+              <button
+                className="secondary"
+                onClick={() => onChapter(chapter - 1)}
+              >
+                ← Capítulo anterior
+              </button>
+            )}
+            {chapter + 1 < reading.chapters.length && (
+              <button
+                className="secondary"
+                onClick={() => onChapter(chapter + 1)}
+              >
+                Capítulo siguiente →
+              </button>
+            )}
+          </div>
+        </section>
+        {showWords && (
+          <aside className="reader-words panel" aria-label="Mi vocabulario">
+            <div className="reader-panel-head">
+              <h2>Mi vocabulario</h2>
+              <button
+                className="secondary compact"
+                onClick={() => setShowWords(false)}
+              >
+                Cerrar
+              </button>
+            </div>
+            {saved.length ? (
+              <>
+                <ul>
+                  {saved.map((term) => (
+                    <li key={term.id}>
+                      <strong lang="en">
+                        {term.resolution?.lemma ?? term.form}
+                      </strong>
+                      <small>{labels[term.status]}</small>
+                      <form
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          const meaning = String(
+                            new FormData(event.currentTarget).get("meaning") ||
+                              "",
+                          );
+                          void termAction(term, "save", meaning);
+                        }}
+                      >
+                        <label>
+                          Significado
+                          <input
+                            name="meaning"
+                            aria-label={`Significado de ${term.form}`}
+                            defaultValue={
+                              term.meaning ?? term.resolution?.meaning
+                            }
+                            maxLength={140}
+                            required
+                          />
+                        </label>
+                        <div className="learning-actions">
+                          <button className="secondary compact">
+                            Guardar corrección
+                          </button>
+                          <button
+                            type="button"
+                            className="secondary compact"
+                            onClick={() => void termAction(term, "remove")}
+                          >
+                            Quitar
+                          </button>
+                        </div>
+                      </form>
+                      <details>
+                        <summary>Ver contexto</summary>
+                        <p lang="en">{term.quote}</p>
+                      </details>
+                    </li>
+                  ))}
+                </ul>
+                <label>
+                  Mazo de destino
+                  <select
+                    value={target}
+                    onChange={(e) => {
+                      setTarget(e.target.value);
+                      requestId.current = "";
+                    }}
+                  >
+                    <option value="">Crear un mazo</option>
+                    {decks
+                      .filter((d) => d.stage === "completed")
+                      .map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.title}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => void prepare()}
+                  disabled={preparing || saved.length > 100}
+                >
+                  {preparing
+                    ? "Preparando…"
+                    : `Preparar mi mazo (${saved.length})`}
+                </button>
+                {saved.length > 100 && (
+                  <p>Elige hasta 100 sentidos por generación.</p>
+                )}
+              </>
+            ) : (
+              <p className="muted">
+                Selecciona una palabra en la lectura y añádela a tu mazo.
+              </p>
+            )}
+          </aside>
+        )}
+      </div>
+      {notice && (
+        <p className="reader-notice" role="status">
+          {notice}
+        </p>
+      )}
+      {panel && (
+        <aside
+          className="reader-lookup panel"
+          aria-label="Consulta contextual"
+          style={{
+            left: Math.max(
+              14,
+              Math.min(panel.rect.left, window.innerWidth - 390),
+            ),
+            top: Math.max(
+              14,
+              Math.min(panel.rect.bottom + 12, window.innerHeight - 440),
+            ),
+          }}
+        >
+          <div className="reader-panel-head">
+            <h2 lang="en">{panel.term?.resolution?.lemma ?? panel.form}</h2>
+            <button className="secondary compact" onClick={close}>
+              Cerrar
+            </button>
+          </div>
+          {panel.busy && (
+            <>
+              {preliminaryGloss(panel.form) && (
+                <p className="muted">
+                  Glosa preliminar · {preliminaryGloss(panel.form)}
+                </p>
+              )}
+              <p role="status">Buscando el sentido en esta oración…</p>
+            </>
+          )}
+          {panel.error && (
+            <>
+              <p className="alert" role="alert">
+                {panel.error}
+              </p>
+              <button
+                className="secondary"
+                onClick={() => void lookup(panel.where, panel.form, panel.rect)}
+              >
+                Reintentar
+              </button>
+            </>
+          )}
+          {panel.term?.resolution && (
+            <>
+              <p className="reader-term-meta">
+                {panel.term.ipa && (
+                  <span>/{panel.term.ipa.replaceAll("/", "")}/ · </span>
+                )}
+                {part[panel.term.resolution.partOfSpeech]} · {panel.term.form}
+              </p>
+              <p className="reader-meaning">
+                {panel.term.meaning ?? panel.term.resolution.meaning}
+              </p>
+              <p>{panel.term.resolution.translation}</p>
+              {panel.term.resolution.expression && (
+                <button
+                  type="button"
+                  className="secondary compact"
+                  onClick={() => {
+                    const phrase = panel.term!.resolution!.expression!;
+                    const start =
+                      panel.term!.offset + panel.term!.quote.indexOf(phrase);
+                    void lookup(
+                      { ...panel.where, start, end: start + phrase.length },
+                      phrase,
+                      panel.rect,
+                    );
+                  }}
+                >
+                  Consultar «{panel.term.resolution.expression}»
+                </button>
+              )}
+              {panel.term.resolution.otherMeanings.length > 0 && (
+                <details>
+                  <summary>Más significados</summary>
+                  <p>{panel.term.resolution.otherMeanings.join(" · ")}</p>
+                </details>
+              )}
+              <div className="learning-actions">
+                <button
+                  className="secondary compact"
+                  disabled={speaking}
+                  onClick={() => void pronounce(panel.term!)}
+                >
+                  {speaking ? "Preparando audio…" : "Escuchar"}
+                </button>
+                <button
+                  className="primary"
+                  disabled={
+                    panel.term.status === "saved" ||
+                    panel.term.status === "learning"
+                  }
+                  onClick={() => void termAction(panel.term!, "save")}
+                >
+                  {panel.term.status === "saved"
+                    ? "Guardada"
+                    : panel.term.status === "learning"
+                      ? "En estudio"
+                      : "Añadir al mazo"}
+                </button>
+                <button
+                  className="secondary compact"
+                  disabled={panel.term.status === "known"}
+                  onClick={() => void termAction(panel.term!, "known")}
+                >
+                  Marcar como conocida
+                </button>
+              </div>
+            </>
+          )}
+        </aside>
+      )}
+    </div>
+  );
+}

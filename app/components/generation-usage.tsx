@@ -13,15 +13,27 @@ const time = (ms?: number) =>
     : `${number.format(Math.round(ms / 1000))} s`;
 const title = (provider: string) =>
   ({ antigravity: "Antigravity", codex: "OpenAI Codex" })[provider] ?? provider;
+const operations: Record<string, string> = {
+  reading_import: "Importación de lectura",
+  automatic_analysis: "Análisis para generación automática",
+  reader_lookup: "Consulta contextual",
+  reader_deck: "Mazo desde una lectura",
+  automatic_deck: "Generación automática",
+  native_image: "Ilustración del agente",
+  legacy: "Actividad anterior",
+};
 
 function UsageRows({ rows }: { rows: ExecutionReport[] }) {
   return rows.map((row) => (
     <div
       className="usage-record"
-      key={`${row.period ?? "deck"}/${row.provider}/${row.accountId}`}
+      key={`${row.period ?? "deck"}/${row.provider}/${row.accountId}/${row.operation}`}
     >
       <h3>
         {title(row.provider)}
+        {row.operation && operations[row.operation]
+          ? ` · ${operations[row.operation]}`
+          : ""}
         {row.period ? ` · ${row.period}` : ""}
       </h3>
       <p className="muted">
@@ -175,6 +187,14 @@ export function DeckGenerationDetails({ deck }: { deck: DeckSummary }) {
               <div>
                 <dt>Primera tarjeta</dt>
                 <dd>{time(metrics.timeToFirstCardMs)}</dd>
+              </div>
+              <div>
+                <dt>Primer audio</dt>
+                <dd>{time(metrics.timeToFirstAudioMs)}</dd>
+              </div>
+              <div>
+                <dt>Primera imagen válida</dt>
+                <dd>{time(metrics.timeToFirstImageMs)}</dd>
               </div>
               {metrics.linguisticCompletedMs !== undefined && (
                 <div>

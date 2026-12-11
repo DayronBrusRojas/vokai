@@ -16,8 +16,8 @@ export async function trackAgentExecution(
 ) {
   const id = randomUUID();
   await writeDeckCheckpoint(
-    `INSERT INTO vokai_agent_execution(id,owner_id,provider,account_id,analysis_id,job_id,stage,retry)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (id) DO NOTHING`,
+    `INSERT INTO vokai_agent_execution(id,owner_id,provider,account_id,analysis_id,job_id,stage,retry,lookup_id,operation)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (id) DO NOTHING`,
     [
       id,
       owner,
@@ -27,6 +27,8 @@ export async function trackAgentExecution(
       "jobId" in scope ? scope.jobId : null,
       stage,
       retry,
+      "lookupId" in scope ? scope.lookupId : null,
+      scope.operation ?? null,
     ],
   );
   const started = performance.now();
@@ -45,6 +47,7 @@ export async function trackAgentExecution(
 }
 
 const reportFields = `e.provider, e.account_id AS "accountId",
+    coalesce(e.operation,'legacy') AS operation,
     count(*)::int AS executions,
     count(*) FILTER (WHERE retry)::int AS retries,
     count(*) FILTER (WHERE outcome NOT IN ('ok','interrupted','running'))::int AS errors,
@@ -66,7 +69,7 @@ export async function getDeckUsage(owner: string, deckId: string) {
      ) SELECT ${reportFields} FROM vokai_agent_execution e
      WHERE e.owner_id=$1 AND EXISTS (
        SELECT 1 FROM jobs j WHERE j.id=e.job_id OR j.analysis_id=e.analysis_id::text
-     ) GROUP BY e.provider,e.account_id ORDER BY e.provider,e.account_id`,
+     ) GROUP BY e.provider,e.account_id,e.operation ORDER BY e.provider,e.account_id,e.operation`,
     [owner, deckId],
   );
   return rows;
@@ -89,7 +92,7 @@ export async function getAgentHistory(
      FROM vokai_agent_execution e CROSS JOIN periods
      WHERE e.owner_id=$1 AND (e.started_at AT TIME ZONE 'UTC' - $3::int * interval '1 minute')::date > today - $2::int
        AND ($4::uuid IS NULL OR EXISTS (SELECT 1 FROM jobs j WHERE j.id=e.job_id OR j.analysis_id=e.analysis_id::text))
-     GROUP BY e.provider,e.account_id,period ORDER BY period DESC,e.provider,e.account_id`,
+     GROUP BY e.provider,e.account_id,e.operation,period ORDER BY period DESC,e.provider,e.account_id,e.operation`,
     [owner, days, offsetMinutes, deckId ?? null],
   );
   return rows;

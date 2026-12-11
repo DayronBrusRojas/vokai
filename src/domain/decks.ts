@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { cardSchema, requestSchema } from "./contracts.ts";
 import type { DocumentCandidate } from "./document.ts";
+import type { ReaderResolution } from "./reading.ts";
 
 export const maxGeneratedCards = 100;
 export interface GenerationPlan {
@@ -8,6 +9,21 @@ export interface GenerationPlan {
   text: string;
   sourceUrl: string | null;
   candidates: DocumentCandidate[];
+  reading?: {
+    id: string;
+    author?: string;
+    credits: string[];
+    entries: Record<
+      string,
+      {
+        resolution: ReaderResolution;
+        chapter: number;
+        paragraph: number;
+        offset: number;
+        sentenceOffset?: number;
+      }
+    >;
+  };
 }
 
 export const voiceIdSchema = z.enum([
@@ -143,6 +159,14 @@ export const studyCardSchema = cardSchema.and(
       .object({ image: z.boolean(), audio: z.boolean() })
       .optional(),
     generationCandidateKey: z.string().max(100).optional(),
+    readingReference: z
+      .object({
+        id: z.uuid(),
+        chapter: z.number().int().nonnegative(),
+        paragraph: z.number().int().nonnegative(),
+        offset: z.number().int().nonnegative(),
+      })
+      .optional(),
     sourceUrl: z.url().nullable().optional(),
     sourceCredits: z
       .object({
@@ -181,6 +205,8 @@ export interface DeckMetrics {
   timeToFirstCardMs?: number;
   linguisticCompletedMs?: number;
   milestonesMs?: Record<string, number>;
+  timeToFirstAudioMs?: number;
+  timeToFirstImageMs?: number;
   totalMs?: number;
   cardsCompleted: number;
   candidatesSelected?: number;

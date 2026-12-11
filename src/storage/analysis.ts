@@ -15,6 +15,7 @@ interface AnalysisRow {
   stage: AnalysisStage;
   result: AnalyzedDocument | null;
   created_at: Date;
+  purpose: "deck" | "reader";
 }
 
 export async function queueAnalysis(
@@ -22,6 +23,7 @@ export async function queueAnalysis(
   url: string,
   level: DeckInput["level"],
   refresh = false,
+  purpose: "deck" | "reader" = "deck",
 ) {
   const id = randomUUID();
   const pool = database();
@@ -30,47 +32,52 @@ export async function queueAnalysis(
       rows: [saved],
     } = await pool.query<{ id: string }>(
       `SELECT id FROM vokai_document_analysis
-       WHERE owner_id=$1 AND url=$2 AND level=$3 AND stage='done'
+       WHERE owner_id=$1 AND url=$2 AND level=$3 AND stage='done' AND purpose=$4
          AND result->>'state' IN ('SUCCESS', 'PARTIAL_CONTENT')
          AND result ? 'reviewedParagraphs' AND created_at >= now()-interval '24 hours'
        ORDER BY created_at DESC LIMIT 1`,
-      [owner, url, level],
+      [owner, url, level, purpose],
     );
     if (saved) return saved.id;
   }
   const inserted = await pool.query(
-    `INSERT INTO vokai_document_analysis(owner_id,id,url,level)
-     VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id`,
-    [owner, id, url, level],
+    `INSERT INTO vokai_document_analysis(owner_id,id,url,level,purpose)
+     VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id`,
+    [owner, id, url, level, purpose],
   );
   if (inserted.rowCount) return id;
   const {
     rows: [active],
   } = await pool.query<AnalysisRow>(
-    "SELECT id,url,level FROM vokai_document_analysis WHERE owner_id=$1 AND stage<>'done'",
+    "SELECT id,url,level,purpose FROM vokai_document_analysis WHERE owner_id=$1 AND stage<>'done'",
     [owner],
   );
-  return active?.url === url && active.level === level ? active.id : undefined;
+  return active?.url === url &&
+    active.level === level &&
+    active.purpose === purpose
+    ? active.id
+    : undefined;
 }
 
 export async function getAnalysis(
   owner: string,
   id: string,
   includeLibrary = false,
+  purpose: "deck" | "reader" = "deck",
 ): Promise<
   (AnalysisView & { url: string; level: DeckInput["level"] }) | undefined
 > {
   const {
     rows: [row],
   } = await database().query<AnalysisRow>(
-    "SELECT id,url,level,stage,result,created_at FROM vokai_document_analysis WHERE owner_id=$1 AND id=$2",
-    [owner, id],
+    "SELECT id,url,level,stage,result,created_at FROM vokai_document_analysis WHERE owner_id=$1 AND id=$2 AND purpose=$3",
+    [owner, id, purpose],
   );
   let knownLemmas: string[] | undefined;
   if (includeLibrary && row?.result?.candidates.length) {
     const { rows } = await database().query<{ lemma: string }>(
-      `SELECT DISTINCT lower(card->>'lemma') AS lemma
-       FROM vokai_deck d CROSS JOIN LATERAL jsonb_array_elements(d.cards) AS card
+      `SELECT lemma FROM vokai_personal_vocabulary WHERE owner_id=$1 AND status='known' AND lemma=ANY($2::text[])
+       UNION SELECT lower(card->>'lemma') FROM vokai_deck d CROSS JOIN LATERAL jsonb_array_elements(d.cards) AS card
        WHERE d.owner_id=$1 AND d.target_deck_id IS NULL AND lower(card->>'lemma')=ANY($2::text[])`,
       [owner, row.result.candidates.map(({ lemma }) => lemma)],
     );

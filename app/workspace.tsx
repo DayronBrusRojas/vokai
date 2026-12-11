@@ -43,6 +43,7 @@ import {
 } from "./components/icons";
 import { SettingsView } from "./components/settings-view";
 import { StudyView } from "./components/study-view";
+import { ReadingStatistics, ReadingWorkspace } from "./components/readings";
 
 async function request<T>(
   path: string,
@@ -77,6 +78,8 @@ const isTerminalStage = (stage: Stage) =>
 
 type View =
   | "library"
+  | "readings"
+  | "add"
   | "create"
   | "empty"
   | "manual"
@@ -139,7 +142,8 @@ function AnalysisProgress({
 
 const navigation = [
   ["library", "Mazos"],
-  ["create", "Añadir"],
+  ["readings", "Lecturas"],
+  ["add", "Añadir"],
   ["explore", "Explorar"],
   ["stats", "Estadísticas"],
   ["settings", "Ajustes"],
@@ -150,6 +154,7 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
     undefined,
   );
   const [view, setView] = useState<View>("library");
+  const [readingImport, setReadingImport] = useState(false);
   const [library, setLibrary] = useState<DeckSummary[]>([]);
   const [deck, setDeck] = useState<DeckDetail>();
   const [deckId, setDeckId] = useState("");
@@ -462,8 +467,8 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
               const active =
                 view === destination ||
                 (destination === "library" && view === "deck") ||
-                (destination === "create" &&
-                  (view === "empty" || view === "manual"));
+                (destination === "add" &&
+                  (view === "create" || view === "empty" || view === "manual"));
               return (
                 <button
                   type="button"
@@ -474,6 +479,7 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
                     if (destination === "explore") explore(deckId);
                     else {
                       setAddTarget("");
+                      setReadingImport(false);
                       navigate(destination);
                     }
                   }}
@@ -487,6 +493,43 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
       </header>
 
       <main>
+        {view === "add" && (
+          <section className="reading-library">
+            <h1>Añadir</h1>
+            <div className="reading-entry-options">
+              <button
+                className="reading-list-button"
+                onClick={() => navigate("create")}
+              >
+                <strong>Generar un mazo</strong>
+                <small>
+                  Extrae vocabulario de un texto y prepara tarjetas
+                  automáticamente.
+                </small>
+              </button>
+              <button
+                className="reading-list-button"
+                onClick={() => {
+                  setReadingImport(true);
+                  navigate("readings");
+                }}
+              >
+                <strong>Importar una lectura</strong>
+                <small>
+                  Lee en inglés y elige las palabras que quieres estudiar.
+                </small>
+              </button>
+            </div>
+          </section>
+        )}
+        {view === "readings" && (
+          <ReadingWorkspace
+            urlEnabled={urlEnabled}
+            initialImport={readingImport}
+            decks={library}
+            onDeck={openDeck}
+          />
+        )}
         {view === "library" && (
           <>
             <MazoList
@@ -644,6 +687,7 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
                 .filter((item) => !statsDeck || item.id === statsDeck)
                 .reduce((sum, item) => sum + item.due, 0)}
             />
+            <ReadingStatistics />
           </section>
         )}
 
@@ -830,7 +874,7 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
       </main>
 
       <footer hidden={view === "study"}>
-        <span>READ. LEARN. REMEMBER.</span>
+        <span>READ. DISCOVER. REMEMBER.</span>
         <span>Vokai</span>
       </footer>
     </div>

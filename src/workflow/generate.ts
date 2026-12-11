@@ -32,6 +32,7 @@ import type {
   VisionProvider,
 } from "../domain/providers.ts";
 import { normalizePassage, vocabularySentences } from "../domain/stages.ts";
+import { readerSense } from "../domain/reading.ts";
 import { citeStudyExcerpt, targetOffset } from "../domain/study-evidence.ts";
 import { classifyVisualStrategy, resolveVisual } from "../domain/visuals.ts";
 import {
@@ -313,6 +314,7 @@ export interface GenerateHooks {
   imageGenerator?: ImageGenerationProvider;
   vision?: VisionProvider;
   skipAudio?: boolean;
+  knownReadingSenses?: ReadonlySet<string>;
   renderAudio?: typeof renderSpeech;
 }
 
@@ -344,6 +346,7 @@ export async function generateDeck(
   const cards: StudyCard[] = [...existingCards];
   const destination = hooks?.destinationCards ?? [];
   let knownSenses = 0;
+  let skippedKnown = 0;
   const provider = hooks?.languageModel;
   if (!provider) throw new AgentFailure("session");
   const combinedLearning = provider.combinedLearning;
@@ -390,6 +393,8 @@ export async function generateDeck(
     imageMs: hooks?.previousMetrics?.imageMs ?? 0,
     audioMs: hooks?.previousMetrics?.audioMs ?? 0,
     timeToFirstCardMs: hooks?.previousMetrics?.timeToFirstCardMs,
+    timeToFirstAudioMs: hooks?.previousMetrics?.timeToFirstAudioMs,
+    timeToFirstImageMs: hooks?.previousMetrics?.timeToFirstImageMs,
     linguisticCompletedMs: hooks?.previousMetrics?.linguisticCompletedMs,
     milestonesMs: { ...hooks?.previousMetrics?.milestonesMs },
     cardsCompleted: existingCards.length,
@@ -515,10 +520,12 @@ export async function generateDeck(
   const unique = selected
     .flatMap((item) => {
       const sentence = sentences.find((value) => value.id === item.sentenceId);
+      const readingEntry = hooks?.plan?.reading?.entries[candidateKey(item)];
       return sentence && sentence.text.includes(item.form)
         ? [
             {
               ...item,
+              readingEntry,
               sentence,
               excerpt: citeStudyExcerpt(
                 sentence,
@@ -526,6 +533,7 @@ export async function generateDeck(
                 passage.sentences.find(
                   (original) => original.id === sentence.id.split("-")[0],
                 ) ?? sentence,
+                readingEntry?.sentenceOffset,
               ),
             },
           ]
@@ -723,6 +731,7 @@ export async function generateDeck(
               durationMs: stepDurationMs,
             };
             metrics.imagesFound += 1;
+            metrics.timeToFirstImageMs ??= elapsed();
             if (visual.outcome === "generated") {
               visualMetrics.imagesGenerated += 1;
             } else if (visual.outcome === "reused") {
@@ -843,6 +852,7 @@ export async function generateDeck(
           }
         }
         card.audio = audio;
+        if (audio.length) metrics.timeToFirstAudioMs ??= elapsed();
         card.audioStatus =
           audio.length === 3
             ? "ready"
@@ -901,6 +911,13 @@ export async function generateDeck(
           lemma: item.lemma,
           form: item.form,
           sentence: item.excerpt.text,
+          ...(item.readingEntry
+            ? {
+                resolvedMeaning: item.readingEntry.resolution.meaning,
+                resolvedGloss: item.readingEntry.resolution.gloss,
+                resolvedTranslation: item.readingEntry.resolution.translation,
+              }
+            : {}),
           ...(item.excerpt.context ? { context: item.sentence.text } : {}),
           ...(phoneticOptions ? { phoneticOptions } : {}),
         };
@@ -1080,19 +1097,27 @@ export async function generateDeck(
         (typeof translated)[number]
       >();
       for (const item of translationInput) {
+        const saved = batch[item.candidate - 1].readingEntry?.resolution;
         const usable = (entry: (typeof translated)[number]) => {
           const same = (left: string, right: string) =>
             left.trim().toLowerCase() === right.trim().toLowerCase();
           return (
             entry.candidate === item.candidate &&
             !same(entry.spanishExample, item.englishExample) &&
-            !same(entry.spanishOriginal, item.englishOriginal) &&
-            !same(entry.spanishOriginal, entry.spanishMeaning) &&
-            entry.spanishOriginal.trim().split(/\s+/).length >= 3
+            (Boolean(saved) ||
+              (!same(entry.spanishOriginal, item.englishOriginal) &&
+                !same(entry.spanishOriginal, entry.spanishMeaning) &&
+                entry.spanishOriginal.trim().split(/\s+/).length >= 3))
           );
         };
-        const localized =
+        let localized =
           translated.find(usable) ?? (await translate([item])).find(usable);
+        if (localized && saved)
+          localized = {
+            ...localized,
+            spanishMeaning: saved.meaning,
+            spanishOriginal: saved.translation,
+          };
         if (localized) localizedByCandidate.set(item.candidate, localized);
       }
       metrics.translationMs =
@@ -1105,11 +1130,29 @@ export async function generateDeck(
       const resolvedCandidates = new Set<string>();
       for (const entry of acceptedCandidates.values()) {
         const candidate = batch[entry.candidate - 1];
+        if (candidate.readingEntry) {
+          entry.gloss = candidate.readingEntry.resolution.gloss;
+          entry.partOfSpeech = candidate.readingEntry.resolution.partOfSpeech;
+        }
         const localized = localizedByCandidate.get(entry.candidate);
         if (!localized) {
           warnings.push(
             `Traducción descartada por falta de fidelidad para «${candidate.lemma}».`,
           );
+          continue;
+        }
+        if (
+          !candidate.readingEntry &&
+          hooks?.knownReadingSenses?.has(
+            readerSense({
+              lemma: candidate.lemma,
+              partOfSpeech: entry.partOfSpeech,
+              meaning: localized.spanishMeaning,
+            }),
+          )
+        ) {
+          skippedKnown++;
+          resolvedCandidates.add(candidateKey(candidate));
           continue;
         }
 
@@ -1253,6 +1296,20 @@ export async function generateDeck(
                 : "unavailable",
           audioStatus: "unavailable",
           generationCandidateKey: candidateKey(candidate),
+          ...(candidate.readingEntry &&
+            hooks?.plan?.reading && {
+              readingReference: {
+                id: hooks.plan.reading.id,
+                chapter: candidate.readingEntry.chapter,
+                paragraph: candidate.readingEntry.paragraph,
+                offset: candidate.readingEntry.offset,
+              },
+              sourceUrl: source.sourceUrl,
+              sourceCredits: {
+                author: hooks.plan.reading.author,
+                attributions: hooks.plan.reading.credits,
+              },
+            }),
           ...(hooks?.analysis && {
             sourceUrl: source.sourceUrl,
             sourceCredits: {
@@ -1321,7 +1378,7 @@ export async function generateDeck(
         cards.push(...batchCards);
         metrics.cardsCompleted = cards.length;
         metrics.timeToFirstCardMs ??= elapsed();
-        for (const count of [30, 50, 70, 100]) {
+        for (const count of [10, 30, 50, 70, 100]) {
           if (cards.length >= count)
             (metrics.milestonesMs ??= {})[count] ??= elapsed();
         }
@@ -1357,6 +1414,10 @@ export async function generateDeck(
   }
 
   if (!cards.length) {
+    if (skippedKnown)
+      throw new Error(
+        "Los significados validados ya están marcados como conocidos o guardados en el mazo de destino.",
+      );
     if (knownSenses)
       throw new Error(
         "Los significados validados ya están en el mazo de destino.",
@@ -1366,6 +1427,10 @@ export async function generateDeck(
     );
   }
 
+  if (skippedKnown)
+    warnings.push(
+      `Sentidos omitidos por estar marcados como conocidos: ${skippedKnown}.`,
+    );
   const finalProgress = makeProgress(processedCount, totalCandidates);
   await report("saving", finalProgress, cards, source.sourceUrl);
   return {

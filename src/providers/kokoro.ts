@@ -45,16 +45,15 @@ let model: ReturnType<typeof KokoroTTS.from_pretrained> | undefined;
 let queue: Promise<unknown> = Promise.resolve();
 
 export async function loadKokoro() {
-  const cache = join(
-    resolve(process.env.APP_DATA_DIR || "./data/local"),
-    "kokoro",
-  );
-  await mkdir(cache, { recursive: true });
-  env.cacheDir = cache;
-  model ??= KokoroTTS.from_pretrained(modelId, {
-    dtype: "q8",
-    device: "cpu",
-  }).catch((error) => {
+  model ??= (async () => {
+    const cache = join(
+      resolve(process.env.APP_DATA_DIR || "./data/local"),
+      "kokoro",
+    );
+    await mkdir(cache, { recursive: true });
+    env.cacheDir = cache;
+    return KokoroTTS.from_pretrained(modelId, { dtype: "q8", device: "cpu" });
+  })().catch((error) => {
     model = undefined;
     throw error;
   });
