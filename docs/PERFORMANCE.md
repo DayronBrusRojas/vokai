@@ -135,3 +135,11 @@ The two small live samples used the same public chapter, the connected Antigravi
 The first automatic sample was run before automatic source analysis time was included in the generator's milestone clock. The 87 s estimate adds approximately 80 s of extraction and vocabulary selection to the 6.85 s publication milestone. The worker's elapsed job measurement includes all phases. Antigravity recorded 11 vocabulary batches and one enrichment request for this automatic run, each successful. Token counters were unavailable. The browser showed the persisted day activity after review.
 
 The reader's *warehouse* lookup took 9.70 s in the browser and requested Antigravity. After it was saved, the existing example and pronunciation preparation finished before generation. The job associated the saved word WAV with the first card before preparing other clips. From job creation, the reader deck's first card took 1.04 s and media completion took 10.13 s. The attached licensed image took 9.06 s from worker start. [Visual diagnostics](MULTIMEDIA.md#phase-6--images-on-generated-decks)
+
+## Phase 6.1 · Validación editorial
+
+Se capturaron e inspeccionaron las ediciones local y pública en Chromium a 1440, 1920, 820, 390 y 320 px. La inspección corrigió el límite global de altura aplicado a las cubiertas, el campo estrecho a 320 px y la pérdida de Plus Jakarta Sans en el build de producción. La edición pública devolvió HTTP 200 con los recursos acreditados, y la ruta privada devolvió HTTP 404 en producción.
+
+En una medición local del build de producción, el LCP fue de 1,06 s a 1440 px y 0,32 s a 390 px. La imagen principal optimizada transfirió 3.664 y 2.134 bytes, respectivamente. La portada cargó sus propios recursos sin solicitudes a terceros. Las portadas de secciones inferiores se cargan de forma diferida.
+
+La prueba del navegador abrió un género, consultó y guardó *lantern*, reprodujo el audio, reveló la tarjeta, programó el repaso y actualizó el calendario del ejemplo. La demo hizo cero llamadas al agente y cero escrituras. Se comprobó la pausa, la conservación de la URL del formulario y la navegación interna a 1440, 390 y 320 px. Los originales PNG están en `data/local/phase61-evidence/` en el equipo de validación.

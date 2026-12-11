@@ -4,6 +4,8 @@
 
 Vokai convierte novelas, artículos y documentos en material para aprender inglés. Cada tarjeta conserva la frase original y su significado en español, con fonética, audio y un ejemplo de uso. Los repasos se programan según cómo te vaya.
 
+En la portada puedes probar el recorrido con **El pasaje inundado**. Toca una palabra, guárdala, escucha la pronunciación y programa un repaso de ejemplo. La demo funciona durante la visita sin una cuenta conectada. [Dirección editorial y créditos](docs/DESIGN.md#phase-61--biblioteca-de-mundos)
+
 ## Aprender con Vokai
 
 - **Crear un mazo.** Pega un enlace público HTTPS o texto, o sube un TXT, DOCX, EPUB o PDF con texto. Elige tu nivel y hasta 100 tarjetas. Vokai selecciona vocabulario, comprueba las citas y prepara el mazo. Puedes empezar a estudiar en cuanto aparece la primera tarjeta. La revisión manual de candidatos sigue disponible para páginas web.

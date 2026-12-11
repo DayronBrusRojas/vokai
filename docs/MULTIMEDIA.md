@@ -85,3 +85,11 @@ Reader word audio uses the worker's prioritized Kokoro queue. Saving can prepare
 ### Phase 6 · Images on generated decks
 
 The automatic chapter sample published three cards with three pending illustrations and zero image-provider calls. Those cards followed the action or abstract generation route, which still requires an authorized visual provider. The reader sample selected the concrete sense of *warehouse*. It searched ten provider queries, received 13 candidates, rejected three, recorded two provider errors and attached one CC BY-SA 4.0 image. The browser rendered the saved asset on the answer side. This verifies retrieval, persistence and display for a concrete noun in a real generated deck. Native ACP image generation remains unverified. [Consumer-flow measurements](PERFORMANCE.md#phase-6--consumer-flow)
+
+## Phase 6.1 · Comprobación de rutas visuales
+
+Los registros de la muestra automática confirman que *doubtful*, *recover* y el sentido abstracto de *perspective* se asignaron a ilustración. El lector asignó *warehouse* a búsqueda. Ambos recorridos usan el mismo clasificador y la misma resolución de imágenes. La diferencia observada corresponde al sentido de cada palabra y a la disponibilidad de un generador o verificador visual autorizado.
+
+El clasificador daba prioridad a la etiqueta `generate` del modelo incluso para un sustantivo físico reconocido respaldado por su definición. Ahora ese caso conserva la búsqueda documental. La prueba automática de regresión hace que el modelo de prueba sugiera `generate` para *telescope* y comprueba la ruta de búsqueda. Los significados figurados y las acciones conservan su estrategia.
+
+Una prueba pequeña con Wikimedia Commons y Wikipedia recuperó y guardó una foto de un farol Petromax para *lantern* con CC BY-SA 4.0, tras dos llamadas de búsqueda. *Hesitate* quedó pendiente, sin llamadas a búsqueda ni una imagen adjunta. La prueba no requirió solicitudes al agente. Las cinco portadas editoriales y los recursos de la demo se almacenan aparte del motor didáctico.

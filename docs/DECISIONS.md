@@ -38,5 +38,6 @@
 | D33 · 2026-12-11 | Accepted | Prepare sentence translations and exact lexical alignments in the active reading window. A missing alignment falls back to the sentence, with explicit lookup available. Prepare saved senses separately and publish only on confirmation. Share prioritized Kokoro synthesis in the worker and retain compatible disk cache keys. |
 | D34 · 2026-12-11 | Accepted | Make automatic deck preparation the default for explicitly submitted URLs. The worker uses the grounded analysis pipeline and retains source credits in the plan. The optional manual URL review retains D24’s confirmation and D29’s candidate controls. Documents use the existing bounded file extractor. |
 | D35 · 2026-12-11 | Accepted | Report a card as established when its current scheduled review interval reaches at least 21 days. Count this from persisted scheduler state and keep it separate from saved vocabulary and review events. |
+| D36 · 2026-12-11 | Accepted | Use the supplied novel covers in the founder's loopback development preview. Publish a separately credited set of covers with independently verified reuse rights. The public demo reads local assets and uses the existing scheduler with session-only example state. |
 
 See [design](DESIGN.md) for the naming review, [costs](COST_MODEL.md) for candidates, and [workflow](WORKFLOW.md) for implementation details.
