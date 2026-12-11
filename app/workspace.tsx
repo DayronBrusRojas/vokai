@@ -8,15 +8,20 @@ import {
   type Stage,
   type VoiceId,
 } from "../src/domain/decks";
-import { AudioControl } from "./components/audio-player";
 import { CardEditor } from "./components/card-editor";
+import { ActivityCalendar } from "./components/activity-calendar";
+import { MazoDetail, MazoList } from "./components/mazos";
+import {
+  loadStudyOptions,
+  MazoOptions,
+  type StudyOptions,
+} from "./components/maze-options";
+import type { ActivityReport } from "../src/domain/activity";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
   CheckIcon,
-  PlusIcon,
   RefreshIcon,
-  SearchIcon,
   TrashIcon,
 } from "./components/icons";
 import { SettingsView } from "./components/settings-view";
@@ -50,7 +55,24 @@ const errorMessage = (error: unknown) =>
 const isTerminalStage = (stage: Stage) =>
   stage === "completed" || stage === "error";
 
-type View = "library" | "create" | "deck" | "study" | "settings";
+type View =
+  | "library"
+  | "create"
+  | "empty"
+  | "manual"
+  | "deck"
+  | "study"
+  | "explore"
+  | "stats"
+  | "settings";
+
+const navigation = [
+  ["library", "Mazos"],
+  ["create", "Añadir"],
+  ["explore", "Explorar"],
+  ["stats", "Estadísticas"],
+  ["settings", "Ajustes"],
+] as const;
 
 const WORKFLOW_STEPS: { key: Stage; label: string }[] = [
   { key: "extracting", label: "Extrayendo y limpiando el texto" },
@@ -71,6 +93,15 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [statsDeck, setStatsDeck] = useState("");
+  const [addTarget, setAddTarget] = useState("");
+  const [editingCard, setEditingCard] = useState("");
+  const [editingStudy, setEditingStudy] = useState("");
+  const [studySession, setStudySession] = useState<{
+    ids: string[];
+    options: StudyOptions;
+    practice: boolean;
+  }>();
 
   const refreshLibrary = useCallback(async () => {
     try {
@@ -90,7 +121,8 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
   }, []);
 
   useEffect(() => {
-    if (view !== "library") return;
+    if (!["library", "explore", "stats", "create", "manual"].includes(view))
+      return;
     const timer = setTimeout(() => {
       void refreshLibrary();
     }, 0);
@@ -108,7 +140,7 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
   }, [view, hasActiveDeck, refreshLibrary]);
 
   useEffect(() => {
-    if (view !== "deck" || !deckId) return;
+    if ((view !== "deck" && view !== "explore") || !deckId) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     async function tick() {
@@ -144,9 +176,61 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
     setDeck(undefined);
     setDeckId(id);
     if (startStudy) {
-      void refreshDeck(id).then(() => navigate("study"));
+      void refreshDeck(id)
+        .then((result) => startSession(result))
+        .catch((failure) => setError(errorMessage(failure)));
     } else {
       navigate("deck");
+    }
+  }
+
+  async function startSession(selected: DeckDetail, practiceCount?: number) {
+    setBusy(true);
+    try {
+      const options = loadStudyOptions(selected.id);
+      const practice = practiceCount !== undefined;
+      let ids: string[];
+      if (practice) {
+        ids = selected.cards.slice(0, practiceCount).map((card) => card.id);
+      } else {
+        const query = new URLSearchParams({
+          zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          deck: selected.id,
+        });
+        const activity = await request<ActivityReport>(
+          `/api/activity?${query}`,
+        );
+        let newLeft =
+          options.newLimit - (activity.todayActivity?.newCards ?? 0);
+        let reviewLeft =
+          options.reviewLimit -
+          ((activity.todayActivity?.reviews ?? 0) -
+            (activity.todayActivity?.newCards ?? 0));
+        const newIds = new Set(selected.newIds);
+        ids = selected.dueIds.filter((id) =>
+          newIds.has(id) ? newLeft-- > 0 : reviewLeft-- > 0,
+        );
+        if (options.order !== "deck") {
+          const direction = options.order === "new" ? -1 : 1;
+          ids.sort(
+            (a, b) =>
+              direction * (Number(newIds.has(a)) - Number(newIds.has(b))),
+          );
+        }
+        if (!ids.length && selected.due) {
+          setError(
+            "Ya alcanzaste el límite de estudio de hoy. Puedes ajustarlo en Opciones o iniciar una práctica.",
+          );
+          return;
+        }
+      }
+      setEditingStudy("");
+      setStudySession({ ids, options, practice });
+      navigate("study");
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -156,6 +240,7 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
     setError("");
     const fields = new FormData(event.currentTarget);
     const kind = fields.get("sourceKind");
+    const targetDeckId = String(fields.get("targetDeckId") || "");
     const source =
       kind === "url"
         ? { kind: "url", url: fields.get("source") }
@@ -163,7 +248,11 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
     try {
       const result = await request<{ id: string }>("/api/decks", "POST", {
         requestId: crypto.randomUUID(),
-        title: fields.get("title"),
+        title: targetDeckId
+          ? (library.find((item) => item.id === targetDeckId)?.title ??
+            deck?.title)
+          : fields.get("title"),
+        ...(targetDeckId ? { targetDeckId } : {}),
         source,
         level: fields.get("level"),
         maxCards: Number(fields.get("count")),
@@ -176,6 +265,72 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function addManual(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const id = String(fields.get("deckId"));
+    setBusy(true);
+    setError("");
+    try {
+      const result = await request<{ card: { id: string } }>(
+        `/api/decks/${id}`,
+        "PATCH",
+        {
+          action: "manual",
+          card: {
+            id: crypto.randomUUID(),
+            lemma: fields.get("lemma"),
+            originalForm: fields.get("originalForm"),
+            partOfSpeech: fields.get("partOfSpeech"),
+            gloss: fields.get("gloss"),
+            translation: fields.get("translation"),
+            evidence: {
+              text: fields.get("source"),
+              translation: fields.get("sourceTranslation"),
+            },
+            example: {
+              text: fields.get("example"),
+              translation: fields.get("exampleTranslation"),
+            },
+          },
+        },
+      );
+      openDeck(id);
+      setEditingCard(result.card.id);
+      navigate("explore");
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createEmpty(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    setBusy(true);
+    setError("");
+    try {
+      const { id } = await request<{ id: string }>("/api/decks", "POST", {
+        kind: "empty",
+        requestId: crypto.randomUUID(),
+        title: fields.get("title"),
+      });
+      openDeck(id);
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function explore(id: string) {
+    if (id !== deckId) setDeck(undefined);
+    setDeckId(id);
+    setEditingCard("");
+    navigate("explore");
   }
 
   async function retryGeneration() {
@@ -203,7 +358,7 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
 
   return (
     <div className="shell">
-      <header className="header">
+      <header className="header" hidden={view === "study"}>
         <div className="header-inner">
           <button
             type="button"
@@ -218,51 +373,236 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
             </span>
           </button>
           <nav aria-label="Principal">
-            <button
-              type="button"
-              className={
-                view === "library" || view === "deck" || view === "study"
-                  ? "nav-active"
-                  : ""
-              }
-              onClick={() => navigate("library")}
-            >
-              Biblioteca
-            </button>
-            <button
-              type="button"
-              className={view === "settings" ? "nav-active" : ""}
-              onClick={() => navigate("settings")}
-            >
-              Ajustes
-            </button>
+            {navigation.map(([destination, label]) => {
+              const active =
+                view === destination ||
+                (destination === "library" && view === "deck") ||
+                (destination === "create" &&
+                  (view === "empty" || view === "manual"));
+              return (
+                <button
+                  type="button"
+                  key={destination}
+                  className={active ? "nav-active" : ""}
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => {
+                    if (destination === "explore") explore(deckId);
+                    else {
+                      setAddTarget("");
+                      navigate(destination);
+                    }
+                  }}
+                >
+                  {label}
+                </button>
+              );
+            })}
           </nav>
-          <button
-            type="button"
-            className="primary compact icon-btn"
-            onClick={() => navigate("create")}
-          >
-            <PlusIcon size={15} weight="bold" />
-            <span>Nuevo deck</span>
-          </button>
         </div>
       </header>
 
       <main>
         {view === "library" && (
-          <LibraryView
-            library={library}
-            loading={loading}
-            error={error}
-            onOpen={(id) => openDeck(id, false)}
-            onStudy={(id) => openDeck(id, true)}
-            onCreate={() => navigate("create")}
-            onDelete={removeDeck}
-          />
+          <>
+            <MazoList
+              library={library}
+              loading={loading}
+              error={error}
+              onOpen={openDeck}
+              onCreate={() => navigate("empty")}
+              onGenerate={() => {
+                setAddTarget("");
+                navigate("create");
+              }}
+              onManual={() => {
+                setAddTarget("");
+                navigate("manual");
+              }}
+              onDelete={removeDeck}
+              onExplore={explore}
+              onDetails={openDeck}
+            />
+            <ActivityCalendar />
+          </>
+        )}
+
+        {view === "empty" && (
+          <section className="learning-page">
+            <button className="back" onClick={() => navigate("library")}>
+              ← Mazos
+            </button>
+            <h1>Crear mazo</h1>
+            <form className="learning-form" onSubmit={createEmpty}>
+              <label>
+                Nombre
+                <input name="title" maxLength={100} required />
+              </label>
+              {error && (
+                <p className="alert" role="alert">
+                  {error}
+                </p>
+              )}
+              <button className="primary" disabled={busy}>
+                Crear mazo
+              </button>
+            </form>
+          </section>
+        )}
+
+        {view === "manual" && (
+          <section className="learning-page">
+            <button className="back" onClick={() => navigate("library")}>
+              ← Mazos
+            </button>
+            <h1>Añadir tarjeta</h1>
+            <form className="learning-form" onSubmit={addManual}>
+              <label>
+                Mazo
+                <select
+                  name="deckId"
+                  value={addTarget}
+                  onChange={(event) => setAddTarget(event.target.value)}
+                  required
+                >
+                  <option value="">Selecciona un mazo</option>
+                  {library
+                    .filter((item) => item.stage === "completed")
+                    .map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.title}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <label>
+                Lema
+                <input name="lemma" required maxLength={120} />
+              </label>
+              <label>
+                Forma en la oración
+                <input name="originalForm" required maxLength={120} />
+              </label>
+              <label>
+                Categoría gramatical
+                <input name="partOfSpeech" required maxLength={60} />
+              </label>
+              <label>
+                Definición en inglés
+                <input name="gloss" required maxLength={500} />
+              </label>
+              <label>
+                Significado en español
+                <input name="translation" required maxLength={500} />
+              </label>
+              <label>
+                Oración original
+                <textarea name="source" required maxLength={600} rows={2} />
+              </label>
+              <label>
+                Traducción de la oración
+                <textarea
+                  name="sourceTranslation"
+                  required
+                  maxLength={600}
+                  rows={2}
+                />
+              </label>
+              <label>
+                Ejemplo en inglés
+                <textarea name="example" required maxLength={600} rows={2} />
+              </label>
+              <label>
+                Traducción del ejemplo
+                <textarea
+                  name="exampleTranslation"
+                  required
+                  maxLength={600}
+                  rows={2}
+                />
+              </label>
+              {error && (
+                <p className="alert" role="alert">
+                  {error}
+                </p>
+              )}
+              <button className="primary" disabled={busy}>
+                Guardar tarjeta
+              </button>
+            </form>
+          </section>
+        )}
+
+        {view === "stats" && (
+          <section className="learning-page">
+            <h1>Estadísticas</h1>
+            <label className="collection-selector">
+              Mazo
+              <select
+                value={statsDeck}
+                onChange={(event) => setStatsDeck(event.target.value)}
+              >
+                <option value="">Todos los mazos</option>
+                {library
+                  .filter((item) => item.stage === "completed")
+                  .map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.title}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <ActivityCalendar
+              key={statsDeck}
+              detailed
+              deckId={statsDeck}
+              pending={library
+                .filter((item) => !statsDeck || item.id === statsDeck)
+                .reduce((sum, item) => sum + item.due, 0)}
+            />
+          </section>
+        )}
+
+        {view === "explore" && (
+          <section className="learning-page">
+            <h1>Explorar tarjetas</h1>
+            <label className="collection-selector">
+              Mazo
+              <select
+                value={deckId}
+                onChange={(event) => explore(event.target.value)}
+              >
+                <option value="">Selecciona un mazo</option>
+                {library
+                  .filter((item) => item.stage === "completed")
+                  .map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.title}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            {error && (
+              <p className="alert" role="alert">
+                {error}
+              </p>
+            )}
+            {deck?.id === deckId && deck.stage === "completed" && (
+              <DeckView
+                key={deck.id}
+                deck={deck}
+                library={library}
+                initialCardId={editingCard}
+                onRefresh={() => refreshDeck(deck.id)}
+              />
+            )}
+          </section>
         )}
 
         {view === "create" && (
           <CreateForm
+            library={library}
+            targetDeckId={addTarget}
+            onTarget={setAddTarget}
             urlEnabled={urlEnabled}
             busy={busy}
             onSubmit={createDeck}
@@ -281,7 +621,7 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
               onClick={() => navigate("library")}
             >
               <ArrowLeftIcon size={15} />
-              <span>Biblioteca</span>
+              <span>Mazos</span>
             </button>
             {error && (
               <p className="alert" role="alert">
@@ -290,12 +630,49 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
             )}
             {deck ? (
               deck.stage === "completed" ? (
-                <DeckView
-                  key={deck.id}
-                  deck={deck}
-                  onStudy={() => navigate("study")}
-                  onRefresh={() => refreshDeck(deck.id)}
-                />
+                deck.targetDeckId ? (
+                  <section className="learning-page">
+                    <h1>Generación completada</h1>
+                    <button
+                      className="primary"
+                      onClick={() => openDeck(deck.targetDeckId!)}
+                    >
+                      Abrir mazo de destino
+                    </button>
+                  </section>
+                ) : (
+                  <>
+                    <MazoDetail
+                      key={deck.id}
+                      deck={deck}
+                      onStudy={() => void startSession(deck)}
+                      busy={busy}
+                      onGenerate={() => {
+                        setAddTarget(deck.id);
+                        navigate("create");
+                      }}
+                      onManual={() => {
+                        setAddTarget(deck.id);
+                        navigate("manual");
+                      }}
+                      onExplore={() => explore(deck.id)}
+                      onUpdate={async (title, description) => {
+                        await request(`/api/decks/${deck.id}`, "PATCH", {
+                          action: "details",
+                          title,
+                          description,
+                        });
+                        await refreshDeck(deck.id);
+                      }}
+                    />
+                    <MazoOptions
+                      key={deck.id}
+                      id={deck.id}
+                      total={deck.total}
+                      onPractice={(count) => void startSession(deck, count)}
+                    />
+                  </>
+                )
               ) : (
                 <GenerationView
                   deck={deck}
@@ -305,25 +682,47 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
                 />
               )
             ) : (
-              !error && <p className="muted">Abriendo deck…</p>
+              !error && <p className="muted">Abriendo mazo…</p>
             )}
           </>
         )}
 
-        {view === "study" && deck && (
+        {view === "study" && deck && studySession && (
           <StudyView
             key={deck.id}
             deck={deck}
+            ids={studySession.ids}
+            practice={studySession.practice}
+            autoAudio={studySession.options.autoAudio}
             onBack={() => {
               void refreshDeck(deck.id);
               navigate("deck");
             }}
             onCompleted={() => refreshDeck(deck.id)}
+            onEdit={setEditingStudy}
+            editing={Boolean(editingStudy)}
           />
         )}
+        {view === "study" &&
+          deck &&
+          editingStudy &&
+          (() => {
+            const card = deck.cards.find((item) => item.id === editingStudy);
+            return (
+              card && (
+                <CardEditor
+                  key={card.id}
+                  card={card}
+                  deckId={deck.id}
+                  onUpdated={() => refreshDeck(deck.id)}
+                  onClose={() => setEditingStudy("")}
+                />
+              )
+            );
+          })()}
       </main>
 
-      <footer>
+      <footer hidden={view === "study"}>
         <span>READ. LEARN. REMEMBER.</span>
         <span>Vokai</span>
       </footer>
@@ -331,258 +730,19 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
   );
 }
 
-function LibraryView({
-  library,
-  loading,
-  error,
-  onOpen,
-  onStudy,
-  onCreate,
-  onDelete,
-}: {
-  library: DeckSummary[];
-  loading: boolean;
-  error: string;
-  onOpen: (id: string) => void;
-  onStudy: (id: string) => void;
-  onCreate: () => void;
-  onDelete: (id: string) => Promise<void>;
-}) {
-  const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<"all" | "due" | "active" | "done">(
-    "all",
-  );
-  const [confirmId, setConfirmId] = useState("");
-  const [deleting, setDeleting] = useState("");
-
-  const totalDue = library.reduce((sum, item) => sum + item.due, 0);
-  const totalNew = library.reduce((sum, item) => sum + item.newCount, 0);
-
-  const visible = library.filter((item) => {
-    const matchesSearch =
-      !search.trim() ||
-      item.title.toLowerCase().includes(search.toLowerCase().trim()) ||
-      item.level.toLowerCase().includes(search.toLowerCase().trim());
-    if (!matchesSearch) return false;
-    if (filter === "due") return item.stage === "completed" && item.due > 0;
-    if (filter === "active") return !isTerminalStage(item.stage);
-    if (filter === "done") return item.stage === "completed" && item.due === 0;
-    return true;
-  });
-
-  async function confirmDelete(id: string) {
-    setDeleting(id);
-    try {
-      await onDelete(id);
-      setConfirmId("");
-    } finally {
-      setDeleting("");
-    }
-  }
-
-  return (
-    <>
-      <section className="intro">
-        <div>
-          <p className="eyebrow">INGLÉS PARA HISPANOHABLANTES</p>
-          <h1>
-            Tu biblioteca<span className="dot">.</span>
-          </h1>
-          <p className="lead">Convierte lo que lees en lo que aprendes.</p>
-        </div>
-        <div className="stats-group">
-          <div className="stats">
-            <strong>{totalNew}</strong>
-            <span>nuevas</span>
-          </div>
-          <div className="stats">
-            <strong>{totalDue}</strong>
-            <span>por repasar</span>
-          </div>
-          <div className="stats">
-            <strong>{library.length}</strong>
-            <span>{library.length === 1 ? "deck" : "decks"}</span>
-          </div>
-        </div>
-      </section>
-
-      <section className="library">
-        <div className="library-toolbar">
-          <div className="search-field">
-            <SearchIcon size={16} />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar deck por título o nivel…"
-              aria-label="Buscar decks"
-            />
-          </div>
-          <div className="filter-pills" role="group" aria-label="Filtrar decks">
-            {(
-              [
-                ["all", "Todos"],
-                ["due", "Con pendientes"],
-                ["active", "En proceso"],
-                ["done", "Al día"],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                className={`pill-btn ${filter === key ? "active" : ""}`}
-                aria-pressed={filter === key}
-                onClick={() => setFilter(key)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {error && (
-          <p className="alert" role="alert">
-            {error}
-          </p>
-        )}
-
-        {loading ? (
-          <p className="muted">Abriendo biblioteca…</p>
-        ) : visible.length ? (
-          <div className="deck-list">
-            {visible.map((item) => (
-              <article className="deck-card" key={item.id}>
-                <button
-                  type="button"
-                  className="deck-main-btn"
-                  onClick={() => onOpen(item.id)}
-                >
-                  <span className="level">{item.level}</span>
-                  <span className="deck-name">
-                    <strong>{item.title}</strong>
-                    <small>
-                      {item.stage === "completed"
-                        ? `${item.total} ${item.total === 1 ? "tarjeta" : "tarjetas"}`
-                        : stages[item.stage]}
-                    </small>
-                  </span>
-                </button>
-
-                <div className="deck-counts">
-                  {item.stage === "completed" ? (
-                    <>
-                      {item.newCount > 0 && (
-                        <span className="pill pill-new">
-                          {item.newCount}{" "}
-                          {item.newCount === 1 ? "nueva" : "nuevas"}
-                        </span>
-                      )}
-                      <span
-                        className={`pill ${
-                          item.due > 0 ? "pill-due" : "pill-verified"
-                        }`}
-                      >
-                        {item.due > 0 ? `${item.due} por repasar` : "Al día"}
-                      </span>
-                    </>
-                  ) : (
-                    <span className="pill pill-estimate">
-                      {stages[item.stage]}
-                    </span>
-                  )}
-                </div>
-
-                <div className="deck-actions">
-                  {item.stage === "completed" && item.due > 0 && (
-                    <button
-                      type="button"
-                      className="primary compact icon-btn"
-                      onClick={() => onStudy(item.id)}
-                    >
-                      <span>Estudiar</span>
-                      <ArrowRightIcon size={14} weight="bold" />
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="secondary compact"
-                    onClick={() => onOpen(item.id)}
-                  >
-                    {item.stage === "completed" ? "Abrir" : "Ver estado"}
-                  </button>
-                  {confirmId === item.id ? (
-                    <div className="confirm-inline">
-                      <button
-                        type="button"
-                        className="ghost-danger"
-                        disabled={deleting === item.id}
-                        onClick={() => void confirmDelete(item.id)}
-                      >
-                        {deleting === item.id ? "Borrando…" : "Confirmar"}
-                      </button>
-                      <button
-                        type="button"
-                        className="ghost"
-                        onClick={() => setConfirmId("")}
-                      >
-                        Cancelar
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      className="icon-only"
-                      aria-label={`Eliminar ${item.title}`}
-                      title="Eliminar deck"
-                      onClick={() => setConfirmId(item.id)}
-                    >
-                      <TrashIcon size={15} />
-                    </button>
-                  )}
-                </div>
-              </article>
-            ))}
-          </div>
-        ) : library.length ? (
-          <div className="empty">
-            <h3>Ningún deck coincide con ese filtro</h3>
-            <p>Prueba otra búsqueda o cambia el estado del filtro.</p>
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => {
-                setSearch("");
-                setFilter("all");
-              }}
-            >
-              Mostrar todos
-            </button>
-          </div>
-        ) : (
-          !error && (
-            <div className="empty">
-              <h3>Empieza con algo que leíste</h3>
-              <p>
-                Pega un capítulo o artículo en inglés para preparar tus primeras
-                tarjetas con audio, fonética e imagen conceptual.
-              </p>
-              <button type="button" className="primary" onClick={onCreate}>
-                Crear mi primer deck
-              </button>
-            </div>
-          )
-        )}
-      </section>
-    </>
-  );
-}
-
 function CreateForm({
+  library,
+  targetDeckId,
+  onTarget,
   urlEnabled,
   busy,
   onSubmit,
   error,
   onBack,
 }: {
+  library: DeckSummary[];
+  targetDeckId: string;
+  onTarget: (id: string) => void;
   urlEnabled: boolean;
   busy: boolean;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
@@ -596,12 +756,12 @@ function CreateForm({
     <>
       <button type="button" className="back icon-btn" onClick={onBack}>
         <ArrowLeftIcon size={15} />
-        <span>Biblioteca</span>
+        <span>Mazos</span>
       </button>
       <section className="heading">
         <p className="eyebrow">MATERIAL DE ESTUDIO</p>
         <h1>
-          Crear deck<span className="dot">.</span>
+          Generar con IA<span className="dot">.</span>
         </h1>
         <p className="lead">
           Introduce el texto o artículo y Vokai preparará las tarjetas listas
@@ -611,14 +771,33 @@ function CreateForm({
 
       <form className="panel form" onSubmit={onSubmit}>
         <label>
-          Título del deck
-          <input
-            name="title"
-            placeholder="Ej. Capítulo 3 · La puerta del farol"
-            maxLength={100}
-            required
-          />
+          Mazo de destino
+          <select
+            name="targetDeckId"
+            value={targetDeckId}
+            onChange={(event) => onTarget(event.target.value)}
+          >
+            <option value="">Crear un mazo nuevo</option>
+            {library
+              .filter((item) => item.stage === "completed")
+              .map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.title}
+                </option>
+              ))}
+          </select>
         </label>
+        {!targetDeckId && (
+          <label>
+            Nombre del mazo
+            <input
+              name="title"
+              placeholder="Ej. Capítulo 3 · La puerta del farol"
+              maxLength={100}
+              required
+            />
+          </label>
+        )}
 
         {urlEnabled && (
           <div className="segmented" role="group" aria-label="Tipo de fuente">
@@ -764,7 +943,7 @@ function CreateForm({
         )}
 
         <button type="submit" className="primary icon-btn" disabled={busy}>
-          <span>{busy ? "Iniciando generación…" : "Generar deck"}</span>
+          <span>{busy ? "Iniciando generación…" : "Generar tarjetas"}</span>
           <ArrowRightIcon size={16} weight="bold" />
         </button>
       </form>
@@ -901,8 +1080,12 @@ function GenerationView({
                 <small className="muted">
                   {card.audio?.length ?? 0} audios ·{" "}
                   {card.imageStatus === "attached"
-                    ? "con imagen"
-                    : "solo texto"}
+                    ? card.image?.source === "generated"
+                      ? "ilustración IA"
+                      : "con imagen"
+                    : card.imageStatus === "pending"
+                      ? "imagen pendiente"
+                      : "solo texto"}
                 </small>
               </article>
             ))}
@@ -917,21 +1100,25 @@ const difficultyLabels = { low: "Baja", medium: "Media", high: "Alta" };
 
 function DeckView({
   deck,
-  onStudy,
+  library,
+  initialCardId,
   onRefresh,
 }: {
   deck: DeckDetail;
-  onStudy: () => void;
+  library: DeckSummary[];
+  initialCardId: string;
   onRefresh: () => Promise<DeckDetail>;
 }) {
   const [search, setSearch] = useState("");
   const [difficulty, setDifficulty] = useState("");
   const [frequency, setFrequency] = useState("");
   const [mediaFilter, setMediaFilter] = useState("");
-  const [editing, setEditing] = useState("");
+  const [learning, setLearning] = useState("");
+  const [editing, setEditing] = useState(initialCardId);
   const [confirmDeleteId, setConfirmDeleteId] = useState("");
   const [busyCardId, setBusyCardId] = useState("");
   const [error, setError] = useState("");
+  const [moving, setMoving] = useState("");
 
   const visible = deck.cards.filter((card) => {
     const query = search.toLowerCase().trim();
@@ -948,7 +1135,22 @@ function DeckView({
       return false;
     if (mediaFilter === "with-image" && card.imageStatus !== "attached")
       return false;
+    if (mediaFilter === "pending" && card.imageStatus !== "pending")
+      return false;
     if (mediaFilter === "no-image" && card.imageStatus === "attached")
+      return false;
+    if (mediaFilter === "no-audio" && card.audioStatus === "ready")
+      return false;
+    const interval = deck.reviewStates[card.id];
+    if (
+      learning &&
+      learning !==
+        (interval === undefined
+          ? "new"
+          : interval === 0
+            ? "learning"
+            : "review")
+    )
       return false;
     return true;
   });
@@ -988,55 +1190,27 @@ function DeckView({
     }
   }
 
-  const metrics = deck.progress.metrics;
+  async function move(cardId: string, target: string) {
+    setBusyCardId(cardId);
+    setError("");
+    try {
+      await request(`/api/decks/${deck.id}`, "PATCH", {
+        action: "moveCard",
+        cardId,
+        target,
+      });
+      setMoving("");
+      if (editing === cardId) setEditing("");
+      await onRefresh();
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setBusyCardId("");
+    }
+  }
 
   return (
     <>
-      <div className="intro detail-head">
-        <div>
-          <p className="eyebrow">
-            NIVEL {deck.level} · {deck.total}{" "}
-            {deck.total === 1 ? "TARJETA" : "TARJETAS"}
-          </p>
-          <h1>{deck.title}</h1>
-          <div className="badge-row">
-            {deck.newCount > 0 && (
-              <span className="pill pill-new">{deck.newCount} nuevas</span>
-            )}
-            <span
-              className={`pill ${deck.due > 0 ? "pill-due" : "pill-verified"}`}
-            >
-              {deck.due} por repasar
-            </span>
-            {deck.sourceUrl && (
-              <a
-                className="pill pill-link"
-                href={deck.sourceUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Ver fuente ↗
-              </a>
-            )}
-            {metrics?.totalMs && (
-              <span className="pill">
-                Generado en {(metrics.totalMs / 1000).toFixed(1)} s
-                {metrics.providerId ? ` · ${metrics.providerId}` : ""}
-              </span>
-            )}
-          </div>
-        </div>
-        <button
-          type="button"
-          className="primary icon-btn"
-          onClick={onStudy}
-          disabled={!deck.due}
-        >
-          <span>{deck.due ? `Estudiar (${deck.due})` : "Sin pendientes"}</span>
-          <ArrowRightIcon size={16} weight="bold" />
-        </button>
-      </div>
-
       <div className="filters">
         <label>
           Buscar
@@ -1080,7 +1254,21 @@ function DeckView({
           >
             <option value="">Todas</option>
             <option value="with-image">Con imagen</option>
+            <option value="pending">Pendiente de IA</option>
             <option value="no-image">Sin imagen</option>
+            <option value="no-audio">Sin audio completo</option>
+          </select>
+        </label>
+        <label>
+          Estado de aprendizaje
+          <select
+            value={learning}
+            onChange={(event) => setLearning(event.target.value)}
+          >
+            <option value="">Todos</option>
+            <option value="new">Nuevas</option>
+            <option value="learning">Aprendiendo</option>
+            <option value="review">En repaso</option>
           </select>
         </label>
       </div>
@@ -1098,82 +1286,17 @@ function DeckView({
       {visible.map((card, idx) => (
         <article className="card-row" key={card.id}>
           <div className="card-row-content">
-            <div className="card-row-main">
-              {card.image?.assetKey && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  className="card-thumb"
-                  src={`/api/decks/${deck.id}/media/${card.image.assetKey}`}
-                  alt={card.visual?.concept || card.image.title}
-                />
-              )}
-              <div className="card-summary">
-                <div className="card-title-line">
-                  <h2 lang="en">{card.originalForm}</h2>
-                  {card.lemma.toLowerCase() !==
-                    card.originalForm.toLowerCase() && (
-                    <span className="muted" lang="en">
-                      ({card.lemma})
-                    </span>
-                  )}
-                  <span className="pill">{card.partOfSpeech}</span>
-                  {card.phonetics?.ipa && (
-                    <span className="ipa-chip mono">{card.phonetics.ipa}</span>
-                  )}
-                  {card.phonetics && (
-                    <span
-                      className={`pill ${
-                        card.phonetics.verification === "verified"
-                          ? "pill-verified"
-                          : "pill-estimate"
-                      }`}
-                    >
-                      {card.phonetics.accent === "en-GB" ? "UK" : "US"} ·{" "}
-                      {card.phonetics.verification === "verified"
-                        ? "CMUdict"
-                        : card.phonetics.verification === "estimated"
-                          ? "Estimada"
-                          : "Sin fuente"}
-                    </span>
-                  )}
-                </div>
-                <p className="card-translation">
-                  <strong>{card.translation}</strong>{" "}
-                  <span className="muted" lang="en">
-                    · {card.gloss}
-                  </span>
-                </p>
-                <p className="card-quote" lang="en">
-                  «{card.evidence.text}»
-                </p>
-                <div className="card-quick-audio">
-                  <AudioControl
-                    deckId={deck.id}
-                    card={card}
-                    role="word"
-                    text={card.originalForm}
-                    label="Palabra"
-                    compact
-                  />
-                  <AudioControl
-                    deckId={deck.id}
-                    card={card}
-                    role="source"
-                    text={card.evidence.text}
-                    label="Oración"
-                    compact
-                  />
-                </div>
-                <small className="muted">
-                  Dificultad {difficultyLabels[card.difficulty].toLowerCase()}{" "}
-                  estimada · {card.audio?.length ?? 0} audios ·{" "}
-                  {card.imageStatus === "attached"
-                    ? `Imagen (${card.image?.license || "libre"})`
-                    : "Sin imagen"}
-                </small>
-              </div>
+            <div className="explorer-card-name">
+              <button
+                lang="en"
+                className="mazo-title"
+                onClick={() => setEditing(editing === card.id ? "" : card.id)}
+              >
+                {card.originalForm}
+              </button>
+              <span>{card.translation}</span>
+              <small className="muted">{card.partOfSpeech}</small>
             </div>
-
             <div className="card-row-actions">
               <div
                 className="reorder-group"
@@ -1213,6 +1336,17 @@ function DeckView({
               >
                 {editing === card.id ? "Cerrar" : "Editar"}
               </button>
+              {library.some(
+                (item) => item.id !== deck.id && item.stage === "completed",
+              ) && (
+                <button
+                  className="secondary compact"
+                  onClick={() => setMoving(moving === card.id ? "" : card.id)}
+                  aria-expanded={moving === card.id}
+                >
+                  Mover
+                </button>
+              )}
               {confirmDeleteId === card.id ? (
                 <div className="confirm-inline">
                   <button
@@ -1244,6 +1378,39 @@ function DeckView({
               )}
             </div>
           </div>
+
+          {moving === card.id && (
+            <form
+              className="learning-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void move(
+                  card.id,
+                  String(new FormData(event.currentTarget).get("target")),
+                );
+              }}
+            >
+              <label>
+                Mazo de destino
+                <select name="target" required>
+                  <option value="">Seleccionar</option>
+                  {library
+                    .filter(
+                      (item) =>
+                        item.id !== deck.id && item.stage === "completed",
+                    )
+                    .map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.title}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <button className="secondary" disabled={busyCardId === card.id}>
+                Confirmar movimiento
+              </button>
+            </form>
+          )}
 
           {editing === card.id && (
             <div className="editor">

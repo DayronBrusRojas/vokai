@@ -7,9 +7,9 @@
   --ink: #192236;
   --muted: #586175;
   --line: #e1dfd9;
-  --surface: #fffefa;
+  --surface: #fff;
   --surface-alt: #f9f7f2;
-  --background: #f7f6f1;
+  --background: #faf9f7;
   --brand: #9c3e2c;
   --brand-hover: #813323;
   --soft: #f7e8de;
@@ -1432,5 +1432,400 @@ footer {
   }
   .current-image {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Deck library and study activity */
+.learning-page h1 {
+  margin-block: 0 0.45em;
+}
+.learning-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-bottom: 1rem;
+}
+.learning-section-head :is(h1, h2, p) {
+  margin: 0;
+}
+.learning-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.learning-empty {
+  border-block: 1px solid var(--line);
+  padding: 1.15rem 0;
+  color: var(--muted);
+}
+.mazo-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+}
+.mazo-table :is(th, td) {
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  padding: 0.55rem 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+.mazo-table :is(th, td):first-child {
+  text-align: left;
+  width: 100%;
+}
+.mazo-table thead th {
+  color: var(--muted);
+  font-size: 0.76rem;
+  white-space: nowrap;
+  border-top: 1px solid var(--line);
+}
+.mazo-table tbody tr:hover {
+  background: var(--surface-alt);
+}
+.mazo-table tbody th small {
+  display: block;
+  font-weight: 400;
+}
+.mazo-title {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  font-weight: 700;
+  padding: 0.3rem 0;
+  overflow-wrap: anywhere;
+}
+.mazo-title:hover {
+  color: var(--brand);
+  text-decoration: underline;
+}
+.count-new {
+  color: #244d87;
+  font-weight: 700;
+}
+.count-learning {
+  color: #974717;
+  font-weight: 700;
+}
+.count-review {
+  color: #24613b;
+  font-weight: 700;
+}
+.mazo-menu {
+  position: relative;
+}
+.mazo-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 3;
+  min-width: max-content;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 4px;
+  border-radius: 8px;
+}
+.mazo-popover button {
+  display: block;
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  background: transparent;
+  color: var(--ink);
+  border: 0;
+  text-align: left;
+  border-radius: 4px;
+}
+.mazo-popover button:hover {
+  background: var(--surface-alt);
+}
+.mazo-popover button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.delete-confirm {
+  margin-top: 0.7rem;
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.mazo-description {
+  white-space: pre-wrap;
+  color: var(--muted);
+}
+.mazo-detail-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2.3rem;
+  padding-block: 1rem;
+  border-block: 1px solid var(--line);
+  margin-block: 1.4rem;
+}
+.mazo-detail-counts dd,
+.learning-metrics dd {
+  margin: 0.25rem 0 0;
+  font-size: 1.28rem;
+  font-weight: 700;
+}
+.mazo-detail-counts dt,
+.learning-metrics dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.mazo-secondary {
+  margin-block: 1.45rem;
+}
+.learning-form {
+  display: grid;
+  gap: 0.85rem;
+  max-width: 36rem;
+  margin-block: 1rem;
+}
+.learning-form > button {
+  justify-self: start;
+}
+.collection-selector {
+  max-width: 22rem;
+  margin-bottom: 1.25rem;
+}
+.activity-section {
+  margin-block: 2.5rem 0;
+}
+.activity-section h2 {
+  font-size: 1.28rem;
+}
+.activity-section .muted {
+  font-size: 0.82rem;
+}
+.year-control {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-variant-numeric: tabular-nums;
+}
+.calendar-scroll {
+  overflow-x: auto;
+  padding: 4px;
+  margin-inline: -4px;
+}
+.calendar-grid {
+  --day-size: clamp(9px, 1.1vw, 15px);
+  display: grid;
+  grid-template-rows: 1.4rem repeat(7, var(--day-size));
+  gap: 3px;
+  width: max-content;
+}
+.calendar-month,
+.calendar-weekday {
+  color: var(--muted);
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+.calendar-day,
+.calendar-legend i {
+  border: 0;
+  border-radius: 2px;
+  padding: 0;
+  display: block;
+  min-width: 0;
+  min-height: 0;
+}
+.calendar-today {
+  outline: 1px solid var(--ink);
+  outline-offset: 1px;
+}
+.calendar-day:hover {
+  outline: 1px solid var(--verified-ink);
+}
+.heat-0 {
+  background: #ebece8;
+}
+.heat-1 {
+  background: #d1ebd9;
+}
+.heat-2 {
+  background: #a3d8b3;
+}
+.heat-3 {
+  background: #5cab77;
+}
+.heat-4 {
+  background: #247246;
+}
+.calendar-caption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 0.65rem 0 1.25rem;
+}
+.calendar-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.calendar-legend i {
+  width: 10px;
+  height: 10px;
+}
+.learning-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 1rem;
+  padding-block: 1rem;
+  border-top: 1px solid var(--line);
+}
+.learning-metrics small {
+  color: var(--muted);
+  font-size: 0.71rem;
+  font-weight: 400;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+[hidden] {
+  display: none !important;
+}
+.study-shell {
+  max-width: 46rem;
+  margin-inline: auto;
+}
+.study-shell .study {
+  padding: clamp(1.3rem, 4vw, 3rem);
+  min-height: 19rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: none;
+}
+.study-shell .study:not(:has(.answer)) {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.55rem;
+}
+.study-shell .study-word-block h1 {
+  overflow-wrap: anywhere;
+}
+.study-shell .answer {
+  text-align: left;
+  animation: none;
+}
+.study-shell .study-sentence-box {
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  padding: 1rem 0 0.25rem;
+  border-radius: 0;
+}
+.study-shell .study-figure img {
+  margin-inline: auto;
+  max-height: 22rem;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  outline: 1px solid oklch(0 0 0 / 0.1);
+  outline-offset: -1px;
+}
+.study-controls {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  padding: 0.55rem 0 max(0.7rem, env(safe-area-inset-bottom));
+  background: var(--background);
+  border-top: 1px solid var(--line);
+  margin-top: 1rem;
+}
+.study-controls-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.4rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.study-controls .ratings {
+  margin: 0;
+}
+.study-controls .rating-btn {
+  min-height: 44px;
+}
+@media (max-width: 520px) {
+  .header-inner {
+    flex-wrap: wrap;
+    gap: 0;
+  }
+  .header-inner nav {
+    width: 100%;
+    justify-content: space-between;
+    gap: 0.3rem;
+  }
+  .header-inner nav button {
+    padding-inline: 0.1rem;
+    font-size: 0.76rem;
+  }
+  .mazo-table :is(th, td) {
+    padding-inline: 0.34rem;
+  }
+  .mazo-table thead th {
+    white-space: normal;
+    font-size: 0.66rem;
+  }
+  .mazo-title {
+    font-size: 0.82rem;
+  }
+  .learning-actions button {
+    font-size: 0.78rem;
+  }
+}
+.mazo-options {
+  border-top: 1px solid var(--line);
+  padding: 0.8rem 0;
+}
+.mazo-options summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.explorer-card-name {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem 0.8rem;
+  flex-wrap: wrap;
+}
+.learning-page .card-row {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  margin: 0;
+  padding: 0.5rem 0.15rem;
+}
+.learning-page .card-row-content {
+  align-items: center;
+}
+.study-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.65rem;
+}
+@media (max-width: 420px) {
+  .study-controls-meta {
+    flex-wrap: wrap;
+  }
+  .study-counts {
+    flex: 0 0 100%;
+    order: 1;
   }
 }

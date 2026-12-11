@@ -97,8 +97,17 @@ The second migration (`db/002_deck_workflow.sql`) adds `vokai_deck`, `vokai_revi
 
 The third migration (`db/003_phase3_features.sql`) adds `vokai_approved_visual (owner_id, sense_id, asset, updated_at)` to reuse user-selected or approved images per linguistic sense across cards cleanly. PostgreSQL databases must use `UTF8` server encoding (verified in `scripts/migrate.ts`) so Unicode IPA glyphs (such as stress mark `ˈ`) store directly inside JSONB.
 
-Phase 3 cards add:
+Phase 3 / 3.1 cards add:
 - `phonetics`: `{ ipa, accent, spanishApprox?, syllables?, stressedSyllable?, origin, verification, variants[] }`
 - `examples`: array of examples (`{ text, translation, origin }`)
+- `visual`: semantic visual plan (`visualStrategy: search | generate | none`, `targetConcept`, `visualDescription`, `searchQueries[]`, `generationPrompt`, `requiredVisualElements[]`, `forbiddenAssociations[]`, `reasoning`, `confidence`)
+- `imageStatus` & `imageResolution`: `attached | pending | unavailable | omitted`, plus outcome provenance (`retrieved | generated | reused | fallback_retrieved | pending | rejected | omitted`), distinguishing retrieved/fallback internet images strictly from AI-generated assets
 - `visualCandidates`: up to 6 scored candidate thumbnails (`source, imageUrl, pageUrl, title, license, attribution, score`) for quick re-selection inside the editor
-- `metrics` and `newCount`/`newIds` on `DeckSummary` and `DeckDetail` so progressive batch publication (`cardsCompleted`, `extractMs`, `miningMs`, `llmEnrichMs`, `translationMs`, `phoneticsMs`, `imageMs`, `audioMs`, `timeToFirstCardMs`) and `Nuevas` vs `Por repasar` filters stay accurate across reloads.
+- `metrics` and `newCount`/`newIds` on `DeckSummary` and `DeckDetail` so progressive batch publication (`cardsCompleted`, `extractMs`, `miningMs`, `llmEnrichMs`, `translationMs`, `phoneticsMs`, `imageMs`, `audioMs`, `timeToFirstCardMs`, and `visualMetrics`: `imagesRetrieved`, `imagesGenerated`, `imagesReused`, `imagesPending`, `imagesRejected`, `visualCoverage`, `searchMs`, `generateMs`, `cacheMs`, `cacheAvoidedGenerations`, `additionalCostUsd`) and `Nuevas` vs `Por repasar` filters stay accurate across reloads.
+
+## Phase 3.2 storage
+
+- Migration `004_learning_activity.sql` adds deck descriptions, optional generation destinations, nullable measured review duration, and review activity indexes. Existing reviews contribute to counts, but their unrecorded duration remains unknown.
+- A generation request for an existing deck keeps its own lease, source and checkpoints. Completion appends validated cards to the destination atomically, keeps cards already present for the same sense, and retains the source URL per appended card when available.
+- Moving a card transfers its scheduling state and keeps prior review events attributed to their original deck. New cards lack review state. A zero-day interval represents learning or relearning. A positive interval counts as due once its due time is reached.
+- Scheduling preview and persistence share `nextReview`. Current clients provide the interval they saw. The store rejects a stale preview or a card already scheduled by another session and recognizes a retry by event ID before checking the current state.
