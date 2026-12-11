@@ -242,6 +242,12 @@ export function classifyVisualStrategy(input: {
   const posLower = input.partOfSpeech.trim().toLowerCase();
   const textSignal =
     `${lemmaLower} ${input.gloss} ${input.concept ?? ""}`.toLowerCase();
+  const confirmedPhysicalNoun =
+    posLower === "noun" &&
+    CONCRETE_SEARCH_WORDS.has(lemmaLower) &&
+    /\b(physical|portable lamp|instrument|tool|building|furniture|vehicle|animal|fruit|plant|food)\b/i.test(
+      input.gloss,
+    );
 
   if (
     FUNCTION_OMIT_WORDS.has(lemmaLower) ||
@@ -259,7 +265,7 @@ export function classifyVisualStrategy(input: {
   if (
     GENERATE_PRIORITY_WORDS.has(lemmaLower) ||
     ["verb", "phrase", "adverb"].includes(posLower) ||
-    input.llmStrategy === "generate"
+    (input.llmStrategy === "generate" && !confirmedPhysicalNoun)
   ) {
     return {
       strategy: "generate",

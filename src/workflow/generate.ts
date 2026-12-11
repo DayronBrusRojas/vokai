@@ -1478,7 +1478,10 @@ export async function generateDeck(
                     ? entry.requiredVisualElements
                     : entry.sceneKeywords.slice(0, 4),
                   forbiddenAssociations: entry.avoidTerms,
-                  reasoning: entry.reasoning || classifiedVisual.reasoning,
+                  reasoning:
+                    entry.visualStrategy === classifiedVisual.strategy
+                      ? entry.reasoning || classifiedVisual.reasoning
+                      : classifiedVisual.reasoning,
                   confidence: entry.confidence ?? classifiedVisual.confidence,
                   generationPrompt:
                     entry.generationPrompt ||

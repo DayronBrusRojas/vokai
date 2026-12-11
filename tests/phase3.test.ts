@@ -443,6 +443,25 @@ test("Phase 3.1 hybrid image classifier routes concrete SEARCH vs abstract/actio
 
   assert.equal(
     classifyVisualStrategy({
+      lemma: "lantern",
+      partOfSpeech: "noun",
+      gloss: "a portable lamp providing light",
+      llmStrategy: "generate",
+    }).strategy,
+    "search",
+  );
+  assert.equal(
+    classifyVisualStrategy({
+      lemma: "key",
+      partOfSpeech: "noun",
+      gloss: "a crucial factor in achieving a goal",
+      llmStrategy: "generate",
+    }).strategy,
+    "generate",
+  );
+
+  assert.equal(
+    classifyVisualStrategy({
       lemma: "although",
       partOfSpeech: "conjunction",
       gloss: "in spite of",
@@ -589,7 +608,7 @@ test("generateDeck end-to-end executes hybrid image metrics without TDZ or runti
               cefr: "B1",
               register: "neutral",
               pronunciationVariant: 1,
-              visualStrategy: "search",
+              visualStrategy: "generate",
               concept: "brass astronomical telescope",
               visualDescription: "A brass optical telescope",
               visualQuery: "brass astronomical telescope",
@@ -701,6 +720,7 @@ test("generateDeck end-to-end executes hybrid image metrics without TDZ or runti
 
   const legacyCard = out.cards.find((card) => card.lemma === "telescope");
   assert.ok(legacyCard);
+  assert.equal(legacyCard.imageResolution?.strategy, "search");
   assert.equal(legacyCard.evidence.text, sourceText);
   const legacyStart = "Dr. ".length;
   const legacyQuote = sourceText.slice(legacyStart);
