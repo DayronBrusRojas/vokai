@@ -3,6 +3,8 @@
 | Priority | User outcome and acceptance |
 | --- | --- |
 | P0 | A Spanish-speaking learner chooses level and submits English paste or a supported public article URL. An inaccessible site offers paste. |
+| P0 | A URL first shows a content review with access status, source credits, excerpt counts, candidates from exact evidence, and any coverage limits. Confirming the analysis is required before generating cards. |
+| P1 | Learners can exclude candidates and add the remaining contextual senses to an existing deck. A completed analysis can be reused by the generation worker without refetching the page or mining the excerpt again. |
 | P0 | A job yields an editable deck with exact original evidence, two distinguishable senses if applicable, natural Spanish translation and examples. Reload retains the result. Retry produces no duplicate deck. |
 | P0 | The original word, source sentence and example include contextual IPA (`en-US` CMUdict or `en-GB` fallback), optional Spanish approximation, verified audio playback with accent/speed controls, and explicit device-voice fallback when valid neural audio is unavailable. |
 | P0 | Hybrid conceptual images (Wikimedia Commons, Wikipedia, Openverse) represent contextual meanings with license/attribution, approved reuse, search/select/regenerate/upload/remove controls, and clean absence when relevance or safety fails. |

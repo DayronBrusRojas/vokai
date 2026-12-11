@@ -10,6 +10,13 @@ import {
 } from "../src/domain/decks";
 import { CardEditor } from "./components/card-editor";
 import { ActivityCalendar } from "./components/activity-calendar";
+import { DocumentPreview } from "./components/document-preview";
+import {
+  analysisStages,
+  candidateKey,
+  isUsable,
+  type AnalysisView,
+} from "../src/domain/document";
 import { MazoDetail, MazoList } from "./components/mazos";
 import {
   loadStudyOptions,
@@ -65,6 +72,8 @@ type View =
   | "explore"
   | "stats"
   | "settings";
+
+const analysisSessionKey = "vokai-document-analysis";
 
 const navigation = [
   ["library", "Mazos"],
@@ -254,6 +263,12 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
           : fields.get("title"),
         ...(targetDeckId ? { targetDeckId } : {}),
         source,
+        ...(kind === "url"
+          ? {
+              analysisId: fields.get("analysisId"),
+              selectedCandidates: fields.getAll("selectedCandidates"),
+            }
+          : {}),
         level: fields.get("level"),
         maxCards: Number(fields.get("count")),
         voice: fields.get("voice") as VoiceId,
@@ -749,8 +764,118 @@ function CreateForm({
   error: string;
   onBack: () => void;
 }) {
-  const [kind, setKind] = useState<"text" | "url">("text");
-  const [count, setCount] = useState(8);
+  const [kind, setKind] = useState<"text" | "url">(urlEnabled ? "url" : "text");
+  const [count, setCount] = useState(10);
+  const [url, setUrl] = useState("");
+  const [level, setLevel] = useState("B1");
+  const [analysisId, setAnalysisId] = useState("");
+  const [analysis, setAnalysis] = useState<AnalysisView>();
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analysisError, setAnalysisError] = useState("");
+  const [included, setIncluded] = useState<string[]>([]);
+  const result = analysis?.result;
+  const canGenerate =
+    kind === "text" ||
+    Boolean(result && isUsable(result.state) && included.length);
+  const maxAllowed = kind === "url" ? Math.min(12, included.length) : 12;
+  const requested = canGenerate ? Math.min(count, maxAllowed) : count;
+
+  useEffect(() => {
+    if (!urlEnabled) return;
+    let live = true;
+    try {
+      const saved = sessionStorage.getItem(analysisSessionKey);
+      if (saved) {
+        void request<AnalysisView & { url: string; level: string }>(
+          `/api/analysis?id=${encodeURIComponent(saved)}`,
+        )
+          .then((status) => {
+            if (!live) return;
+            setUrl(status.url);
+            setLevel(status.level);
+            setAnalysis(status);
+            setIncluded(status.result?.candidates.map(candidateKey) ?? []);
+            setAnalyzing(status.stage !== "done");
+            setAnalysisId(status.id);
+          })
+          .catch(() => {});
+      }
+    } catch {
+      /* The form also works without browser storage. */
+    }
+    return () => {
+      live = false;
+    };
+  }, [urlEnabled]);
+
+  useEffect(() => {
+    if (!analysisId) return;
+    let live = true;
+    let timer: ReturnType<typeof setTimeout>;
+    const pollStarted = Date.now();
+    async function poll() {
+      try {
+        const status = await request<AnalysisView>(
+          `/api/analysis?id=${analysisId}`,
+        );
+        if (!live) return;
+        setAnalysis(status);
+        if (status.stage === "done") {
+          setIncluded(status.result?.candidates.map(candidateKey) ?? []);
+          setAnalyzing(false);
+        } else if (Date.now() - pollStarted > 7 * 60_000) {
+          setAnalysisError(
+            "El análisis aún no termina. Comprueba que el worker esté activo y pulsa Consultar análisis.",
+          );
+          setAnalyzing(false);
+        } else {
+          timer = setTimeout(poll, 1500);
+        }
+      } catch (failure) {
+        if (live) {
+          setAnalyzing(false);
+          setAnalysisError(errorMessage(failure));
+        }
+      }
+    }
+    void poll();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [analysisId]);
+
+  function resetAnalysis() {
+    setAnalysisId("");
+    setAnalysis(undefined);
+    setIncluded([]);
+    setAnalysisError("");
+    try {
+      sessionStorage.removeItem(analysisSessionKey);
+    } catch {
+      /* Optional browser storage. */
+    }
+  }
+
+  async function startAnalysis() {
+    resetAnalysis();
+    setAnalyzing(true);
+    try {
+      const response = await request<{ id: string }>("/api/analysis", "POST", {
+        url,
+        level,
+      });
+      setAnalysisId(response.id);
+      try {
+        sessionStorage.setItem(analysisSessionKey, response.id);
+      } catch {
+        /* Optional browser storage. */
+      }
+    } catch (failure) {
+      setAnalysisError(errorMessage(failure));
+      setAnalyzing(false);
+    }
+  }
 
   return (
     <>
@@ -769,36 +894,16 @@ function CreateForm({
         </p>
       </section>
 
-      <form className="panel form" onSubmit={onSubmit}>
-        <label>
-          Mazo de destino
-          <select
-            name="targetDeckId"
-            value={targetDeckId}
-            onChange={(event) => onTarget(event.target.value)}
-          >
-            <option value="">Crear un mazo nuevo</option>
-            {library
-              .filter((item) => item.stage === "completed")
-              .map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.title}
-                </option>
-              ))}
-          </select>
-        </label>
-        {!targetDeckId && (
-          <label>
-            Nombre del mazo
-            <input
-              name="title"
-              placeholder="Ej. Capítulo 3 · La puerta del farol"
-              maxLength={100}
-              required
-            />
-          </label>
-        )}
-
+      <form
+        className="panel form"
+        onSubmit={(event) => {
+          if (!canGenerate) {
+            event.preventDefault();
+            return;
+          }
+          void onSubmit(event);
+        }}
+      >
         {urlEnabled && (
           <div className="segmented" role="group" aria-label="Tipo de fuente">
             <input type="hidden" name="sourceKind" value={kind} />
@@ -806,6 +911,7 @@ function CreateForm({
               type="button"
               className={kind === "text" ? "seg-btn active" : "seg-btn"}
               aria-pressed={kind === "text"}
+              disabled={analyzing}
               onClick={() => setKind("text")}
             >
               Texto pegado
@@ -814,9 +920,10 @@ function CreateForm({
               type="button"
               className={kind === "url" ? "seg-btn active" : "seg-btn"}
               aria-pressed={kind === "url"}
+              disabled={analyzing}
               onClick={() => setKind("url")}
             >
-              URL de artículo público
+              URL pública
             </button>
           </div>
         )}
@@ -840,13 +947,19 @@ function CreateForm({
             <input
               name="source"
               type="url"
+              value={url}
+              readOnly={analyzing}
+              onChange={(event) => {
+                setUrl(event.target.value);
+                resetAnalysis();
+              }}
               placeholder="https://en.wikipedia.org/wiki/…"
               maxLength={2048}
               required
             />
             <small>
-              Extrae el contenido principal sin scripts. Si el sitio requiere
-              sesión o bloquea descargas, usa Texto pegado.
+              Analiza la página antes de generar. Si requiere acceso o
+              JavaScript, puedes pegar el texto.
             </small>
           </label>
         )}
@@ -854,7 +967,15 @@ function CreateForm({
         <div className="form-grid">
           <label>
             Tu nivel de inglés
-            <select name="level" defaultValue="B1">
+            <select
+              name="level"
+              value={level}
+              disabled={analyzing}
+              onChange={(event) => {
+                setLevel(event.target.value);
+                resetAnalysis();
+              }}
+            >
               <option value="A1">A1 · Principiante</option>
               <option value="A2">A2 · Básico</option>
               <option value="B1">B1 · Intermedio</option>
@@ -863,33 +984,150 @@ function CreateForm({
               <option value="C2">C2 · Maestría</option>
             </select>
           </label>
+        </div>
 
-          <label>
-            Cantidad de tarjetas (1–12)
-            <div className="count-picker">
-              {[5, 8, 12].map((preset) => (
+        {kind === "url" && (
+          <>
+            {analyzing && (
+              <p className="muted" role="status">
+                {analysis
+                  ? analysisStages[analysis.stage]
+                  : "Enviando la URL para análisis…"}
+              </p>
+            )}
+            {analysisError && (
+              <p className="alert" role="alert">
+                {analysisError}
+              </p>
+            )}
+            {!analyzing && (
+              <div className="learning-actions">
                 <button
-                  key={preset}
                   type="button"
-                  className={`pill-btn ${count === preset ? "active" : ""}`}
-                  onClick={() => setCount(preset)}
+                  className="secondary"
+                  disabled={!url.trim() || busy}
+                  onClick={() => void startAnalysis()}
                 >
-                  {preset === 5
-                    ? "5 · Rápido"
-                    : preset === 8
-                      ? "8 · Equilibrado"
-                      : "12 · Capítulo"}
+                  {result
+                    ? "Volver a analizar"
+                    : analysisId
+                      ? "Consultar análisis"
+                      : "Analizar contenido"}
                 </button>
-              ))}
+                {((result && !isUsable(result.state)) || analysisError) && (
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => setKind("text")}
+                  >
+                    Pegar texto
+                  </button>
+                )}
+              </div>
+            )}
+            {result && (
+              <DocumentPreview
+                result={result}
+                included={included}
+                onAll={() => setIncluded(result.candidates.map(candidateKey))}
+                onToggle={(key) =>
+                  setIncluded((current) =>
+                    current.includes(key)
+                      ? current.filter((item) => item !== key)
+                      : [...current, key],
+                  )
+                }
+              />
+            )}
+            {canGenerate && (
+              <>
+                <input type="hidden" name="analysisId" value={analysisId} />
+                {included.map((key) => (
+                  <input
+                    type="hidden"
+                    key={key}
+                    name="selectedCandidates"
+                    value={key}
+                  />
+                ))}
+                <p className="muted">
+                  {included.length < count
+                    ? `Se pueden preparar hasta ${included.length} tarjetas con la selección actual.`
+                    : `Se solicitarán hasta ${requested} tarjetas.`}{" "}
+                  El límite actual es 12 por generación.
+                </p>
+              </>
+            )}
+          </>
+        )}
+
+        {canGenerate && (
+          <>
+            <label>
+              Mazo de destino
+              <select
+                name="targetDeckId"
+                value={targetDeckId}
+                onChange={(event) => onTarget(event.target.value)}
+              >
+                <option value="">Crear un mazo nuevo</option>
+                {library
+                  .filter((item) => item.stage === "completed")
+                  .map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.title}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            {!targetDeckId && (
+              <label>
+                Nombre del mazo
+                <input
+                  name="title"
+                  key={result?.title ?? "manual-title"}
+                  defaultValue={result?.title?.slice(0, 100) ?? ""}
+                  placeholder="Ej. Capítulo 3 · La puerta del farol"
+                  maxLength={100}
+                  required
+                />
+              </label>
+            )}
+          </>
+        )}
+
+        {canGenerate && (
+          <label>
+            Cantidad de tarjetas (hasta {maxAllowed})
+            <div className="count-picker">
+              {[...new Set([10, maxAllowed])]
+                .filter((preset) => preset <= maxAllowed)
+                .map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    className={`pill-btn ${count === preset ? "active" : ""}`}
+                    onClick={() => setCount(preset)}
+                  >
+                    {preset === maxAllowed
+                      ? kind === "url"
+                        ? `${preset} · Todos los disponibles`
+                        : `${preset} · Límite actual`
+                      : "10 · Rápido"}
+                  </button>
+                ))}
               <input
                 name="count"
                 type="number"
                 min={1}
-                max={12}
-                value={count}
+                max={maxAllowed}
+                value={requested}
                 onChange={(e) =>
                   setCount(
-                    Math.max(1, Math.min(12, Number(e.target.value) || 1)),
+                    Math.max(
+                      1,
+                      Math.min(maxAllowed, Number(e.target.value) || 1),
+                    ),
                   )
                 }
                 aria-label="Cantidad exacta de tarjetas"
@@ -897,55 +1135,59 @@ function CreateForm({
               />
             </div>
           </label>
-        </div>
-
-        <label>
-          Acento y voz de pronunciación (Kokoro)
-          <select name="voice" defaultValue="af_heart">
-            <option value="af_heart">
-              Estados Unidos (en-US) · Heart (femenina)
-            </option>
-            <option value="am_michael">
-              Estados Unidos (en-US) · Michael (masculina)
-            </option>
-            <option value="bf_emma">
-              Reino Unido (en-GB) · Emma (femenina)
-            </option>
-            <option value="bm_george">
-              Reino Unido (en-GB) · George (masculina)
-            </option>
-          </select>
-        </label>
-
-        <details>
-          <summary>Opciones avanzadas</summary>
-          <div className="form-grid">
-            <label>
-              Velocidad de síntesis inicial
-              <select name="speed" defaultValue="1">
-                <option value="0.85">0,85× (más pausada)</option>
-                <option value="1">1× (natural)</option>
-                <option value="1.15">1,15× (ágil)</option>
-              </select>
-            </label>
-            <div className="muted advanced-note">
-              <small>
-                El modelo de IA activo se configura en la pestaña Ajustes.
-              </small>
-            </div>
-          </div>
-        </details>
-
-        {error && (
-          <p className="alert" role="alert">
-            {error}
-          </p>
         )}
 
-        <button type="submit" className="primary icon-btn" disabled={busy}>
-          <span>{busy ? "Iniciando generación…" : "Generar tarjetas"}</span>
-          <ArrowRightIcon size={16} weight="bold" />
-        </button>
+        {canGenerate && (
+          <>
+            <label>
+              Acento y voz de pronunciación (Kokoro)
+              <select name="voice" defaultValue="af_heart">
+                <option value="af_heart">
+                  Estados Unidos (en-US) · Heart (femenina)
+                </option>
+                <option value="am_michael">
+                  Estados Unidos (en-US) · Michael (masculina)
+                </option>
+                <option value="bf_emma">
+                  Reino Unido (en-GB) · Emma (femenina)
+                </option>
+                <option value="bm_george">
+                  Reino Unido (en-GB) · George (masculina)
+                </option>
+              </select>
+            </label>
+
+            <details>
+              <summary>Opciones avanzadas</summary>
+              <div className="form-grid">
+                <label>
+                  Velocidad de síntesis inicial
+                  <select name="speed" defaultValue="1">
+                    <option value="0.85">0,85× (más pausada)</option>
+                    <option value="1">1× (natural)</option>
+                    <option value="1.15">1,15× (ágil)</option>
+                  </select>
+                </label>
+                <div className="muted advanced-note">
+                  <small>
+                    El modelo de IA activo se configura en la pestaña Ajustes.
+                  </small>
+                </div>
+              </div>
+            </details>
+
+            {error && (
+              <p className="alert" role="alert">
+                {error}
+              </p>
+            )}
+
+            <button type="submit" className="primary icon-btn" disabled={busy}>
+              <span>{busy ? "Iniciando generación…" : "Generar mazo"}</span>
+              <ArrowRightIcon size={16} weight="bold" />
+            </button>
+          </>
+        )}
       </form>
     </>
   );

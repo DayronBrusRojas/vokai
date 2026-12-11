@@ -1829,3 +1829,40 @@ footer {
     order: 1;
   }
 }
+
+.document-preview {
+  display: grid;
+  gap: 0.65rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+.document-preview :is(p, h2, ul, dl) {
+  margin: 0;
+}
+.document-state {
+  color: var(--verified-ink);
+  font-weight: 700;
+}
+.document-source {
+  display: grid;
+  gap: 0.15rem;
+  overflow-wrap: anywhere;
+}
+.document-excerpt {
+  white-space: pre-wrap;
+  overflow: auto;
+  max-height: 18rem;
+  padding: 0.7rem 0;
+  color: var(--ink);
+}
+.document-candidates {
+  padding-left: 0;
+  list-style: none;
+}
+.document-candidates li {
+  border-bottom: 1px solid var(--line);
+  padding: 0.5rem 0;
+}
+.document-candidates label {
+  margin-bottom: 0.2rem;
+}

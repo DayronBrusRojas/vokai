@@ -12,6 +12,8 @@ The app supports local `llama.cpp` (`Qwen3-4B-Instruct-2507`), Gemini Developer 
 
 Phase 3.2 centers the interface on **Mazos**, focused study and activity from PostgreSQL review events. Learners can start with an empty deck, add contextual cards manually, or append an AI generation job to an existing deck. Scheduled review retains the four-rating planner. Additional practice leaves the schedule and activity history intact.
 
+Phase 3.3 adds a confirmation step for web sources. Vokai fetches public HTTPS content, classifies usable blocks in HTML order, and shows the exact study excerpt, source credits, warnings and grounded vocabulary before generation. Pasted passages can still go directly to generation. PostgreSQL keeps the confirmed analysis so the worker can reuse its evidence and vocabulary on retry.
+
 - [Architecture](docs/ARCHITECTURE.md), [thread-safe workflow](docs/WORKFLOW.md) and [decisions](docs/DECISIONS.md)
 - [Requirements](docs/REQUIREMENTS.md), [roadmap](docs/ROADMAP.md) and [Deskathon](docs/HACKATHON.md)
 - [AI providers](docs/AI_PROVIDERS.md), [multimedia](docs/MULTIMEDIA.md), and [Deska](docs/DESKA_INTEGRATION.md)

@@ -607,6 +607,23 @@ export function StudyView({
                     Fuente del pasaje ↗
                   </a>
                 )}
+                {card.sourceCredits &&
+                  (card.sourceCredits.author ||
+                    card.sourceCredits.translator ||
+                    Boolean(card.sourceCredits.attributions?.length)) && (
+                    <details className="muted">
+                      <summary>Créditos del pasaje</summary>
+                      {card.sourceCredits.author && (
+                        <p>Autoría · {card.sourceCredits.author}</p>
+                      )}
+                      {card.sourceCredits.translator && (
+                        <p>Traducción · {card.sourceCredits.translator}</p>
+                      )}
+                      {card.sourceCredits.attributions?.map((credit) => (
+                        <p key={credit}>{credit}</p>
+                      ))}
+                    </details>
+                  )}
                 <AudioControl
                   deckId={deck.id}
                   card={card}
