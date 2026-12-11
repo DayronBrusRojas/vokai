@@ -1,23 +1,27 @@
 # Vokai
 
-**Read. Discover. Remember.**
+**Lee lo que amas. Aprende lo que aún no sabes.**
 
-**Convierte lo que lees en lo que aprendes.**
+Vokai convierte novelas, artículos y documentos en material para aprender inglés. Cada tarjeta conserva la frase original y su significado en español, con fonética, audio y un ejemplo de uso. Los repasos se programan según cómo te vaya.
 
-Vokai es una aplicación web de Deskathon para hispanohablantes que aprenden inglés. Convierte un fragmento o URL pública HTTPS en un mazo editable con significado contextual, citas exactas, ejemplos, fonética IPA (`CMUdict` para `en-US` y estimación diferenciada para `en-GB`), voz local aprobada (`Kokoro` en cuatro voces US/UK) e imágenes conceptuales híbridas (`Wikimedia Commons`, `Wikipedia` y `Openverse` o subida propia).
+## Aprender con Vokai
+
+- **Crear un mazo.** Pega un enlace público HTTPS o texto, o sube un TXT, DOCX, EPUB o PDF con texto. Elige tu nivel y hasta 100 tarjetas. Vokai selecciona vocabulario, comprueba las citas y prepara el mazo. Puedes empezar a estudiar en cuanto aparece la primera tarjeta. La revisión manual de candidatos sigue disponible para páginas web.
+- **Leer y guardar palabras.** Importa un capítulo, toca una expresión y guarda el sentido que quieres aprender. Vokai traduce por ventanas, recuerda tu posición y puede preparar la pronunciación mientras lees. Crea el mazo desde **Mi vocabulario**. [Guía del lector](docs/READER.md)
+- **Repasar.** Escucha, revela el significado y califica el recuerdo con **Otra vez**, **Difícil**, **Bien** o **Fácil**. Tu actividad, el calendario y las rachas se guardan en PostgreSQL.
 
 ## Ejecutar localmente
 
 1. Instala Node.js 24 y ejecuta `npm ci`. Copia `.env.example` a `.env.local`.
 2. Configura `DATABASE_URL` hacia una base PostgreSQL con codificación **UTF-8** (`ENCODING 'UTF8'`, necesaria para persistir símbolos IPA) y ejecuta `npm run migrate`.
 3. Activa el [piloto web privado](docs/AGENT_AUTHENTICATION.md#piloto-web-privado) y conecta Antigravity en **Ajustes → Tus agentes** para analizar textos y generar tarjetas. Puedes crear mazos manuales y estudiar los guardados desde cualquier instalación.
-4. Abre `localhost:3000`. Si desarrollas con Next.js en el host y el agente en su contenedor, ejecuta `npm run worker` y `npm run dev` en terminales separadas. Kokoro descarga su modelo la primera vez y conserva el caché en `APP_DATA_DIR/kokoro`.
+4. Si ejecutas Next.js en el host y el agente en su contenedor, corre `npm run worker` y `npm run dev` en terminales separadas. Abre `http://localhost:3000`, entra en el espacio de estudio y comprueba la conexión en Ajustes. Kokoro descarga su modelo la primera vez y conserva el caché en `APP_DATA_DIR/kokoro`.
 
-La creación parte de texto pegado o URL HTTPS pública. Puedes solicitar hasta 100 tarjetas desde texto pegado o elegir hasta 12 candidatos del análisis por URL. Las tarjetas se publican antes de completar sus recursos. Los mazos nuevos admiten estudio durante la generación y los trabajos se pueden pausar y reanudar desde el progreso guardado.
+## Qué prepara el agente
 
-Desde **Mazos** puedes crear una colección vacía, añadir tarjetas a mano o generar material para un mazo nuevo o existente. El calendario y las rachas usan los repasos guardados en PostgreSQL. Aplica las migraciones antes de abrir la versión nueva.
+Antigravity selecciona vocabulario relevante, resuelve el significado según el pasaje y propone ejemplos. Vokai valida citas y formatos antes de publicar. Kokoro sintetiza las pronunciaciones localmente y la búsqueda visual guarda imágenes pertinentes con sus licencias. Los sentidos sin imagen validada quedan pendientes y se pueden ilustrar desde el editor. La generación visual con la cuenta ACP del piloto sigue pendiente de verificación. [Multimedia](docs/MULTIMEDIA.md)
 
-Desde **Lecturas** puedes importar una página pública, texto pegado, EPUB, PDF con texto, DOCX o TXT. Consulta palabras y expresiones en contexto, guarda los sentidos que quieras estudiar y prepara un mazo con tu selección. El lector conserva la posición y separa las estadísticas de lectura de las de repaso. [Guía del lector](docs/READER.md)
+La autorización del agente requiere el piloto privado de un solo usuario descrito arriba. La demostración y los resultados de validación se documentan en el repositorio. [Deskathon](docs/HACKATHON.md) · [Rendimiento](docs/PERFORMANCE.md)
 
 Para comprobar el repositorio ejecuta `npm test`, `npm run lint`, `npm run typecheck`, `npm run format:check` y `npm run build`. `/api/health` comprueba el proceso web. Scripts de verificación: `scripts/smoke-live.ts`, `scripts/probe-visuals.ts`, `scripts/probe-chapter.ts` y `scripts/benchmark-kokoro.ts`.
 

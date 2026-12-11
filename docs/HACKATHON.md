@@ -4,6 +4,8 @@
 
 **Organizer deadline:** December 12 at 12:00 p.m. Mexico time (UTC−6), equivalent to 1:00 p.m. in Peru. Keep a 60-minute delivery buffer. The team video limit is two minutes. [Official agenda](https://deskathon.deska.dev/agenda) · [Judging criteria](https://deskathon.deska.dev/premios) · [Event FAQ](https://deskathon.deska.dev/preguntas)
 
+Las reglas permiten llegar con la idea y exigen empezar el código durante el evento. El primer commit visible de Vokai es `28e17cc`, del 10 de diciembre a las 13:50:23 en Guadalajara. El inicio oficial fue a las 13:00 de esa zona. El historial es compatible con la regla y deja sin verificar el trabajo que pudo ocurrir antes del primer commit. [Reglas y entrega](https://deskathon.deska.dev/en-vivo)
+
 | Criterion | Points | Evidence to show |
 | --- | ---: | --- |
 | End-to-end outcome | 30 | Submit a real passage, open the generated deck and complete a review. Record from the public commit. |
@@ -17,13 +19,18 @@
 
 Choose a short team-written or otherwise rights-cleared English text with two senses of the same word. Keep a verified public article as an alternative source, and practice both URL and paste. Show a few strong cards, one edit, and one review. Make visible whether audio and other assets are available.
 
-| Time | Shot |
+| Tiempo | Pantalla y narración |
 | --- | --- |
-| 0:00–0:15 | Explain the hours lost preparing one chapter. |
-| 0:15–0:35 | Add a real passage and choose level. |
-| 0:35–0:58 | Show actual processing status, then explain agent decisions, source evidence, and QA. Label any time cut in the recording. |
-| 0:58–1:35 | Reveal two contextual meanings, play English speech, edit one card and complete a review. |
-| 1:35–1:55 | Describe the learner benefit, show the repo, and demonstrate Deska only if it works. |
+| 0:00–0:14 | Portada. «Aprendí inglés leyendo novelas. Preparar una sola palabra me pedía buscar su sentido, traducirla y grabar cómo se pronuncia. Con Vokai empiezo por algo que quiero leer». |
+| 0:14–0:32 | Pegar un enlace o un pasaje autorizado, elegir nivel y pulsar **Crear mi mazo**. «Vokai recupera el texto y Antigravity decide qué vocabulario conviene estudiar en ese contexto». |
+| 0:32–0:51 | Mostrar progreso real. Rotular el salto en el tiempo. «Vokai comprueba que las expresiones aparezcan en el pasaje. Publica las tarjetas con sus ejemplos mientras prepara el audio y busca ilustraciones con licencia». |
+| 0:51–1:14 | Abrir el mazo generado, escuchar la palabra, revelar significado y guardar **Bien**. Mostrar la próxima fecha y el calendario. «El próximo repaso se adapta a cuánto recordé». |
+| 1:14–1:41 | En el lector, tocar un sustantivo, mostrar su traducción contextual y guardarlo. Abrir una tarjeta de la prueba del lector y mostrar la imagen con su crédito. «También puedo elegir mis palabras a medida que avanzo». |
+| 1:41–1:55 | Mostrar el inicio personal y el repo público. «Tu próxima lectura puede convertirse en la próxima lección. Vokai, inglés a partir de lo que ya te gusta leer». |
+
+### Descripción para la entrega
+
+Vokai ayuda a hispanohablantes a aprender inglés con novelas, artículos y documentos que les interesan. La persona pega un enlace o sube una lectura, y Antigravity selecciona vocabulario, resuelve significados en contexto y prepara ejemplos en un mazo listo para repasar. También puede guardar sus propias palabras mientras lee. Las tarjetas conservan la frase original, incluyen pronunciación y programan el siguiente repaso según el recuerdo. Vokai busca ilustraciones con licencia y deja pendientes los sentidos cuyo recurso visual aún requiere revisión.
 
 ## Submission checklist
 

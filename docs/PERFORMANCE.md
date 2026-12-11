@@ -116,3 +116,22 @@ The aligned batch produced 35 grounded alignments. The test sampled the first tw
 The browser moved through the opening paragraphs, saved five meanings, then jumped to paragraph 90 and requested an unprepared term. The scripted interaction spanned 209 s with pauses between steps. The five prepared requests took 32–110 ms (median 54 ms, nearest-rank p95 110 ms). Saving took 30–53 ms (median 37 ms, p95 53 ms). The cold request took 4.47 s and returned the sentence translation. A cached reader WAV returned valid bytes in 254 ms when the browser made two requests. The direct cache path took 32–106 ms over five requests (median 47 ms). That measures download completion. The snapshot at deck creation recorded 43 translated sentences, four prepared linguistic entries and five prepared word audios. The trial also recorded interrupted and unavailable speculative requests during position changes. The viewport now keeps its window across small scroll movements and lets a cached lookup finish without aborting the in-flight batch. The lookup sheet and navigation fit at 320 and 390 CSS pixels.
 
 The five-card deck published its first card in 7.06 s, finished linguistic work in 7.20 s and finished multimedia in 49.17 s. Four entries were reused. Kokoro supplied all 15 valid WAVs, including 11 cache hits from this reading and earlier runs. First deck audio was available at 19.14 s in this run. Newly enqueued decks can now publish a compatible saved word WAV alongside the card. The five-card run had zero attached images and three pending illustrations. The historical 100-card deck and its 299 WAVs were retained. The mixed-cache trial is too small to project 30–100 card times or infer the quota needed for a fresh run. The cumulative large run remains unmeasured.
+
+## Phase 6 · Consumer flow
+
+The two small live samples used the same public chapter, the connected Antigravity pilot and the existing native PostgreSQL workspace on December 11, 2026. The reader recovered 259 paragraphs and 2,941 words. The worker reported 1.86 s across access, extraction and cleanup for that import. The import-to-first-open measurement also includes the time before the reader requested the finished chapter, so it is not comparable to extraction latency.
+
+| Measurement | Automatic URL deck | Deck from saved reading vocabulary |
+| --- | ---: | ---: |
+| Published cards | 3 | 1 |
+| First card from worker start | about 87 s | 25 ms |
+| Full job from worker start | 105.99 s | 9.13 s |
+| Valid WAVs served | 8 | 3 |
+| Reused WAVs | 3 | 2 |
+| Attached images | 0 | 1 |
+| Pending illustrations | 3 | 0 |
+| Saved review | Bien, 1 day | Bien, 1 day |
+
+The first automatic sample was run before automatic source analysis time was included in the generator's milestone clock. The 87 s estimate adds approximately 80 s of extraction and vocabulary selection to the 6.85 s publication milestone. The worker's elapsed job measurement includes all phases. Antigravity recorded 11 vocabulary batches and one enrichment request for this automatic run, each successful. Token counters were unavailable. The browser showed the persisted day activity after review.
+
+The reader's *warehouse* lookup took 9.70 s in the browser and requested Antigravity. After it was saved, the existing example and pronunciation preparation finished before generation. The job associated the saved word WAV with the first card before preparing other clips. From job creation, the reader deck's first card took 1.04 s and media completion took 10.13 s. The attached licensed image took 9.06 s from worker start. [Visual diagnostics](MULTIMEDIA.md#phase-6--images-on-generated-decks)

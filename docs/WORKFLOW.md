@@ -4,17 +4,20 @@
 flowchart LR
   URL[Public URL] --> EX[Extract and classify document]
   EX --> VM[Mine base lemmas and evidence]
+  VM -->|Automatic deck| EN[Enrich and translate in batches]
   VM --> PREVIEW[Preview, choose candidates and confirm]
-  PREVIEW --> EN[Enrich and translate in batches]
-  PASTE[Pasted text] --> DIRECT[Mine vocabulary]
+  PREVIEW --> EN
+  PASTE[Paste or supported document] --> DIRECT[Mine vocabulary]
+  SAVED[Saved reading senses] --> EN
   DIRECT --> EN
   EN --> PH[CMUdict IPA & heteronym match]
-  PH --> IMG[Search & score images + reuse]
-  IMG --> TTS[Kokoro contextual WAV + progressive publish]
-  TTS --> REV[4-rating review & study toggles]
+  PH --> PUBLISH[Publish validated cards]
+  PUBLISH --> IMG[Search & score images + reuse]
+  PUBLISH --> TTS[Kokoro contextual WAVs]
+  PUBLISH --> REV[4-rating review & study toggles]
 ```
 
-- **Input** Pasted text or public HTTPS reading URL. The worker normalizes text into stable sentence IDs and UTF-16 offsets. A request can ask for 1–100 cards, bounded by the grounded candidates in the reading.
+- **Input** Pasted text, public HTTPS reading URL or a supported TXT, DOCX, EPUB or text PDF document. The worker normalizes text into stable sentence IDs and UTF-16 offsets. A request can ask for 1–100 cards, bounded by the grounded candidates in the reading.
 - **Sentence segmentation** Uses stable English sentence IDs and UTF-16 offsets, with bounded windows for long sentences. Cards cite an exact, usually 8–25-word excerpt centered on the studied form. Translation and Kokoro use that excerpt. The full sentence remains available as evidence, with ellipses added only by the display.
 - **Web analysis** Remove marked navigation, advertising, hidden HTML and duplicates. Keep author and translation credits as provenance. Trust explicit paragraph markup only for a recognized reader with complete order declarations, and use agent classification for unmarked pages. Preview counts distinguish recovered and cleaned words, reviewed paragraphs, and unique candidate lemmas.
 - **Bounds and timings** `VOKAI_WEB_ANALYSIS_CHARS` defaults to 60,000. A cap or ambiguous extraction is reported. The worker mines successive windows across the chapter and interleaves their best candidates. It stores coverage and estimated CEFR labels. Reading time uses 180 words per minute and the new-lemma filter uses the current library.
@@ -49,3 +52,7 @@ flowchart LR
 Each lookup uses an occurrence in the saved source and sends a bounded citation to the pilot. The resolution is stored by workspace and occurrence and includes lemma, part of speech, Spanish sense and source translation. Selections store their own editable Spanish gloss. A reader deck constructs its candidate plan in the same transaction as the generation job and retains the reading coordinates and source attribution. It enters enrichment directly with the saved senses and translations. The worker checkpoints the linguistic result, attachments and audio separately.
 
 See the [reader guide](READER.md), [measurements](PERFORMANCE.md) and [native image probe](MULTIMEDIA.md#phase-5--native-antigravity-image-probe).
+
+## Phase 6 automatic URL jobs
+
+The create form sends explicit automatic intent with the source and preferences. The worker runs the same public URL analysis and validated vocabulary selection used by the preview. Successful extraction and selected citations become a generation plan with source credits. Retries with a plan reuse it, including the credited source. Automatic analysis time is included in the first-card and total generation metrics. Unsupported or blocked sources offer pasted text. The manual preview still requires confirmation for the selected URL and level.
