@@ -8,6 +8,11 @@ export interface GenerationPlan {
   providerId?: string;
   text: string;
   sourceUrl: string | null;
+  sourceCredits?: {
+    author?: string;
+    translator?: string;
+    attributions: string[];
+  };
   candidates: DocumentCandidate[];
   reading?: {
     id: string;
@@ -44,6 +49,7 @@ export const createDeckSchema = requestSchema
     voice: voiceIdSchema.default("af_heart"),
     speed: z.number().min(0.75).max(1.25).default(1),
     analysisId: z.uuid().optional(),
+    automaticSource: z.boolean().optional(),
     selectedCandidates: z
       .array(z.string().max(100))
       .min(1)
@@ -108,13 +114,13 @@ export const editCardSchema = z.object({
 
 export const stages = {
   queued: "En cola",
-  extracting: "Analizando contenido",
-  mining: "Identificando vocabulario",
+  extracting: "Leyendo tu contenido",
+  mining: "Seleccionando vocabulario",
   enriching: "Preparando significados y ejemplos",
-  phonetics: "Analizando pronunciación",
+  phonetics: "Preparando la pronunciación",
   images: "Buscando imágenes",
-  audio: "Generando pronunciaciones",
-  saving: "Validando y publicando tarjetas",
+  audio: "Creando pronunciaciones",
+  saving: "Preparando tu mazo",
   completed: "Completado",
   paused: "En pausa",
   cancelled: "Cancelado",
@@ -206,6 +212,7 @@ export interface VisualMetrics {
 
 export interface DeckMetrics {
   extractMs?: number;
+  sourceAnalysisMs?: number;
   miningMs?: number;
   llmEnrichMs?: number;
   translationMs?: number;
@@ -273,6 +280,8 @@ export interface DeckSummary {
   due: number;
   createdAt?: string;
   cardsRequested?: number;
+  sourceUrl?: string | null;
+  readingTitle?: string;
   error: string | null;
 }
 

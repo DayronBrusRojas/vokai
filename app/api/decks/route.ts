@@ -15,6 +15,9 @@ import {
   enqueue,
   listDecks,
 } from "../../../src/storage/decks";
+import { maxPastedCharacters } from "../../../src/domain/contracts";
+import { maxReadingFileBytes } from "../../../src/domain/reading";
+import { importReadingFile } from "../../../src/workflow/reading-files";
 
 export async function GET() {
   try {
@@ -26,7 +29,50 @@ export async function GET() {
 
 export async function POST(request: Request) {
   if (!sameSiteWrite(request)) return fail("Solicitud externa rechazada.", 403);
-  const body = await request.json().catch(() => null);
+  let body;
+  if (request.headers.get("content-type")?.startsWith("multipart/form-data")) {
+    const length = Number(request.headers.get("content-length"));
+    if (!length || length > maxReadingFileBytes + 20_000)
+      return fail("Selecciona un documento de hasta 8 MB.", 413);
+    try {
+      const fields = await request.formData();
+      const file = fields.get("file");
+      const options = fields.get("options");
+      if (
+        !(file instanceof File) ||
+        file.size > maxReadingFileBytes ||
+        typeof options !== "string"
+      )
+        return fail("Selecciona un documento compatible.");
+      const metadata = JSON.parse(options);
+      if (!metadata || typeof metadata !== "object" || Array.isArray(metadata))
+        return fail("Revisa las preferencias del mazo.");
+      const owner = (await currentOwner(true))!;
+      await pilotLanguageModel(owner);
+      const chapter = await importReadingFile(
+        file.name,
+        Buffer.from(await file.arrayBuffer()),
+        AbortSignal.any([request.signal, AbortSignal.timeout(30_000)]),
+      );
+      const available = chapter.chapters
+        .flatMap(({ paragraphs }) => paragraphs)
+        .join("\n\n");
+      const text = available.slice(0, maxPastedCharacters).trimEnd();
+      body = {
+        ...metadata,
+        title: metadata.title || chapter.title.slice(0, 100),
+        source: { kind: "text", text },
+      };
+    } catch (error) {
+      if (error instanceof AgentFailure) return fail(error.message, 409);
+      return fail(
+        "No pudimos extraer texto del documento. Comprueba el formato o pega un fragmento.",
+        422,
+      );
+    }
+  } else {
+    body = await request.json().catch(() => null);
+  }
   if (body?.kind === "empty") {
     const empty = z
       .object({ requestId: z.uuid(), title: z.string().trim().min(1).max(100) })
@@ -70,7 +116,22 @@ export async function POST(request: Request) {
         ? await getAnalysis(owner, data.analysisId)
         : undefined;
       const requestedUrl = new URL(data.source.url);
+      if (requestedUrl.username || requestedUrl.password || requestedUrl.port)
+        return fail(
+          "Usa una URL pública sin credenciales ni puerto adicional.",
+        );
       requestedUrl.hash = "";
+      if (
+        data.automaticSource &&
+        !data.analysisId &&
+        !data.selectedCandidates
+      ) {
+        data.source.url = requestedUrl.href;
+        const id = await enqueue(owner, data, target.data);
+        return id
+          ? Response.json({ id }, { status: 202 })
+          : fail("Mazo de destino no disponible.", 409);
+      }
       if (
         !analysis?.result ||
         !isUsable(analysis.result.state) ||

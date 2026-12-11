@@ -102,6 +102,7 @@ export async function analyzeRecovered(
   signal: AbortSignal,
   providedModel?: LanguageModelProvider,
   purpose: "deck" | "reader" = "deck",
+  candidateLimit = maxGeneratedCards,
 ): Promise<AnalyzedDocument> {
   const {
     state,
@@ -259,7 +260,7 @@ export async function analyzeRecovered(
         provider!,
         sentences,
         level,
-        maxGeneratedCards,
+        candidateLimit,
         signal,
         true,
         (candidates) => {
@@ -295,6 +296,7 @@ export async function analyzeUrl(
   signal: AbortSignal,
   provider?: LanguageModelProvider,
   purpose: "deck" | "reader" = "deck",
+  candidateLimit = maxGeneratedCards,
 ) {
   const result = await analyzeRecovered(
     await recoverWebDocument(url, signal, undefined, report),
@@ -303,6 +305,7 @@ export async function analyzeUrl(
     signal,
     provider,
     purpose,
+    candidateLimit,
   );
   if (isUsable(result.state)) await report("preview");
   return result;

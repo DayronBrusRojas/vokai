@@ -27,6 +27,7 @@ import {
   writeAnalysis,
 } from "../src/storage/analysis.ts";
 import { analyzeUrl, emptyAnalysis } from "../src/workflow/analyze.ts";
+import { isUsable } from "../src/domain/document.ts";
 import { getKnownReadingSenses } from "../src/storage/readings.ts";
 import {
   prepareReaderAudio,
@@ -133,6 +134,33 @@ try {
         jobId: job.id,
         operation: job.plan?.reading ? "reader_deck" : "automatic_deck",
       });
+      let analysis = job.input.analysisId
+        ? (await getAnalysis(job.ownerId, job.input.analysisId))?.result
+        : undefined;
+      let sourceAnalysisMs: number | undefined;
+      if (
+        !job.plan &&
+        job.input.automaticSource &&
+        job.input.source.kind === "url" &&
+        !job.input.analysisId
+      ) {
+        const analysisStarted = performance.now();
+        analysis = await analyzeUrl(
+          job.input.source.url,
+          job.input.level,
+          (stage) =>
+            touchJob(job, stage === "mining" ? "mining" : "extracting"),
+          signal,
+          languageModel,
+          "deck",
+          job.input.maxCards,
+        );
+        sourceAnalysisMs = Math.round(performance.now() - analysisStarted);
+        if (!isUsable(analysis.state) || !analysis.candidates.length)
+          throw new Error(
+            "No pudimos preparar tarjetas con el texto de esa página. Puedes volver a intentarlo con el fragmento pegado.",
+          );
+      }
       const result = await generateDeck(
         job.input,
         (stage, progress, cards, sourceUrl) =>
@@ -140,9 +168,8 @@ try {
         signal,
         {
           languageModel,
-          analysis: job.input.analysisId
-            ? (await getAnalysis(job.ownerId, job.input.analysisId))?.result
-            : undefined,
+          analysis,
+          sourceAnalysisMs,
           destinationCards: job.targetDeckId
             ? (await getDeck(job.ownerId, job.targetDeckId))?.cards
             : undefined,

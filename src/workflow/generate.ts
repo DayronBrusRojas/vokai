@@ -320,6 +320,7 @@ export async function minePassage(
 
 export interface GenerateHooks {
   analysis?: AnalyzedDocument;
+  sourceAnalysisMs?: number;
   destinationCards?: StudyCard[];
   existingCards?: StudyCard[];
   previousMetrics?: DeckMetrics;
@@ -364,7 +365,7 @@ export async function generateDeck(
     updates = updates.then(() => persist(stage, progress, snapshot, sourceUrl));
     return updates;
   }
-  const overallStarted = performance.now();
+  const overallStarted = performance.now() - (hooks?.sourceAnalysisMs ?? 0);
   const warnings: string[] = [];
   const existingCards = [...(hooks?.existingCards ?? [])];
   const cards: StudyCard[] = [...existingCards];
@@ -419,6 +420,8 @@ export async function generateDeck(
 
   const metrics: DeckMetrics = {
     extractMs: hooks?.previousMetrics?.extractMs ?? 0,
+    sourceAnalysisMs:
+      hooks?.sourceAnalysisMs ?? hooks?.previousMetrics?.sourceAnalysisMs,
     miningMs: hooks?.previousMetrics?.miningMs ?? 0,
     llmEnrichMs: hooks?.previousMetrics?.llmEnrichMs ?? 0,
     translationMs: hooks?.previousMetrics?.translationMs ?? 0,
@@ -495,7 +498,8 @@ export async function generateDeck(
     );
   }
 
-  await report("extracting", makeProgress(0, input.maxCards));
+  if (hooks?.sourceAnalysisMs === undefined)
+    await report("extracting", makeProgress(0, input.maxCards));
   const extractStart = performance.now();
   if (
     input.analysisId &&
@@ -536,6 +540,13 @@ export async function generateDeck(
   );
   const miningStart = performance.now();
   const prepared = hooks?.analysis;
+  const sourceCredits = prepared
+    ? {
+        author: prepared.author,
+        translator: prepared.translator,
+        attributions: prepared.attributions ?? [],
+      }
+    : hooks?.plan?.sourceCredits;
   const selected =
     hooks?.plan?.candidates ??
     (prepared
@@ -562,6 +573,7 @@ export async function generateDeck(
       text: passage.text,
       sourceUrl: source.sourceUrl,
       candidates: selected,
+      sourceCredits,
       providerId: activeProviders.providerId,
     });
 
@@ -1437,13 +1449,9 @@ export async function generateDeck(
                 attributions: hooks.plan.reading.credits,
               },
             }),
-          ...(hooks?.analysis && {
+          ...(sourceCredits && {
             sourceUrl: source.sourceUrl,
-            sourceCredits: {
-              author: hooks.analysis.author,
-              translator: hooks.analysis.translator,
-              attributions: hooks.analysis.attributions,
-            },
+            sourceCredits,
           }),
           revision: 1,
           visual:
