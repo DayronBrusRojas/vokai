@@ -2,6 +2,10 @@
 
 The worker publishes validated linguistic cards before completing independent image and audio queues. Existing Kokoro caching, voices, contextual IPA and exact surface-form targeting are retained. A card's primary audio and IPA use the same surface form shown in study. Connected text accounts do not confer image rights; approved visuals remain cached by contextual sense and the independent generator retains its existing policy.
 
+Phase 4.4 restores an exact cited excerpt on the study front. The word's `ended` event starts the configured pause before the excerpt. Revealing, leaving the card or playing a clip manually cancels the automatic sequence. The media worker can still deliver clips to a card already in study.
+
+Concrete retrieval can retry a different high-scoring, licensed candidate after a download failure. Commons and Openverse retain their checked licenses and source credits. Pexels and Pixabay require operator keys and attribution. Unsplash requires direct hotlinking and view attribution, so a separate adapter would need a different delivery path. Antigravity documents an image tool for its SDK. The isolated ACP text pilot disallows tool execution and has no independently authorized visual endpoint. Abstract illustrations remain pending or available for manual replacement. [Openverse](https://docs.openverse.org/api/reference/index.html) · [Pexels](https://www.pexels.com/api/documentation/) · [Pixabay](https://pixabay.com/api/docs/) · [Unsplash](https://unsplash.com/documentation#hotlinking) · [Antigravity SDK](https://antigravity.google/docs/sdk/tools/)
+
 ## Spike B · Kokoro on Windows
 
 [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) publishes Apache-licensed weights. [kokoro-js](https://github.com/hexgrad/kokoro/blob/main/kokoro.js/README.md) supports Node CPU and browser WASM/WebGPU. The probe used Windows, Node 24, kokoro-js 1.2.1, CPU and q8. The cached ONNX weights occupied 92,361,116 bytes, excluding runtime and support assets. The first observed model load was 11.0 s and cached loads took 1.3–2.1 s. Process RSS after observed renders ranged from about 275 to 338 MiB.
