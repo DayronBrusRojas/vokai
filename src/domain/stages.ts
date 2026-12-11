@@ -104,3 +104,33 @@ export function normalizePassage(value: string) {
 
   return passageSchema.parse({ text, sentences });
 }
+
+/** Keep original sentence IDs and add stable suffixes for bounded model windows. */
+export function vocabularySentences(
+  passage: ReturnType<typeof normalizePassage>,
+) {
+  return passage.sentences.flatMap((sentence) => {
+    if (sentence.text.length <= 600) return [sentence];
+    const words = [...sentence.text.matchAll(/\S+/gu)];
+    const windows: typeof passage.sentences = [];
+    let first = 0;
+    while (first < words.length) {
+      const start = words[first].index;
+      let last = first;
+      while (
+        last + 1 < words.length &&
+        words[last + 1].index + words[last + 1][0].length - start <= 600
+      )
+        last++;
+      const end = words[last].index + words[last][0].length;
+      if (end - start <= 600)
+        windows.push({
+          id: `${sentence.id}-${windows.length + 1}`,
+          start: sentence.start + start,
+          text: sentence.text.slice(start, end),
+        });
+      first = last + 1;
+    }
+    return windows;
+  });
+}

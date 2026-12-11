@@ -2,6 +2,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { writeFile } from "node:fs/promises";
 import {
   claimJob,
+  checkpointCardMedia,
   database,
   finishJob,
   getDeck,
@@ -121,6 +122,8 @@ try {
           retryCandidates: job.retryCandidates,
           plan: job.plan,
           savePlan: (plan) => saveGenerationPlan(job, plan),
+          saveMedia: (stage, progress, card) =>
+            checkpointCardMedia(job, stage, progress, card),
           getApprovedVisual: (senseId) =>
             getApprovedVisual(job.ownerId, senseId),
           saveApprovedVisual: (senseId, asset) =>

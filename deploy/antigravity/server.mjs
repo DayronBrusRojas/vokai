@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
-import { agentProcess, runAcp } from "./acp.mjs";
+import { agentProcess, closeAcp, runAcp } from "./acp.mjs";
 
 const token = Buffer.from(process.env.VOKAI_AGENT_PILOT_TOKEN ?? "");
 if (token.length < 32) throw new Error("Missing pilot service token");
@@ -202,6 +202,7 @@ const server = createServer(async (req, res) => {
     if (req.url === "/quota") return reply(res, 200, await readQuota());
     if (req.url === "/interrupt") {
       task?.abort();
+      closeAcp();
       if (attempt?.child) {
         attempt.phase = "cancelled";
         attempt.url = undefined;
@@ -213,6 +214,7 @@ const server = createServer(async (req, res) => {
     }
     if (req.url === "/login/start") {
       if (task || attempt?.child) return reply(res, 409, { error: "busy" });
+      closeAcp();
       return reply(res, 202, startLogin());
     }
     if (req.url === "/login/confirm" || req.url === "/login/cancel") {
@@ -268,7 +270,7 @@ const server = createServer(async (req, res) => {
           ...policy.prompts.map((name) => documents[name]),
           ...(body.kind === "combined"
             ? [
-                "For each numbered candidate return its contextual English gloss, a short English example using its target form or lemma, and natural Spanish translations of the meaning, the exact source sentence and the new example. Preserve distinctions between senses. Identify part of speech, estimated CEFR and a short faithful visual cue. Use search for concrete meanings, generate for actions or abstractions, and none if a visual would add nothing. Keep all required fields and the candidate numbers.",
+                "For each numbered candidate give the contextual English gloss, a short new English example with the target form or lemma, and natural Spanish translations of the meaning, the exact sentence field and the example. The optional context field is evidence for interpretation only; never translate it instead of sentence. Identify part of speech, CEFR and a faithful visual cue. Use search for concrete meanings, generate for actions or abstractions, none when unhelpful.",
               ]
             : []),
           "Match the source evidence exactly. Keep meanings contextual and use natural Spanish when the output calls for translation.",

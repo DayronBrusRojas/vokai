@@ -84,7 +84,7 @@ export const candidateSchema = z.object({
 });
 export type DocumentCandidate = z.infer<typeof candidateSchema>;
 
-export const sourceCharacterLimit = 7000;
+export const sourceCharacterLimit = 60_000;
 const words = (text: string) => text.match(/\p{L}+(?:[’'-]\p{L}+)*/gu) ?? [];
 export const wordCount = (text: string) => words(text).length;
 export function passageStats(text: string) {
@@ -108,6 +108,8 @@ export interface AnalyzedDocument {
   attributions?: string[];
   language?: string;
   recoveredWords?: number;
+  reviewedParagraphs?: number;
+  recoverableParagraphs?: number;
   paragraphs?: number;
   excludedBlocks?: number;
   paragraphEvidence?: { blockId: string; start: number; end: number }[];

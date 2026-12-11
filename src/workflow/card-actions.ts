@@ -20,7 +20,7 @@ import {
   type KokoroVoice,
 } from "../providers/kokoro.ts";
 import { getImageSearchProviders } from "../providers/registry.ts";
-import { cacheImage } from "../storage/media.ts";
+import { cacheImage, persistRetrievedImage } from "../storage/media.ts";
 import {
   COMMON_SYSTEM_PROMPT,
   loadPromptsV2,
@@ -109,14 +109,13 @@ export async function regenerateCardImage(
     {
       ...direction,
       visualStrategy:
-        direction.visualStrategy === "none"
-          ? "search"
-          : direction.visualStrategy,
+        classified.strategy === "none" ? "search" : classified.strategy,
       suitability: "recommended",
     },
     {
       searches: getImageSearchProviders(),
       context: { lemma: card.lemma, gloss: card.gloss },
+      persistRetrieved: (asset) => persistRetrievedImage(asset, signal),
       signal,
     },
   );

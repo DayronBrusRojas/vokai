@@ -157,6 +157,13 @@ export const cardSchema = z
       sentenceId: z.string().min(1),
       start: z.number().int().nonnegative(),
       originalQuote: z.string().max(600).optional(),
+      targetOffset: z.number().int().nonnegative().optional(),
+      context: z
+        .object({
+          text: z.string().min(1).max(maxPastedCharacters),
+          start: z.number().int().nonnegative(),
+        })
+        .optional(),
     }),
     examples: z.array(translatedSentenceSchema).min(1).max(4),
     classification: z.object({
@@ -240,6 +247,23 @@ export function validateDeckResult(
     if (sourceText.slice(start, start + text.length) !== text) {
       throw new Error("Card evidence does not match the source");
     }
+    const { context, targetOffset } = card.evidence;
+    if (
+      targetOffset !== undefined &&
+      text.slice(targetOffset, targetOffset + card.originalForm.length) !==
+        card.originalForm
+    )
+      throw new Error("Card evidence target does not match the source");
+    if (
+      context &&
+      (sourceText.slice(context.start, context.start + context.text.length) !==
+        context.text ||
+        start < context.start ||
+        start + text.length > context.start + context.text.length)
+    )
+      throw new Error(
+        "Card evidence context does not contain the original quote",
+      );
     if (senses.has(card.senseId) || ids.has(card.id)) {
       throw new Error("Duplicate sense or card id");
     }

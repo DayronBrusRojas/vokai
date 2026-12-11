@@ -4,7 +4,7 @@ import type {
   ExecutionReport,
   ExecutionScope,
 } from "../domain/agent-usage.ts";
-import { database } from "./decks.ts";
+import { database, writeDeckCheckpoint } from "./decks.ts";
 
 export async function trackAgentExecution(
   owner: string,
@@ -15,9 +15,9 @@ export async function trackAgentExecution(
   retry: boolean,
 ) {
   const id = randomUUID();
-  await database().query(
+  await writeDeckCheckpoint(
     `INSERT INTO vokai_agent_execution(id,owner_id,provider,account_id,analysis_id,job_id,stage,retry)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (id) DO NOTHING`,
     [
       id,
       owner,
@@ -31,7 +31,7 @@ export async function trackAgentExecution(
   );
   const started = performance.now();
   return (outcome: ExecutionOutcome, model?: string) =>
-    database().query(
+    writeDeckCheckpoint(
       `UPDATE vokai_agent_execution SET finished_at=now(), duration_ms=$3, outcome=$4, model=$5
      WHERE owner_id=$1 AND id=$2 AND finished_at IS NULL`,
       [

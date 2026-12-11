@@ -32,7 +32,7 @@ export async function queueAnalysis(
       `SELECT id FROM vokai_document_analysis
        WHERE owner_id=$1 AND url=$2 AND level=$3 AND stage='done'
          AND result->>'state' IN ('SUCCESS', 'PARTIAL_CONTENT')
-         AND result ? 'paragraphEvidence' AND created_at >= now()-interval '24 hours'
+         AND result ? 'reviewedParagraphs' AND created_at >= now()-interval '24 hours'
        ORDER BY created_at DESC LIMIT 1`,
       [owner, url, level],
     );

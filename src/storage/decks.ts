@@ -48,7 +48,10 @@ export function isTransientDeckStorageError(error: unknown) {
   );
 }
 
-async function writeDeckCheckpoint(query: string, parameters: unknown[]) {
+export async function writeDeckCheckpoint(
+  query: string,
+  parameters: unknown[],
+) {
   for (let attempt = 0; ; attempt++) {
     try {
       return await database().query(query, parameters);
@@ -352,6 +355,45 @@ export async function touchJob(
   if (!result.rowCount) throw new Error("Job lease expired");
 }
 
+export async function checkpointCardMedia(
+  job: Job,
+  medium: "images" | "audio",
+  progress: DeckProgress,
+  card: StudyCard,
+) {
+  const fields =
+    medium === "images"
+      ? {
+          image: card.image ?? null,
+          imageStatus: card.imageStatus,
+          imageResolution: card.imageResolution,
+          visualCandidates: card.visualCandidates,
+        }
+      : { audio: card.audio, audioStatus: card.audioStatus };
+  const result = await writeDeckCheckpoint(
+    `UPDATE vokai_deck d SET stage=$4, progress=$5::jsonb, lease_until=now()+interval '3 minutes',
+     cards=jsonb_set(d.cards, ARRAY[item.ordinal::text],
+       (CASE WHEN ($7::jsonb->'image')='null'::jsonb THEN item.card-'image' ELSE item.card END) || jsonb_strip_nulls($7::jsonb) ||
+       jsonb_build_object('mediaCheckpoint', coalesce(item.card->'mediaCheckpoint','{}'::jsonb) || jsonb_build_object($8::text,true)), false)
+     FROM (
+       SELECT (ordinality-1) AS ordinal, element AS card FROM vokai_deck x
+       CROSS JOIN LATERAL jsonb_array_elements(x.cards) WITH ORDINALITY AS items(element,ordinality)
+       WHERE x.owner_id=$1 AND x.id=$2 AND x.lease_token=$3 AND element->>'id'=$6
+     ) item WHERE d.owner_id=$1 AND d.id=$2 AND d.lease_token=$3`,
+    [
+      job.ownerId,
+      job.id,
+      job.token,
+      medium,
+      JSON.stringify(progress),
+      card.id,
+      JSON.stringify(fields),
+      medium === "images" ? "image" : "audio",
+    ],
+  );
+  if (!result.rowCount) throw new Error("Job lease expired");
+}
+
 export async function finishJob(
   job: Job,
   result:
@@ -586,6 +628,11 @@ export async function updateCard(
         ...current.evidence,
         text: nextSourceText,
         originalQuote,
+        targetOffset:
+          nextSourceText === current.evidence.text &&
+          nextWord === current.originalForm
+            ? current.evidence.targetOffset
+            : undefined,
         translation: edit.sourceTranslation,
       },
       examples: nextExamples,

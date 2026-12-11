@@ -179,6 +179,8 @@ export interface DeckMetrics {
   imageMs?: number;
   audioMs?: number;
   timeToFirstCardMs?: number;
+  linguisticCompletedMs?: number;
+  milestonesMs?: Record<string, number>;
   totalMs?: number;
   cardsCompleted: number;
   candidatesSelected?: number;
@@ -204,6 +206,10 @@ export interface DeckProgress {
   warnings?: string[];
   metrics?: DeckMetrics;
   retryCandidates?: string[];
+  mediaWork?: {
+    audio?: string;
+    image?: { cardId: string; action: "searching" | "generating" };
+  };
 }
 
 export interface DeckSummary {

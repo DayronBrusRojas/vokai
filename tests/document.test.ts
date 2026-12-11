@@ -74,6 +74,27 @@ test("recognizes normal prose and common HTTP 200 access or empty pages", () => 
   );
 });
 
+test("uses the declared reading order and retains invented words in marked narration", () => {
+  const page = parseWebDocument(
+    html(`<main><div class="td-reading-flow" style="display:flex">
+    <p class="td-text-para" style="order:2">${p2}</p>
+    <p class="td-s-para-noise" style="order:1.5">A long insertion outside the reading.</p>
+    <p class="td-text-para" style="order:1">${p1} The Lumifolk <span class="td-s-noise">discardme</span> watched.</p>
+    <p class="td-visible-watermark" style="order:3">Translated by Vokai Test.</p>
+  </div></main>`),
+  );
+  assert.equal(page.markupNarration, true);
+  assert.deepEqual(
+    page.blocks.filter(({ kind }) => !kind).map(({ text }) => text),
+    [`${p1} The Lumifolk watched.`, p2],
+  );
+  assert.equal(
+    page.blocks.filter(({ kind }) => kind === "unrelated_content").length,
+    1,
+  );
+  assert.deepEqual(page.attributions, ["Translated by Vokai Test."]);
+});
+
 test("maps fetch failures to consumer states without using the network", async () => {
   const cases = [
     [new Error("El servidor respondió con estado HTTP 403."), "HTTP_FORBIDDEN"],

@@ -7,6 +7,10 @@ import { AgentFailure } from "../src/domain/agent-runtime.ts";
 import type { GenerationPlan, StudyCard } from "../src/domain/decks.ts";
 import type { LanguageModelProvider } from "../src/domain/providers.ts";
 import { generateDeck } from "../src/workflow/generate.ts";
+import {
+  citeStudyExcerpt,
+  targetOffset,
+} from "../src/domain/study-evidence.ts";
 
 const nouns =
   "apple arrow bag ball basket bell boat book bottle box bridge brush bucket button cake candle car carpet castle chair clock cloud coat coin comb compass cup desk door drum fence flag flower fork frame garden gate glass glove hammer hat jar key kite lamp lantern leaf letter lock map mirror moon mug needle net notebook orange oven pan paper pear pencil pillow pin plank plate pot purse radio rain ring rope saddle scarf school shell shelf shoe shovel soap sock spoon star stone stove table tent thread ticket towel train tray tree trumpet umbrella vase violin wall watch wheel window wood".split(
@@ -306,7 +310,7 @@ test("run tracking closes failed attempts and retries exactly once", async () =>
 });
 
 test("combined batches continue while media is running and publish both checkpoints", async () => {
-  const input = inputFor(6);
+  const input = inputFor(14);
   const fixture = fixtureModel({ mining: 0 });
   const nextBatch = Promise.withResolvers<void>();
   let combined = 0;
@@ -317,7 +321,7 @@ test("combined batches continue while media is running and publish both checkpoi
     const data = payload.data as { candidates?: { lemma: string }[] };
     if (!data.candidates) return fixture.generate(payload, signal);
     combined++;
-    if (combined === 2) nextBatch.resolve();
+    if (combined === 3) nextBatch.resolve();
     const meanings = (await fixture.generate(payload, signal)) as {
       entries: object[];
     };
@@ -355,13 +359,30 @@ test("combined batches continue while media is running and publish both checkpoi
       },
     },
   );
-  assert.equal(combined, 2);
+  assert.equal(combined, 3);
   assert.equal(separateTranslations, 0);
   assert.equal(startedMedia, true);
-  assert.equal(result.cards.length, 6);
+  assert.equal(result.cards.length, 14);
   assert.ok(result.cards.every((card) => card.audio?.length === 3));
   assert.deepEqual(
     reports,
     [...reports].sort((a, b) => a - b),
   );
+});
+
+test("cites a continuous excerpt and keeps offsets for an inflected phrase", () => {
+  const text =
+    "When the gate opened and the rain stopped over the valley, the travellers gave up their seats so that the younger children could watch from the window, even though they had waited in the cold queue since dawn.";
+  const result = citeStudyExcerpt({ text, start: 150 }, "gave up");
+  assert.ok(result.text.split(/\s+/u).length <= 25);
+  assert.equal(
+    text.slice(result.start - 150, result.start - 150 + result.text.length),
+    result.text,
+  );
+  assert.equal(
+    result.text.slice(result.targetOffset, result.targetOffset + 7),
+    "gave up",
+  );
+  assert.deepEqual(result.context, { text, start: 150 });
+  assert.equal(targetOffset("The drawer slid open.", "draw"), -1);
 });

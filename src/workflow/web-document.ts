@@ -50,6 +50,8 @@ export interface RecoveredDocument {
   sourceUrl?: string;
   languageHint?: string;
   timing: { accessMs?: number; extractionMs?: number; cleaningMs?: number };
+  markupNarration?: boolean;
+  recoveredWords?: number;
 }
 
 export function parseWebDocument(html: string): RecoveredDocument {
@@ -137,6 +139,31 @@ export function parseWebDocument(html: string): RecoveredDocument {
     semantic.find(
       (node) => node.querySelectorAll("p,blockquote").length >= 2,
     ) ?? document.body;
+  // This reader declares which blocks are prose and uses CSS flex order as its reading order.
+  const reader = semanticRoot.querySelector(".td-reading-flow");
+  const readerChildren = reader ? [...reader.children] : [];
+  const readerParagraphs = readerChildren.filter((node) =>
+    node.matches("p.td-text-para"),
+  );
+  const markedReader =
+    readerParagraphs.length >= 2 &&
+    readerChildren.every(
+      (node) =>
+        !node.matches("p") ||
+        node.matches(".td-text-para,.td-s-para-noise,.td-visible-watermark"),
+    ) &&
+    readerParagraphs.every((node) =>
+      /^\d+$/u.test((node as HTMLElement).style.order),
+    );
+  const readerBlocks = markedReader
+    ? readerChildren
+        .filter((node) => node.matches("p"))
+        .sort(
+          (a, b) =>
+            Number((a as HTMLElement).style.order) -
+            Number((b as HTMLElement).style.order),
+        )
+    : undefined;
   const candidates = [...semanticRoot.querySelectorAll(prose)].filter(
     (node) =>
       !node.parentElement?.closest("p,pre,h1,h2,h3,h4") &&
@@ -169,11 +196,24 @@ export function parseWebDocument(html: string): RecoveredDocument {
   const selected = concentrated
     ? candidates.filter((node) => concentrated.contains(node))
     : candidates;
-  const nodes = selected.length >= 2 ? selected : [...fallback];
+  const nodes =
+    readerBlocks ?? (selected.length >= 2 ? selected : [...fallback]);
+  result.markupNarration = markedReader;
   result.timing.extractionMs = Math.round(performance.now() - started);
   const cleaning = performance.now();
   const seen = new Set<string>();
+  let removedInserts = 0;
+  result.recoveredWords = nodes.reduce(
+    (total, node) => total + wordCount(node.textContent ?? ""),
+    0,
+  );
   result.blocks = nodes.flatMap((node, index) => {
+    if (markedReader && node.matches("p.td-text-para")) {
+      for (const insert of node.querySelectorAll(".td-s-noise")) {
+        insert.replaceWith(document.createTextNode(" "));
+        removedInserts++;
+      }
+    }
     const text = normalized(node.textContent ?? "");
     if (!text) return [];
     const id = `b${index + 1}`;
@@ -182,10 +222,15 @@ export function parseWebDocument(html: string): RecoveredDocument {
       /(?:^|[-_\s])noise(?:[-_\s]|$)/i.test(child.className),
     );
     let kind: DocumentBlock["kind"];
-    if (credit.test(text)) {
+    if (
+      credit.test(text) ||
+      (markedReader && node.matches(".td-visible-watermark"))
+    ) {
       kind = "attribution";
       keepAttribution(text);
-    } else if (promotion.test(text)) kind = "recommendation";
+    } else if (markedReader && node.matches(".td-s-para-noise"))
+      kind = "unrelated_content";
+    else if (promotion.test(text)) kind = "recommendation";
     else if (note.test(text)) kind = "translator_note";
     else if (node.matches("h1,h2,h3,h4")) kind = "chapter_heading";
     else if (
@@ -211,6 +256,10 @@ export function parseWebDocument(html: string): RecoveredDocument {
     return [{ id, text, kind }];
   });
   result.timing.cleaningMs = Math.round(performance.now() - cleaning);
+  if (removedInserts)
+    result.warnings.push(
+      `Se retiraron ${removedInserts} inserciones identificadas por el propio marcado de la página. Se conservaron los créditos.`,
+    );
   if (duplicateCount)
     result.warnings.push(`Se omitieron ${duplicateCount} párrafos repetidos.`);
   if (suspect)

@@ -112,3 +112,11 @@ export async function cacheImage(asset: ImageAsset, signal: AbortSignal) {
   await writeMedia(join(mediaFolder(), key), downloaded.bytes);
   return key;
 }
+
+export async function persistRetrievedImage(
+  asset: ImageAsset,
+  signal: AbortSignal,
+) {
+  const assetKey = asset.assetKey || (await cacheImage(asset, signal));
+  return assetKey ? { ...asset, assetKey } : undefined;
+}

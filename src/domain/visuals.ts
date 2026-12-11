@@ -174,6 +174,7 @@ const CONCRETE_SEARCH_WORDS = new Set([
   "train",
   "tree",
   "flower",
+  "warehouse",
 ]);
 
 const GENERATE_PRIORITY_WORDS = new Set([
@@ -198,6 +199,10 @@ const GENERATE_PRIORITY_WORDS = new Set([
   "peering",
   "refuse",
   "refusing",
+  "shortage",
+  "deadline",
+  "objection",
+  "surveillance",
 ]);
 
 const FUNCTION_OMIT_WORDS = new Set([
@@ -251,7 +256,11 @@ export function classifyVisualStrategy(input: {
     };
   }
 
-  if (GENERATE_PRIORITY_WORDS.has(lemmaLower)) {
+  if (
+    GENERATE_PRIORITY_WORDS.has(lemmaLower) ||
+    ["verb", "phrase", "adverb"].includes(posLower) ||
+    input.llmStrategy === "generate"
+  ) {
     return {
       strategy: "generate",
       reasoning:
@@ -266,14 +275,6 @@ export function classifyVisualStrategy(input: {
       textSignal,
     )
   ) {
-    if (posLower === "verb") {
-      return {
-        strategy: "generate",
-        reasoning:
-          "Aunque menciona objetos concretos, el uso contextual es verbal y enseña una acción.",
-        confidence: 0.82,
-      };
-    }
     return {
       strategy: "search",
       reasoning:
@@ -540,6 +541,15 @@ export async function searchVisualCandidates(
         ...(direction.searchQueries ?? []),
         direction.searchQuery,
         ...direction.alternatives,
+        ...(direction.visualStrategy === "search" &&
+        options.context?.lemma &&
+        (CONCRETE_SEARCH_WORDS.has(options.context.lemma.toLowerCase()) ||
+          sharesVisualSubject(
+            options.context.lemma,
+            direction.targetConcept ?? direction.concept,
+          ))
+          ? [options.context.lemma]
+          : []),
       ]
         .map((q) => q.trim())
         .filter(Boolean),
@@ -575,7 +585,7 @@ export async function searchVisualCandidates(
     const preliminary = rawAssets
       .map((asset) => scoreVisualCandidate(asset, direction, options.context))
       .filter((entry) => entry.score >= 3.5);
-    if (preliminary.length >= 6) break;
+    if (preliminary.length >= 3) break;
   }
 
   const allScored = rawAssets.map((asset) =>
@@ -647,6 +657,7 @@ export async function resolveVisual(
       asset: ImageAsset,
       direction: VisualDirection,
     ) => Promise<boolean>;
+    persistRetrieved?: (asset: ImageAsset) => Promise<ImageAsset | undefined>;
     signal: AbortSignal;
   },
 ): Promise<ResolveVisualResult> {
@@ -888,23 +899,40 @@ export async function resolveVisual(
     candidates = searchOut.candidates.map((item) => item.asset).slice(0, 6);
 
     const eligible = searchOut.candidates.filter((item) => item.score >= 3.5);
+    async function attach(
+      asset: ImageAsset,
+      reason: string,
+    ): Promise<ResolveVisualResult | undefined> {
+      const persisted = options.persistRetrieved
+        ? await options.persistRetrieved(asset).catch(() => undefined)
+        : asset;
+      if (!persisted) {
+        incomplete = true;
+        return;
+      }
+      return {
+        status: "attached",
+        asset: { ...persisted, originKind: "retrieved" },
+        candidates,
+        strategy: "search",
+        outcome: "retrieved",
+        avoidedGeneration: false,
+        rejectedCount,
+        cacheMs,
+        searchMs,
+        generateMs: 0,
+        reason,
+      };
+    }
     for (const candidate of eligible.slice(0, 3)) {
       options.signal.throwIfAborted();
       if (options.approve) {
         if (await options.approve(candidate.asset, direction)) {
-          return {
-            status: "attached",
-            asset: { ...candidate.asset, originKind: "retrieved" },
-            candidates,
-            strategy: "search",
-            outcome: "retrieved",
-            avoidedGeneration: false,
-            rejectedCount,
-            cacheMs,
-            searchMs,
-            generateMs: 0,
-            reason: "Imagen recuperada desde fuente autorizada.",
-          };
+          const selected = await attach(
+            candidate.asset,
+            "Imagen recuperada desde fuente autorizada.",
+          );
+          if (selected) return selected;
         }
         rejectedCount += 1;
         continue;
@@ -917,19 +945,11 @@ export async function resolveVisual(
             options.signal,
           );
           if (verdict.relevant) {
-            return {
-              status: "attached",
-              asset: { ...candidate.asset, originKind: "retrieved" },
-              candidates,
-              strategy: "search",
-              outcome: "retrieved",
-              avoidedGeneration: false,
-              rejectedCount,
-              cacheMs,
-              searchMs,
-              generateMs: 0,
-              reason: "Imagen recuperada y validada por visión.",
-            };
+            const selected = await attach(
+              candidate.asset,
+              "Imagen recuperada y validada por visión.",
+            );
+            if (selected) return selected;
           }
           rejectedCount += 1;
         } catch {
@@ -943,19 +963,11 @@ export async function resolveVisual(
           candidate.score >= minScore &&
           candidate.matchedTokens.length >= minTokens
         ) {
-          return {
-            status: "attached",
-            asset: { ...candidate.asset, originKind: "retrieved" },
-            candidates,
-            strategy: "search",
-            outcome: "retrieved",
-            avoidedGeneration: false,
-            rejectedCount,
-            cacheMs,
-            searchMs,
-            generateMs: 0,
-            reason: "Imagen recuperada desde fuente autorizada.",
-          };
+          const selected = await attach(
+            candidate.asset,
+            "Imagen recuperada desde fuente autorizada.",
+          );
+          if (selected) return selected;
         }
         rejectedCount += 1;
       }

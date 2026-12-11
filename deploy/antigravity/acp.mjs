@@ -20,10 +20,23 @@ export function agentProcess(args, acp = true) {
   );
 }
 
+let transport;
+
+export function closeAcp() {
+  transport?.stop();
+  transport = undefined;
+}
+
 export async function runAcp(signal, prompt, preference = "fast") {
-  signal.throwIfAborted();
+  if (!transport?.available()) {
+    closeAcp();
+    transport = openAcp();
+  }
+  return transport.run(signal, prompt, preference);
+}
+
+function openAcp() {
   const agent = agentProcess([]);
-  const closed = new Promise((resolve) => agent.once("close", resolve));
   agent.stderr.resume();
   const lines = createInterface({ input: agent.stdout });
   const pending = new Map();
@@ -31,14 +44,18 @@ export async function runAcp(signal, prompt, preference = "fast") {
   let sessionId;
   let output = "";
   let failure;
+  let initialized;
+  let runs = 0;
+  let idle;
   function terminate(kind) {
     failure ??= kind;
+    clearTimeout(idle);
     for (const request of pending.values()) request.reject(new Error(failure));
     pending.clear();
+    lines.close();
     agent.kill("SIGKILL");
   }
   const abort = () => terminate("timeout");
-  signal.addEventListener("abort", abort, { once: true });
   agent.on("error", () => terminate("unavailable"));
   agent.on("exit", () => terminate("unavailable"));
   agent.stdin.on("error", () => terminate("unavailable"));
@@ -97,87 +114,104 @@ export async function runAcp(signal, prompt, preference = "fast") {
         : "unavailable";
     call.reject(new Error(kind));
   });
-  try {
-    const initialized = await request("initialize", {
-      protocolVersion: 1,
-      clientCapabilities: {},
-      clientInfo: { name: "vokai", version: "0.1.0" },
-    });
-    if (initialized?.protocolVersion !== 1) throw new Error("unavailable");
-    const session = await request("session/new", {
-      cwd: "/workspace",
-      mcpServers: [],
-    });
-    ({ sessionId } = session);
-    if (typeof sessionId !== "string") throw new Error("invalid");
-    if (!prompt) return;
-    let options = session.configOptions ?? [];
-    async function configure(option, value) {
-      if (!value || value === option.currentValue) return;
-      const result = await request("session/set_config_option", {
-        sessionId,
-        configId: option.id,
-        value,
-      });
-      if (Array.isArray(result?.configOptions)) options = result.configOptions;
-    }
-    const modelOption = options.find((item) => item.category === "model");
-    const models =
-      modelOption?.options?.flatMap((option) => option.options ?? [option]) ??
-      [];
-    if (preference === "fast") {
-      const flash = models.find((option) =>
-        /gemini.*flash/i.test(option.name ?? option.value),
-      );
-      if (flash) await configure(modelOption, flash.value);
-      else if (
-        /carbon|fable|astra|\bpro\b/i.test(
-          models.find((item) => item.value === modelOption?.currentValue)
-            ?.name ??
-            modelOption?.currentValue ??
-            "",
-        )
-      )
-        throw new Error("unavailable");
-    }
-    const thought = options.find(
-      (item) =>
-        item.category === "thought_level" || item.category === "thought",
-    );
-    const wanted = { fast: "low", balanced: "medium", advanced: "high" }[
-      preference
-    ];
-    const level = thought?.options
-      ?.flatMap((option) => option.options ?? [option])
-      .find((item) => item.value === wanted);
-    if (level) await configure(thought, level.value);
-    const chosenModel = options.find((item) => item.category === "model");
-    const chosenThought = options.find((item) => item.id === thought?.id);
-    const chosenName = chosenModel?.options
-      ?.flatMap((item) => item.options ?? [item])
-      .find((item) => item.value === chosenModel.currentValue)?.name;
-    const reply = await request("session/prompt", {
-      sessionId,
-      prompt: [{ type: "text", text: prompt }],
-    });
-    if (reply?.stopReason !== "end_turn") throw new Error("invalid");
+  async function run(signal, prompt, preference) {
+    signal.throwIfAborted();
+    clearTimeout(idle);
+    runs++;
+    output = "";
+    signal.addEventListener("abort", abort, { once: true });
     try {
-      const data = JSON.parse(
-        output.trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/g, ""),
+      initialized ??= request("initialize", {
+        protocolVersion: 1,
+        clientCapabilities: {},
+        clientInfo: { name: "vokai", version: "0.1.0" },
+      });
+      if ((await initialized)?.protocolVersion !== 1)
+        throw new Error("unavailable");
+      const session = await request("session/new", {
+        cwd: "/workspace",
+        mcpServers: [],
+      });
+      ({ sessionId } = session);
+      if (typeof sessionId !== "string") throw new Error("invalid");
+      if (!prompt) return;
+      let options = session.configOptions ?? [];
+      async function configure(option, value) {
+        if (!value || value === option.currentValue) return;
+        const result = await request("session/set_config_option", {
+          sessionId,
+          configId: option.id,
+          value,
+        });
+        if (Array.isArray(result?.configOptions))
+          options = result.configOptions;
+      }
+      const modelOption = options.find((item) => item.category === "model");
+      const models =
+        modelOption?.options?.flatMap((option) => option.options ?? [option]) ??
+        [];
+      if (preference === "fast") {
+        const flash = models.find((option) =>
+          /gemini.*flash/i.test(option.name ?? option.value),
+        );
+        if (flash) await configure(modelOption, flash.value);
+        else if (
+          /carbon|fable|astra|\bpro\b/i.test(
+            models.find((item) => item.value === modelOption?.currentValue)
+              ?.name ??
+              modelOption?.currentValue ??
+              "",
+          )
+        )
+          throw new Error("unavailable");
+      }
+      const thought = options.find(
+        (item) =>
+          item.category === "thought_level" || item.category === "thought",
       );
-      return {
-        data,
-        model:
-          chosenName &&
-          [chosenName, chosenThought?.currentValue].filter(Boolean).join(" · "),
-      };
-    } catch {
-      throw new Error("invalid");
+      const wanted = { fast: "low", balanced: "medium", advanced: "high" }[
+        preference
+      ];
+      const level = thought?.options
+        ?.flatMap((option) => option.options ?? [option])
+        .find((item) => item.value === wanted);
+      if (level) await configure(thought, level.value);
+      const chosenModel = options.find((item) => item.category === "model");
+      const chosenThought = options.find((item) => item.id === thought?.id);
+      const chosenName = chosenModel?.options
+        ?.flatMap((item) => item.options ?? [item])
+        .find((item) => item.value === chosenModel.currentValue)?.name;
+      const reply = await request("session/prompt", {
+        sessionId,
+        prompt: [{ type: "text", text: prompt }],
+      });
+      if (reply?.stopReason !== "end_turn") throw new Error("invalid");
+      try {
+        const data = JSON.parse(
+          output.trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/g, ""),
+        );
+        return {
+          data,
+          model:
+            chosenName &&
+            [chosenName, chosenThought?.currentValue]
+              .filter(Boolean)
+              .join(" · "),
+        };
+      } catch {
+        throw new Error("invalid");
+      }
+    } finally {
+      signal.removeEventListener("abort", abort);
+      sessionId = undefined;
+      output = "";
+      if (!failure)
+        idle = setTimeout(() => terminate("unavailable"), 60_000).unref();
     }
-  } finally {
-    signal.removeEventListener("abort", abort);
-    lines.close();
-    agent.kill("SIGKILL");
-    await closed;
   }
+  return {
+    run,
+    stop: () => terminate("unavailable"),
+    available: () => !failure && runs < 32,
+  };
 }

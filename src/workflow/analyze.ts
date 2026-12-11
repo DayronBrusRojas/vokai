@@ -14,7 +14,7 @@ import {
   type DocumentBlock,
 } from "../domain/document.ts";
 import type { LanguageModelProvider } from "../domain/providers.ts";
-import { normalizePassage } from "../domain/stages.ts";
+import { normalizePassage, vocabularySentences } from "../domain/stages.ts";
 import { loadPromptsV2, minePassage, runStructured } from "./generate.ts";
 import {
   detectLanguage,
@@ -123,10 +123,9 @@ export async function analyzeRecovered(
   };
   if (!isUsable(state)) return result;
   const prose = recovered.blocks.filter((block) => !block.kind);
-  result.recoveredWords = recovered.blocks.reduce(
-    (sum, block) => sum + wordCount(block.text),
-    0,
-  );
+  result.recoveredWords =
+    recovered.recoveredWords ??
+    recovered.blocks.reduce((sum, block) => sum + wordCount(block.text), 0);
   await report("language");
   result.language = detectLanguage(
     prose
@@ -157,15 +156,24 @@ export async function analyzeRecovered(
     ),
   );
   const included: DocumentBlock[] = [];
+  result.recoverableParagraphs = prose.length;
   await report("classifying");
   const classification = performance.now();
-  const [prompt] = await loadPromptsV2(["document"]);
+  const [prompt] = recovered.markupNarration
+    ? []
+    : await loadPromptsV2(["document"]);
   try {
     for (const batch of batches) {
+      signal.throwIfAborted();
+      if (recovered.markupNarration) {
+        for (const block of batch) kinds.set(block.id, "narration");
+        included.push(...batch);
+        continue;
+      }
       const classified = await runStructured(
         provider,
         decisions,
-        prompt,
+        prompt!,
         { blocks: batch },
         signal,
       );
@@ -203,6 +211,10 @@ export async function analyzeRecovered(
   });
   result.text = included.map((block) => block.text).join("\n\n");
   result.paragraphs = included.length;
+  result.reviewedParagraphs = batches.reduce(
+    (sum, batch) => sum + batch.length,
+    0,
+  );
   result.excludedBlocks = recovered.blocks.length - included.length;
   result.stats = passageStats(result.text);
   if (skipped || result.blocks.some((block) => block.kind === "uncertain")) {
@@ -234,9 +246,7 @@ export async function analyzeRecovered(
   await report("mining");
   const mining = performance.now();
   try {
-    const sentences = normalizePassage(result.text).sentences.filter(
-      (sentence) => sentence.text.length <= 600,
-    );
+    const sentences = vocabularySentences(normalizePassage(result.text));
     if (sentences.length)
       result.candidates = await minePassage(
         provider,

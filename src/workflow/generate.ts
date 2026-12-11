@@ -31,7 +31,8 @@ import type {
   LanguageModelProvider,
   VisionProvider,
 } from "../domain/providers.ts";
-import { normalizePassage } from "../domain/stages.ts";
+import { normalizePassage, vocabularySentences } from "../domain/stages.ts";
+import { citeStudyExcerpt, targetOffset } from "../domain/study-evidence.ts";
 import { classifyVisualStrategy, resolveVisual } from "../domain/visuals.ts";
 import {
   estimateIpaWithPhonemizer,
@@ -39,7 +40,7 @@ import {
   speechLocale,
 } from "../providers/kokoro.ts";
 import { getImageSearchProviders } from "../providers/registry.ts";
-import { cacheImage } from "../storage/media.ts";
+import { cacheImage, persistRetrievedImage } from "../storage/media.ts";
 import { extractSource } from "./source.ts";
 import {
   candidateKey,
@@ -128,11 +129,18 @@ const translationsSchema = z.object({
 const combinedSchema = z.object({
   entries: z
     .array(
-      meaningsSchema.shape.entries.element.extend(
-        translationsSchema.shape.entries.element.shape,
-      ),
+      meaningsSchema.shape.entries.element
+        .omit({
+          altVisualQuery: true,
+          generationPrompt: true,
+          requiredVisualElements: true,
+          sceneKeywords: true,
+          avoidTerms: true,
+          reasoning: true,
+        })
+        .extend(translationsSchema.shape.entries.element.shape),
     )
-    .max(5),
+    .max(8),
 });
 const combinedEnvelope = z.object({ entries: z.array(z.unknown()).max(8) });
 const combinedOutputSchema = z.toJSONSchema(combinedSchema, {
@@ -190,7 +198,13 @@ export async function mineVocabulary(
     const item = { ...candidate, lemma };
     if (
       lemma &&
-      byId.get(candidate.sentenceId)?.text.includes(candidate.form)
+      (byId.get(candidate.sentenceId)?.text.includes(candidate.form) ??
+        false) &&
+      targetOffset(
+        byId.get(candidate.sentenceId)!.text,
+        candidate.form,
+        true,
+      ) >= 0
     ) {
       unique.set(candidateKey(item), item);
     }
@@ -223,26 +237,41 @@ export async function minePassage(
   const selected: DocumentCandidate[] = [];
   const hintedSenses = new Map<string, Set<string>>();
   let offset = 0;
-  while (offset < sentences.length && selected.length < limit) {
+  const groups: (typeof sentences)[] = [];
+  while (offset < sentences.length) {
     const group: typeof sentences = [];
     let size = 0;
     while (
       offset < sentences.length &&
-      group.length < 12 &&
-      size + sentences[offset].text.length <= 3800
+      group.length < (documentPreview ? 28 : 12) &&
+      size + sentences[offset].text.length <= (documentPreview ? 5200 : 3800)
     ) {
       const sentence = sentences[offset++];
       group.push(sentence);
       size += sentence.text.length;
     }
+    groups.push(group);
+  }
+  const prioritized: DocumentCandidate[][] = [];
+  const ordered = () => {
+    const balanced: DocumentCandidate[] = [];
+    for (let rank = 0; rank < 12; rank++) {
+      for (const group of prioritized)
+        if (group[rank]) balanced.push(group[rank]);
+    }
+    return balanced.slice(0, limit);
+  };
+  for (const group of groups) {
+    if (!documentPreview && selected.length >= limit) break;
     const candidates = await mineVocabulary(
       provider,
       group,
       level,
-      Math.min(12, limit - selected.length),
+      documentPreview ? 12 : Math.min(12, limit - selected.length),
       signal,
       documentPreview,
     );
+    const batch: DocumentCandidate[] = [];
     for (const candidate of candidates) {
       if (documentPreview) {
         const hint =
@@ -256,10 +285,12 @@ export async function minePassage(
         hintedSenses.set(candidate.lemma, seen);
       }
       selected.push(candidate);
+      batch.push(candidate);
     }
-    onBatch?.([...selected]);
+    prioritized.push(batch);
+    if (onBatch) onBatch(documentPreview ? ordered() : [...selected]);
   }
-  return selected;
+  return documentPreview ? ordered() : selected;
 }
 
 export interface GenerateHooks {
@@ -270,6 +301,11 @@ export interface GenerateHooks {
   retryCandidates?: string[];
   plan?: GenerationPlan;
   savePlan?: (plan: GenerationPlan) => Promise<void>;
+  saveMedia?: (
+    stage: "images" | "audio",
+    progress: DeckProgress,
+    card: StudyCard,
+  ) => Promise<void>;
   getApprovedVisual?: (senseId: string) => Promise<ImageAsset | undefined>;
   saveApprovedVisual?: (senseId: string, asset: ImageAsset) => Promise<void>;
   languageModel?: LanguageModelProvider;
@@ -324,12 +360,13 @@ export async function generateDeck(
     imagesPending: existingCards.filter(
       (c) => c.imageStatus === "pending" && c.mediaCheckpoint?.image !== false,
     ).length,
-    imagesRejected: 0,
+    imagesRejected: hooks?.previousMetrics?.visualMetrics?.imagesRejected ?? 0,
     visualCoverage: 0,
-    searchMs: 0,
-    generateMs: 0,
-    cacheMs: 0,
-    cacheAvoidedGenerations: 0,
+    searchMs: hooks?.previousMetrics?.visualMetrics?.searchMs ?? 0,
+    generateMs: hooks?.previousMetrics?.visualMetrics?.generateMs ?? 0,
+    cacheMs: hooks?.previousMetrics?.visualMetrics?.cacheMs ?? 0,
+    cacheAvoidedGenerations:
+      hooks?.previousMetrics?.visualMetrics?.cacheAvoidedGenerations ?? 0,
     additionalCostUsd: 0,
   };
   for (const prev of existingCards) {
@@ -353,6 +390,8 @@ export async function generateDeck(
     imageMs: hooks?.previousMetrics?.imageMs ?? 0,
     audioMs: hooks?.previousMetrics?.audioMs ?? 0,
     timeToFirstCardMs: hooks?.previousMetrics?.timeToFirstCardMs,
+    linguisticCompletedMs: hooks?.previousMetrics?.linguisticCompletedMs,
+    milestonesMs: { ...hooks?.previousMetrics?.milestonesMs },
     cardsCompleted: existingCards.length,
     audiosGenerated: existingCards.reduce(
       (sum, card) => sum + (card.audio?.length ?? 0),
@@ -366,6 +405,7 @@ export async function generateDeck(
   };
 
   const failedCandidates = new Set(hooks?.previousMetrics?.failedCandidateKeys);
+  const mediaWork: NonNullable<DeckProgress["mediaWork"]> = {};
   const makeProgress = (done: number, total: number): DeckProgress => {
     const attached = metrics.imagesFound;
     const eligible =
@@ -383,18 +423,24 @@ export async function generateDeck(
       imagesFound: metrics.imagesFound,
       warnings: [...warnings],
       retryCandidates: hooks?.retryCandidates,
+      mediaWork: { ...mediaWork },
       metrics: {
         ...metrics,
         model: provider.modelName?.(),
         recoverableCards: failedCandidates.size,
         failedCandidateKeys: [...failedCandidates],
-        totalMs:
-          (hooks?.previousMetrics?.totalMs ?? 0) +
-          Math.round(performance.now() - overallStarted),
+        totalMs: elapsed(),
+        milestonesMs: { ...metrics.milestonesMs },
         visualMetrics: { ...visualMetrics },
       },
     };
   };
+  function elapsed() {
+    return (
+      (hooks?.previousMetrics?.totalMs ?? 0) +
+      Math.round(performance.now() - overallStarted)
+    );
+  }
 
   await report("extracting", makeProgress(0, input.maxCards));
   const extractStart = performance.now();
@@ -420,9 +466,7 @@ export async function generateDeck(
     target: "en",
     native: "es",
   });
-  const sentences = passage.sentences.filter(
-    (sentence) => sentence.text.length <= 600,
-  );
+  const sentences = vocabularySentences(passage);
   if (!sentences.length) {
     throw new Error(
       "El texto necesita al menos una oración de hasta 600 caracteres.",
@@ -472,7 +516,19 @@ export async function generateDeck(
     .flatMap((item) => {
       const sentence = sentences.find((value) => value.id === item.sentenceId);
       return sentence && sentence.text.includes(item.form)
-        ? [{ ...item, sentence }]
+        ? [
+            {
+              ...item,
+              sentence,
+              excerpt: citeStudyExcerpt(
+                sentence,
+                item.form,
+                passage.sentences.find(
+                  (original) => original.id === sentence.id.split("-")[0],
+                ) ?? sentence,
+              ),
+            },
+          ]
         : [];
     })
     .slice(0, input.maxCards);
@@ -528,15 +584,15 @@ export async function generateDeck(
   const [translationPrompt] = await loadPromptsV2(["translation"]);
   const accent = speechLocale(input.voice);
 
-  // Use a smaller first batch (2 cards) so the first validated cards publish quickly.
+  // A shorter first request prioritizes time to the first review.
   const batches: (typeof remaining)[] = [];
   if (remaining.length) {
-    const batchSize = provider.combinedLearning ? 5 : 3;
+    const batchSize = provider.combinedLearning ? 8 : 3;
     const firstSize =
-      !provider.combinedLearning &&
-      existingCards.length === 0 &&
-      remaining.length > 2
-        ? 2
+      existingCards.length === 0
+        ? provider.combinedLearning
+          ? 4
+          : Math.min(2, remaining.length)
         : batchSize;
     batches.push(remaining.slice(0, firstSize));
     for (
@@ -551,25 +607,26 @@ export async function generateDeck(
   let processedCount = existingCards.length;
   const totalCandidates = existingCards.length + remaining.length;
 
-  async function completeMedia(pending: StudyCard[]) {
-    let writes = Promise.resolve();
+  async function completeMedia(
+    pending: StudyCard[],
+    medium?: "image" | "audio",
+  ) {
     function markResource(card: StudyCard, medium: "image" | "audio") {
+      delete mediaWork[medium];
       card.mediaCheckpoint = {
         image: false,
         audio: false,
         ...card.mediaCheckpoint,
         [medium]: true,
       };
-      writes = writes.then(() => {
-        signal.throwIfAborted();
-        return report(
-          medium === "image" ? "images" : "audio",
-          makeProgress(processedCount, totalCandidates),
-          cards,
-          source.sourceUrl,
-        );
-      });
-      return writes;
+      signal.throwIfAborted();
+      const stage = medium === "image" ? "images" : "audio";
+      const progress = makeProgress(processedCount, totalCandidates);
+      const saveMedia = hooks?.saveMedia;
+      if (!saveMedia) return report(stage, progress, cards, source.sourceUrl);
+      const snapshot = structuredClone(card);
+      updates = updates.then(() => saveMedia(stage, progress, snapshot));
+      return updates;
     }
 
     async function images() {
@@ -602,12 +659,24 @@ export async function generateDeck(
         const reused = hooks?.getApprovedVisual
           ? await hooks.getApprovedVisual(card.senseId).catch(() => undefined)
           : undefined;
+        const billing = activeProviders.imageGenerator?.billingMode;
+        const action =
+          card.visual.visualStrategy === "search"
+            ? "searching"
+            : billing === "local" || billing === "free-tier"
+              ? "generating"
+              : undefined;
+        if (action && !reused) {
+          mediaWork.image = { cardId: card.id, action };
+          await report("images", makeProgress(processedCount, totalCandidates));
+        }
         const visual = await resolveVisual(card.visual, {
           approvedForSense: reused,
           searches: searchProviders,
           generator: activeProviders.imageGenerator,
           vision: activeProviders.vision,
           context: { lemma: card.lemma, gloss: card.gloss },
+          persistRetrieved: (asset) => persistRetrievedImage(asset, signal),
           signal: AbortSignal.any([signal, AbortSignal.timeout(24_000)]),
         }).catch(() => ({
           status:
@@ -725,6 +794,8 @@ export async function generateDeck(
         }
 
         const audioStart = performance.now();
+        mediaWork.audio = card.id;
+        await report("audio", makeProgress(processedCount, totalCandidates));
         const speechContext = {
           targetWord: card.originalForm,
           kokoroIpa: card.phonetics?.kokoroIpa,
@@ -784,12 +855,8 @@ export async function generateDeck(
       }
     }
 
-    const results =
-      process.env.VOKAI_MEDIA_PARALLEL === "0"
-        ? (await images(), await audio(), [])
-        : await Promise.allSettled([images(), audio()]);
-    for (const result of results)
-      if (result.status === "rejected") throw result.reason;
+    if (medium !== "audio") await images();
+    if (medium !== "image") await audio();
   }
 
   const unfinished = existingCards.filter(
@@ -797,12 +864,17 @@ export async function generateDeck(
       card.mediaCheckpoint &&
       (!card.mediaCheckpoint.image || !card.mediaCheckpoint.audio),
   );
-  const media = new Array<Promise<void>>();
-  let mediaTail = Promise.resolve();
+  let imageTail = Promise.resolve();
+  let audioTail = Promise.resolve();
   function queueMedia(batch: StudyCard[]) {
-    mediaTail = mediaTail.then(() => completeMedia(batch));
-    void mediaTail.catch(() => {});
-    media.push(mediaTail);
+    const serial = process.env.VOKAI_MEDIA_PARALLEL === "0";
+    imageTail = imageTail.then(() =>
+      completeMedia(batch, serial ? undefined : "image"),
+    );
+    if (!serial)
+      audioTail = audioTail.then(() => completeMedia(batch, "audio"));
+    void imageTail.catch(() => {});
+    void audioTail.catch(() => {});
   }
   if (unfinished.length) queueMedia(unfinished);
 
@@ -828,7 +900,8 @@ export async function generateDeck(
           candidate: index + 1,
           lemma: item.lemma,
           form: item.form,
-          sentence: item.sentence.text,
+          sentence: item.excerpt.text,
+          ...(item.excerpt.context ? { context: item.sentence.text } : {}),
           ...(phoneticOptions ? { phoneticOptions } : {}),
         };
       });
@@ -864,8 +937,15 @@ export async function generateDeck(
             throw error;
           });
           const entries = combined.entries.flatMap((entry) => {
-            const meaning =
-              meaningsSchema.shape.entries.element.safeParse(entry);
+            const meaning = meaningsSchema.shape.entries.element.safeParse({
+              altVisualQuery: "",
+              generationPrompt: "",
+              requiredVisualElements: [],
+              sceneKeywords: [],
+              avoidTerms: [],
+              reasoning: "",
+              ...(typeof entry === "object" && entry !== null ? entry : {}),
+            });
             const translation =
               translationsSchema.shape.entries.element.safeParse(entry);
             if (meaning.success && translation.success)
@@ -970,7 +1050,7 @@ export async function generateDeck(
           candidate: number,
           dictionaryWord: batch[number - 1].lemma,
           englishMeaning: entry.gloss,
-          englishOriginal: batch[number - 1].sentence.text,
+          englishOriginal: batch[number - 1].excerpt.text,
           englishExample: entry.example,
         }),
       );
@@ -1054,10 +1134,21 @@ export async function generateDeck(
         ]
           .join(":")
           .slice(0, 120);
+        const meaningKey = (translation: string) =>
+          translation
+            .toLowerCase()
+            .replace(/[^\p{L}\p{N}]+/gu, " ")
+            .trim();
+        const sameSense = (card: StudyCard) =>
+          card.senseId === senseId ||
+          (card.lemma.toLowerCase() === candidate.lemma &&
+            card.partOfSpeech === entry.partOfSpeech &&
+            meaningKey(card.translation) ===
+              meaningKey(localized.spanishMeaning));
         if (
           destination.some(
             (card) =>
-              card.senseId === senseId ||
+              sameSense(card) ||
               (card.lemma.toLowerCase() === candidate.lemma &&
                 card.partOfSpeech === entry.partOfSpeech &&
                 (card.evidence.originalQuote ?? card.evidence.text) ===
@@ -1068,10 +1159,7 @@ export async function generateDeck(
           resolvedCandidates.add(candidateKey(candidate));
           continue;
         }
-        if (
-          cards.some((card) => card.senseId === senseId) ||
-          batchCards.some((card) => card.senseId === senseId)
-        ) {
+        if (cards.some(sameSense) || batchCards.some(sameSense)) {
           resolvedCandidates.add(candidateKey(candidate));
           continue;
         }
@@ -1140,9 +1228,8 @@ export async function generateDeck(
           translation: localized.spanishMeaning,
           evidence: {
             sentenceId: candidate.sentence.id,
-            start: candidate.sentence.start,
-            text: candidate.sentence.text,
-            originalQuote: candidate.sentence.text,
+            ...candidate.excerpt,
+            originalQuote: candidate.excerpt.text,
             translation: localized.spanishOriginal,
           },
           examples: [
@@ -1224,7 +1311,7 @@ export async function generateDeck(
         validateDeckResult(request, passage.text, {
           version: 1,
           requestId: input.requestId,
-          cards: [...cards, ...batchCards],
+          cards: batchCards,
         });
       }
 
@@ -1233,10 +1320,10 @@ export async function generateDeck(
           card.mediaCheckpoint = { image: false, audio: false };
         cards.push(...batchCards);
         metrics.cardsCompleted = cards.length;
-        if (metrics.timeToFirstCardMs === undefined) {
-          metrics.timeToFirstCardMs = Math.round(
-            performance.now() - overallStarted,
-          );
+        metrics.timeToFirstCardMs ??= elapsed();
+        for (const count of [30, 50, 70, 100]) {
+          if (cards.length >= count)
+            (metrics.milestonesMs ??= {})[count] ??= elapsed();
         }
       }
       processedCount += batch.length;
@@ -1252,11 +1339,21 @@ export async function generateDeck(
         source.sourceUrl,
       );
       if (batchCards.length) queueMedia(batchCards);
-      if (media.length >= 2) await media.shift();
     }
-    await mediaTail;
+    if (
+      metrics.linguisticCompletedMs === undefined ||
+      cards.length > existingCards.length
+    )
+      metrics.linguisticCompletedMs = elapsed();
+    await report(
+      "saving",
+      makeProgress(processedCount, totalCandidates),
+      cards,
+      source.sourceUrl,
+    );
+    await Promise.all([imageTail, audioTail]);
   } finally {
-    await mediaTail.catch(() => {});
+    await Promise.allSettled([imageTail, audioTail]);
   }
 
   if (!cards.length) {
@@ -1268,12 +1365,6 @@ export async function generateDeck(
       "El modelo no produjo tarjetas que cumplieran la validación.",
     );
   }
-
-  validateDeckResult(request, passage.text, {
-    version: 1,
-    requestId: input.requestId,
-    cards,
-  });
 
   const finalProgress = makeProgress(processedCount, totalCandidates);
   await report("saving", finalProgress, cards, source.sourceUrl);
