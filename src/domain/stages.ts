@@ -72,14 +72,34 @@ export const visualInputSchema = resolvedSenseSchema.pick({
 export const visualResultSchema = visualDirectionSchema;
 
 const englishSentences = new Intl.Segmenter("en", { granularity: "sentence" });
+const englishHonorifics = /\b(?:Mr|Mrs|Ms|Mx|Dr|Prof|Rev|Hon|St)\.$/i;
+const nameInitials = /^(?:[A-Z]\.[ \t]*)+$/;
+const sameLineGap = /^[ \t]+$/;
+
 export function normalizePassage(value: string) {
   const text = value.replace(/\r\n?/g, "\n").trim();
-  const sentences = [...englishSentences.segment(text)]
-    .map(({ segment, index }, count) => ({
-      id: "s" + (count + 1),
-      start: index + segment.length - segment.trimStart().length,
-      text: segment.trim(),
-    }))
-    .filter((sentence) => sentence.text.length > 0);
+  const sentences: z.infer<typeof passageSchema>["sentences"] = [];
+
+  for (const { segment, index } of englishSentences.segment(text)) {
+    const content = segment.trim();
+    if (!content) continue;
+
+    const start = index + segment.length - segment.trimStart().length;
+    const previous = sentences.at(-1);
+    if (
+      previous &&
+      (englishHonorifics.test(previous.text) ||
+        nameInitials.test(previous.text)) &&
+      sameLineGap.test(
+        text.slice(previous.start + previous.text.length, start),
+      ) &&
+      /^\p{Lu}/u.test(content)
+    ) {
+      previous.text = text.slice(previous.start, start + content.length);
+    } else {
+      sentences.push({ id: `s${sentences.length + 1}`, start, text: content });
+    }
+  }
+
   return passageSchema.parse({ text, sentences });
 }

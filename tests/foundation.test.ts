@@ -21,6 +21,31 @@ const request = requestSchema.parse(fixture.request);
 if (request.source.kind !== "text") throw new Error("Expected pasted text");
 const sourceText = request.source.text;
 
+test("keeps English titles and leading initials in their source sentences", () => {
+  const passage = normalizePassage(
+    "  🧭 Dr.  Álvarez paid $3.50.\r\n\r\nJ. R. Tolkien wrote, “Go!” Ms. Jones stayed.  ",
+  );
+  assert.deepEqual(
+    passage.sentences.map(({ id, text }) => [id, text]),
+    [
+      ["s1", "🧭 Dr.  Álvarez paid $3.50."],
+      ["s2", "J. R. Tolkien wrote, “Go!”"],
+      ["s3", "Ms. Jones stayed."],
+    ],
+  );
+  for (const { start, text } of passage.sentences) {
+    assert.equal(passage.text.slice(start, start + text.length), text);
+  }
+});
+
+test("keeps paragraph and line boundaries after an abbreviation", () => {
+  const passage = normalizePassage("The label read Dr.\r\n\r\nSmith left.");
+  assert.deepEqual(passage.sentences, [
+    { id: "s1", start: 0, text: "The label read Dr." },
+    { id: "s2", start: 20, text: "Smith left." },
+  ]);
+});
+
 test("validates the Deska agent result against its original paragraph", () => {
   const passage = normalizePassage(sourceText);
   const { cards } = validateDeckResult(request, passage.text, fixture.result);
