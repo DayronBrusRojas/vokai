@@ -1,1 +1,0 @@
-{ "scripts": { "dokku": { "predeploy": "npm run migrate" } } }

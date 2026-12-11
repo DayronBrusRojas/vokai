@@ -1,0 +1,97 @@
+x-vokai: &vokai
+  build:
+    context: .
+  init: true
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  environment: &vokai-env
+    DATABASE_URL: "postgresql://vokai:${POSTGRES_PASSWORD:?Set a URL-safe PostgreSQL password}@db:5432/vokai"
+    APP_DATA_DIR: /var/lib/vokai
+    VOKAI_SECURE_COOKIE: "1"
+    VOKAI_MEDIA_PARALLEL: "${VOKAI_MEDIA_PARALLEL:-1}"
+  networks:
+    - private
+  volumes:
+    - media:/var/lib/vokai
+
+services:
+  db:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: vokai
+      POSTGRES_USER: vokai
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set a URL-safe PostgreSQL password}"
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8"
+    networks:
+      - private
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vokai -d vokai"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  migrate:
+    <<: *vokai
+    command: ["node", "scripts/migrate.ts"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    <<: *vokai
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    expose:
+      - "3000"
+    cpus: ${VOKAI_WEB_CPUS:-1}
+    mem_limit: ${VOKAI_WEB_MEMORY:-512m}
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  worker:
+    <<: *vokai
+    restart: unless-stopped
+    command: ["node", "scripts/worker.ts"]
+    environment:
+      <<: *vokai-env
+      VOKAI_WORKER_HEARTBEAT_PATH: /tmp/vokai-worker-health
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    cpus: ${VOKAI_WORKER_CPUS:-2}
+    mem_limit: ${VOKAI_WORKER_MEMORY:-2g}
+    stop_grace_period: 30s
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "if(Date.now()-require('node:fs').statSync('/tmp/vokai-worker-health').mtimeMs>20000)process.exit(1)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+networks:
+  private:
+
+volumes:
+  postgres:
+  media:
