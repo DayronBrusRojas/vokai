@@ -23,7 +23,9 @@ const result = await resolveVisual(direction, {
     asset.license === "CC0" &&
     asset.title === "File:An Infantryman Drawing his Sword MET DP803127.jpg",
 });
-if (result.status !== "attached") throw new Error(JSON.stringify(result));
+if (result.status !== "attached" || !result.asset.imageUrl) {
+  throw new Error(JSON.stringify(result));
+}
 const reply = await fetch(result.asset.imageUrl, { signal });
 if (!reply.ok || !reply.headers.get("content-type")?.startsWith("image/")) {
   throw new Error("Thumbnail unavailable");
