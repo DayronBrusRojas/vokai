@@ -751,4 +751,50 @@ test("generateDeck end-to-end executes hybrid image metrics without TDZ or runti
     },
   );
   assert.deepEqual(resumed.cards, out.cards);
+
+  const cached = await generateDeck(
+    {
+      ...input,
+      source: { kind: "url", url: "https://example.com/chapter" },
+      analysisId: input.requestId,
+    },
+    async () => {},
+    AbortSignal.timeout(5000),
+    {
+      analysis: {
+        state: "SUCCESS",
+        sourceUrl: "https://example.com/chapter",
+        translator: "Fixture translator",
+        text: sourceText,
+        warnings: [],
+        stats: {
+          words: 12,
+          uniqueWords: 12,
+          characters: sourceText.length,
+          sentences: 1,
+        },
+        blocks: [],
+        timings: {},
+        candidates: [
+          { lemma: "telescope", form: "telescope", sentenceId: "s1" },
+          { lemma: "keep", form: "kept", sentenceId: "s1" },
+        ],
+      },
+      languageModel: {
+        ...mockLlm,
+        async generate(input) {
+          assert.ok(!("sentences" in (input.data as Record<string, unknown>)));
+          return mockLlm.generate(input);
+        },
+      },
+      destinationCards: [legacyCard],
+      searches: [],
+      skipAudio: true,
+    },
+  );
+  assert.equal(cached.progress.metrics?.miningMs, 0);
+  assert.equal(cached.cards.length, 1);
+  assert.equal(cached.cards[0].lemma, "keep");
+  assert.equal(cached.cards[0].sourceCredits?.translator, "Fixture translator");
+  assert.equal(cached.cards[0].evidence.originalQuote, sourceText);
 });

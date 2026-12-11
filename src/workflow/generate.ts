@@ -40,19 +40,15 @@ import {
 } from "../providers/registry.ts";
 import { cacheImage } from "../storage/media.ts";
 import { extractSource } from "./source.ts";
+import {
+  candidateKey,
+  candidateSchema,
+  isUsable,
+  type AnalyzedDocument,
+  type DocumentCandidate,
+} from "../domain/document.ts";
 
-const wordsSchema = z.object({
-  candidates: z
-    .array(
-      z.object({
-        lemma: z.string().min(1).max(70),
-        form: z.string().min(1).max(70),
-        sentenceId: z.string().min(1).max(15),
-      }),
-    )
-    .min(1)
-    .max(12),
-});
+const wordsSchema = z.object({ candidates: z.array(candidateSchema).max(12) });
 
 const meaningsSchema = z.object({
   entries: z
@@ -165,7 +161,65 @@ export async function runStructured<T extends z.ZodType>(
   );
 }
 
+export async function mineVocabulary(
+  provider: LanguageModelProvider,
+  sentences: ReturnType<typeof normalizePassage>["sentences"],
+  level: DeckInput["level"],
+  limit: number,
+  signal: AbortSignal,
+  documentPreview = false,
+) {
+  const byId = new Map(sentences.map((sentence) => [sentence.id, sentence]));
+  const [miningPrompt] = await loadPromptsV2(["vocabulary"]);
+  const result = await runStructured(
+    provider,
+    wordsSchema,
+    [
+      COMMON_SYSTEM_PROMPT,
+      miningPrompt,
+      "Choose up to limit useful entries in pedagogical order. lemma MUST be the canonical lowercase base dictionary form (e.g. peer, whisper, draw, give up, hinge, NOT peered/whispered/drawn/gave up/hinges), while form is the exact substring in the sentence. Prefer a varied list. Do not repeat the same lemma and meaning across different sentences. Repeat a lemma only if its meaning is clearly different. Reject personal and translator names, navigation, ads, invented identifiers, and candidates absent from the selected citation. Prefer useful phrasal verbs, idioms and collocations; useful literary vocabulary is welcome. Return fewer than the limit if appropriate.",
+      ...(documentPreview
+        ? [
+            "Supply senseHint for each candidate as a brief English phrase explaining its contextual meaning. Use the same hint for equivalent meanings.",
+          ]
+        : []),
+    ].join("\n"),
+    {
+      level: level,
+      limit: limit,
+      sentences: sentences.map(({ id, text }) => ({ id, text })),
+    },
+    signal,
+  );
+  const unique = new Map<string, DocumentCandidate>();
+  const hintedSenses = new Map<string, Set<string>>();
+  for (const candidate of result.candidates) {
+    const lemma = candidate.lemma.toLowerCase().trim();
+    const item = { ...candidate, lemma };
+    if (
+      lemma &&
+      byId.get(candidate.sentenceId)?.text.includes(candidate.form)
+    ) {
+      if (documentPreview) {
+        const hint =
+          candidate.senseHint
+            ?.toLowerCase()
+            .replace(/[^\p{L}\p{N}]+/gu, " ")
+            .trim() ?? "";
+        const seen = hintedSenses.get(lemma) ?? new Set<string>();
+        if (seen.size && (!hint || seen.has("") || seen.has(hint))) continue;
+        seen.add(hint);
+        hintedSenses.set(lemma, seen);
+      }
+      unique.set(candidateKey(item), item);
+    }
+  }
+  return [...unique.values()].slice(0, limit);
+}
+
 export interface GenerateHooks {
+  analysis?: AnalyzedDocument;
+  destinationCards?: StudyCard[];
   existingCards?: StudyCard[];
   getApprovedVisual?: (senseId: string) => Promise<ImageAsset | undefined>;
   saveApprovedVisual?: (senseId: string, asset: ImageAsset) => Promise<void>;
@@ -191,6 +245,8 @@ export async function generateDeck(
   const warnings: string[] = [];
   const existingCards = [...(hooks?.existingCards ?? [])];
   const cards: StudyCard[] = [...existingCards];
+  const destination = hooks?.destinationCards ?? [];
+  let knownSenses = 0;
   const activeProviders = hooks?.languageModel
     ? {
         providerId: hooks.languageModel.id,
@@ -276,7 +332,19 @@ export async function generateDeck(
 
   await report("extracting", makeProgress(0, input.maxCards));
   const extractStart = performance.now();
-  const source = await extractSource(input.source, signal);
+  if (
+    input.analysisId &&
+    (!hooks?.analysis || !isUsable(hooks.analysis.state))
+  ) {
+    throw new Error("El análisis confirmado ya no está disponible.");
+  }
+  const source = hooks?.analysis
+    ? {
+        text: hooks.analysis.text,
+        sourceUrl: hooks.analysis.sourceUrl ?? null,
+        title: hooks.analysis.title ?? null,
+      }
+    : await extractSource(input.source, signal);
   const passage = normalizePassage(source.text);
   const request = requestSchema.parse({
     ...input,
@@ -301,42 +369,29 @@ export async function generateDeck(
     source.sourceUrl,
   );
   const miningStart = performance.now();
-  const [miningPrompt] = await loadPromptsV2(["vocabulary"]);
-  const selected = await runStructured(
-    provider,
-    wordsSchema,
-    [
-      COMMON_SYSTEM_PROMPT,
-      miningPrompt,
-      "Choose up to limit useful entries in pedagogical order. lemma MUST be the canonical lowercase base dictionary form (e.g. peer, whisper, draw, give up, hinge, NOT peered/whispered/drawn/gave up/hinges), while form is the exact substring in the sentence. Keep distinct senses if the same word means something different in another sentence.",
-    ].join("\n"),
-    {
-      level: input.level,
-      limit: input.maxCards,
-      sentences: sentences.map(({ id, text }) => ({ id, text })),
-    },
-    signal,
-  );
+  const prepared = hooks?.analysis;
+  const selected = prepared
+    ? prepared.candidates.filter(
+        (item) =>
+          !input.selectedCandidates ||
+          input.selectedCandidates.includes(candidateKey(item)),
+      )
+    : await mineVocabulary(
+        provider,
+        sentences,
+        input.level,
+        input.maxCards,
+        signal,
+      );
   metrics.miningMs = Math.round(performance.now() - miningStart);
 
-  const grounded = selected.candidates.flatMap((item) => {
-    const sentence = sentences.find((value) => value.id === item.sentenceId);
-    if (sentence && sentence.text.includes(item.form)) {
-      return [{ ...item, sentence }];
-    }
-    const fallback = sentences.find((value) => value.text.includes(item.form));
-    return fallback ? [{ ...item, sentence: fallback }] : [];
-  });
-
-  const unique = grounded
-    .filter(
-      (item, index) =>
-        grounded.findIndex(
-          (other) =>
-            other.lemma.toLowerCase() === item.lemma.toLowerCase() &&
-            other.sentence.id === item.sentence.id,
-        ) === index,
-    )
+  const unique = selected
+    .flatMap((item) => {
+      const sentence = sentences.find((value) => value.id === item.sentenceId);
+      return sentence && sentence.text.includes(item.form)
+        ? [{ ...item, sentence }]
+        : [];
+    })
     .slice(0, input.maxCards);
 
   if (!unique.length) {
@@ -523,6 +578,19 @@ export async function generateDeck(
         .join(":")
         .slice(0, 120);
       if (
+        destination.some(
+          (card) =>
+            card.senseId === senseId ||
+            (card.lemma.toLowerCase() === candidate.lemma &&
+              card.partOfSpeech === entry.partOfSpeech &&
+              (card.evidence.originalQuote ?? card.evidence.text) ===
+                candidate.sentence.text),
+        )
+      ) {
+        knownSenses++;
+        continue;
+      }
+      if (
         cards.some((card) => card.senseId === senseId) ||
         batchCards.some((card) => card.senseId === senseId)
       ) {
@@ -610,6 +678,14 @@ export async function generateDeck(
               ? "pending"
               : "unavailable",
         audioStatus: "unavailable",
+        ...(hooks?.analysis && {
+          sourceUrl: source.sourceUrl,
+          sourceCredits: {
+            author: hooks.analysis.author,
+            translator: hooks.analysis.translator,
+            attributions: hooks.analysis.attributions,
+          },
+        }),
         revision: 1,
         visual:
           classifiedVisual.strategy !== "none" &&
@@ -869,6 +945,10 @@ export async function generateDeck(
   }
 
   if (!cards.length) {
+    if (knownSenses)
+      throw new Error(
+        "Los significados validados ya están en el mazo de destino.",
+      );
     throw new Error(
       "El modelo no produjo tarjetas que cumplieran la validación.",
     );
@@ -893,7 +973,7 @@ export async function generateDeck(
 export function safeGenerationMessage(error: unknown) {
   if (
     error instanceof Error &&
-    /^(Ese sitio|No pudimos|El artículo|No encontramos|El texto|El modelo|El proveedor|Se alcanzó|La clave|OpenRouter|Gemini)/.test(
+    /^(Ese sitio|No pudimos|El artículo|No encontramos|El texto|El modelo|El proveedor|El análisis confirmado|Los significados validados|Se alcanzó|La clave|OpenRouter|Gemini)/.test(
       error.message,
     )
   ) {

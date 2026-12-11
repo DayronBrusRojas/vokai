@@ -1,0 +1,329 @@
+import { Readability } from "@mozilla/readability";
+import { parseHTML } from "linkedom";
+import {
+  wordCount,
+  type AccessState,
+  type DocumentBlock,
+} from "../domain/document.ts";
+import { fetchPublicHttps } from "../http/public-fetch.ts";
+
+const normalized = (value: string) => value.replace(/\s+/gu, " ").trim();
+const prose = "p,blockquote,pre,h1,h2,h3,h4";
+const ancillary =
+  "nav,footer,aside,header,form,dialog,[role=navigation],[role=complementary],.comments,.comment,.comment-list,#comments,.reader-comments,.advertisement,.ads,.ad,.related-posts,.recommendations,.modal";
+const credit =
+  /^(?:translation of .{2,} by |translated by\b|translation by\b|translator\s*:|all translations belong to\b|copyright\b|©)/i;
+const note =
+  /^(?:\[?\s*(?:t\s*\/\s*n|translator['’]s note|translator note)\b)/i;
+const promotion =
+  /^(?:visit .+ for more (?:free )?chapters|please support our translations|subscribe to our newsletter|read (?:the )?next chapter|previous chapter|next chapter|table of contents)\b/i;
+const enWords =
+  /^(?:the|and|with|was|were|they|this|that|their|had|his|she|of|for|to|from|when|have|would|could|but)$/;
+const esWords =
+  /^(?:el|los|las|del|que|para|por|con|una|como|cuando|desde|pero|aunque|sus|ella|ellos|donde)$/;
+
+export function detectLanguage(text: string, hint?: string) {
+  const sample = text.toLowerCase().match(/\p{L}+/gu) ?? [];
+  const english = sample.filter((word) => enWords.test(word)).length;
+  const spanish = sample.filter((word) => esWords.test(word)).length;
+  if (english >= 3 && english > spanish * 1.5) return "en";
+  if (spanish >= 3 && spanish > english * 1.5) return "es";
+  if (
+    /\p{Script=Han}|\p{Script=Hangul}|\p{Script=Hiragana}|\p{Script=Cyrillic}/u.test(
+      text,
+    ) &&
+    !english
+  )
+    return hint?.split("-")[0] || "other";
+  return hint?.toLowerCase().split("-")[0] || "unknown";
+}
+
+export interface RecoveredDocument {
+  state: AccessState;
+  title?: string;
+  author?: string;
+  translator?: string;
+  attributions: string[];
+  blocks: DocumentBlock[];
+  warnings: string[];
+  sourceUrl?: string;
+  languageHint?: string;
+  timing: { accessMs?: number; extractionMs?: number; cleaningMs?: number };
+}
+
+export function parseWebDocument(html: string): RecoveredDocument {
+  const started = performance.now();
+  const { document } = parseHTML(html);
+  const mainTitle = normalized(
+    document.querySelector("main h1, article h1, h1")?.textContent ?? "",
+  );
+  const meta = (key: string) =>
+    document
+      .querySelector(`meta[name="${key}"],meta[property="${key}"]`)
+      ?.getAttribute("content")
+      ?.trim() || undefined;
+  const result: RecoveredDocument = {
+    state: "SUCCESS",
+    title: (mainTitle || meta("og:title") || document.title)?.slice(0, 240),
+    author: (
+      meta("author") ||
+      meta("article:author") ||
+      document.querySelector("[rel=author]")?.textContent?.trim()
+    )?.slice(0, 200),
+    translator: meta("translator")?.slice(0, 200),
+    attributions: [],
+    blocks: [],
+    warnings: [],
+    languageHint: document.documentElement?.getAttribute("lang") || undefined,
+    timing: {},
+  };
+  const initial = normalized(
+    document.body?.textContent || document.textContent || "",
+  );
+  const accessTitle = `${document.title} ${mainTitle}`;
+  const noscript = [...document.querySelectorAll("noscript")]
+    .map((node) => node.textContent)
+    .join(" ");
+  const password = document.querySelector("input[type=password]");
+  let suspect = 0;
+  let duplicateCount = 0;
+  const keepAttribution = (value: string) => {
+    const text = normalized(value);
+    if (!text || !credit.test(text)) return;
+    if (!result.attributions.includes(text) && result.attributions.length < 8)
+      result.attributions.push(text.slice(0, 300));
+    result.translator ??=
+      /(?:^translated by|^translation by|^translator\s*:|^translation of .+? by|^all translations belong to)\s+([^.!]+?)(?:[.!]|$)/i
+        .exec(text)?.[1]
+        ?.trim()
+        .slice(0, 150);
+  };
+  for (const node of document.querySelectorAll(
+    "script,style,template,noscript,svg,[hidden],[aria-hidden=true],[style],details:not([open])",
+  )) {
+    const style = node.getAttribute("style") ?? "";
+    if (
+      node.matches(
+        "script,style,template,noscript,svg,[hidden],[aria-hidden=true],details:not([open])",
+      ) ||
+      /(?:display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0\s*(?:!important|;|$)|font-size\s*:\s*0\s*(?:!important|;|$))/i.test(
+        style,
+      )
+    ) {
+      if (!node.matches("script,style,template,noscript,svg"))
+        keepAttribution(node.textContent ?? "");
+      node.remove();
+    }
+  }
+  for (const node of document.querySelectorAll(ancillary)) node.remove();
+  for (const breakNode of document.querySelectorAll("br")) {
+    breakNode.replaceWith(document.createTextNode(" "));
+  }
+  const semantic = [
+    ...document.querySelectorAll(
+      "[itemprop=articleBody],article,main,[role=main]",
+    ),
+  ];
+  const semanticRoot =
+    semantic.find(
+      (node) => node.querySelectorAll("p,blockquote").length >= 2,
+    ) ?? document.body;
+  const candidates = [...semanticRoot.querySelectorAll(prose)].filter(
+    (node) =>
+      !node.parentElement?.closest("p,pre,h1,h2,h3,h4") &&
+      (!node.matches("blockquote") || !node.querySelector("p,blockquote")),
+  );
+  const directParents = new Map<Element, number>();
+  for (const node of candidates)
+    if (node.matches("p,blockquote") && node.parentElement) {
+      directParents.set(
+        node.parentElement,
+        (directParents.get(node.parentElement) ?? 0) + 1,
+      );
+    }
+  const dominant = [...directParents].sort(
+    (left, right) => right[1] - left[1],
+  )[0];
+  const concentrated =
+    dominant && dominant[1] >= 5 && dominant[1] >= candidates.length * 0.65
+      ? dominant[0]
+      : undefined;
+  const readable =
+    candidates.length < 2
+      ? new Readability(document.cloneNode(true) as typeof document, {
+          maxElemsToParse: 20000,
+        }).parse()
+      : null;
+  const fallback = readable?.content
+    ? parseHTML(readable.content).document.querySelectorAll(prose)
+    : [];
+  const selected = concentrated
+    ? candidates.filter((node) => concentrated.contains(node))
+    : candidates;
+  const nodes = selected.length >= 2 ? selected : [...fallback];
+  result.timing.extractionMs = Math.round(performance.now() - started);
+  const cleaning = performance.now();
+  const seen = new Set<string>();
+  result.blocks = nodes.flatMap((node, index) => {
+    const text = normalized(node.textContent ?? "");
+    if (!text) return [];
+    const id = `b${index + 1}`;
+    const key = text.toLowerCase();
+    const embeddedNoise = [...node.querySelectorAll("[class]")].some((child) =>
+      /(?:^|[-_\s])noise(?:[-_\s]|$)/i.test(child.className),
+    );
+    let kind: DocumentBlock["kind"];
+    if (credit.test(text)) {
+      kind = "attribution";
+      keepAttribution(text);
+    } else if (promotion.test(text)) kind = "recommendation";
+    else if (note.test(text)) kind = "translator_note";
+    else if (node.matches("h1,h2,h3,h4")) kind = "chapter_heading";
+    else if (
+      embeddedNoise ||
+      /\b(?:T\s*\/\s*N:|translator['’]s note:|all translations belong to|visit [\w.-]+ for more)/i.test(
+        text,
+      )
+    ) {
+      kind = "uncertain";
+      suspect++;
+      keepAttribution(
+        text.slice(
+          text.search(/all translations belong to/i) < 0
+            ? text.length
+            : text.search(/all translations belong to/i),
+        ),
+      );
+    } else if (seen.has(key) && wordCount(text) >= 5) {
+      kind = "duplicated_content";
+      duplicateCount++;
+    }
+    if (!kind) seen.add(key);
+    return [{ id, text, kind }];
+  });
+  result.timing.cleaningMs = Math.round(performance.now() - cleaning);
+  if (duplicateCount)
+    result.warnings.push(`Se omitieron ${duplicateCount} párrafos repetidos.`);
+  if (suspect)
+    result.warnings.push(
+      `Se excluyeron ${suspect} párrafos con marcas, notas o inserciones difíciles de separar.`,
+    );
+  const usableWords = result.blocks.reduce(
+    (sum, block) => sum + (block.kind ? 0 : wordCount(block.text)),
+    0,
+  );
+  if (
+    /(?:checking your browser|verify you are human|just a moment\b|captcha|access denied|attention required)/i.test(
+      accessTitle,
+    ) ||
+    (usableWords < 30 &&
+      /(?:verify you are human|complete the CAPTCHA|access to this page has been denied|checking your browser)/i.test(
+        initial,
+      ))
+  )
+    result.state = "ACCESS_RESTRICTED";
+  else if (
+    /^(?:\s*(?:sign in|login|log in|member login)\s*[|–:-]?)/i.test(
+      accessTitle,
+    ) ||
+    (usableWords < 30 &&
+      (password ||
+        /(?:log in to read|login to continue|sign in to access)/i.test(
+          initial,
+        )))
+  )
+    result.state = "LOGIN_REQUIRED";
+  else if (
+    usableWords < 30 &&
+    /(?:enable JavaScript|requires JavaScript|JavaScript to run)/i.test(
+      noscript || initial,
+    )
+  )
+    result.state = "JAVASCRIPT_REQUIRED";
+  else if (
+    usableWords < 30 ||
+    /\b(?:404|page not found|chapter not found)\b/i.test(accessTitle)
+  )
+    result.state = "INSUFFICIENT_CONTENT";
+  else if (
+    suspect ||
+    /(?:continue reading with a subscription|sign in to read the rest|preview of this chapter)\b/i.test(
+      initial,
+    )
+  )
+    result.state = "PARTIAL_CONTENT";
+  return result;
+}
+
+export async function recoverWebDocument(
+  rawUrl: string,
+  signal: AbortSignal,
+  download = fetchPublicHttps,
+): Promise<RecoveredDocument> {
+  const started = performance.now();
+  const timeout = AbortSignal.timeout(12000);
+  try {
+    const response = await download(rawUrl, {
+      signal: AbortSignal.any([signal, timeout]),
+      maxBytes: 1500000,
+      allowedContentTypes: /^(text\/html|application\/xhtml\+xml|text\/plain)$/,
+      allowedHosts:
+        process.env.VOKAI_STRICT_ARTICLE_HOSTS === "1"
+          ? (process.env.VOKAI_ARTICLE_HOSTS ?? "")
+              .split(",")
+              .map((host) => host.trim().toLowerCase())
+              .filter(Boolean)
+          : undefined,
+    });
+    const accessMs = Math.round(performance.now() - started);
+    const text = Buffer.from(response.bytes).toString("utf8");
+    const recovered =
+      response.contentType === "text/plain"
+        ? {
+            state: (wordCount(text) >= 30
+              ? "SUCCESS"
+              : "INSUFFICIENT_CONTENT") as AccessState,
+            blocks: text
+              .split(/\r?\n\s*\r?\n/u)
+              .map((value, index) => ({
+                id: `b${index + 1}`,
+                text: normalized(value),
+              }))
+              .filter((block) => block.text),
+            warnings: [],
+            attributions: [],
+            timing: {},
+          }
+        : parseWebDocument(text);
+    return {
+      ...recovered,
+      sourceUrl: response.url,
+      timing: { ...recovered.timing, accessMs },
+    };
+  } catch (error) {
+    signal.throwIfAborted();
+    const message = error instanceof Error ? error.message : "";
+    const state: AccessState =
+      timeout.aborted ||
+      (error instanceof Error && error.name === "TimeoutError")
+        ? "TIMEOUT"
+        : /HTTP 401\b/.test(message)
+          ? "LOGIN_REQUIRED"
+          : /HTTP (?:402|403|429|451)\b/.test(message)
+            ? "ACCESS_RESTRICTED"
+            : /HTTP (?:404|410)\b/.test(message)
+              ? "INSUFFICIENT_CONTENT"
+              : /invalid url|no compatible|tamaño máximo|no (?:están |son )?permitid|HTTPS|destino público seguro|sitio no está habilitado/i.test(
+                    message,
+                  )
+                ? "UNSUPPORTED_CONTENT"
+                : "NETWORK_ERROR";
+    return {
+      state,
+      blocks: [],
+      warnings: [],
+      attributions: [],
+      timing: { accessMs: Math.round(performance.now() - started) },
+    };
+  }
+}

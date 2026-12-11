@@ -31,6 +31,14 @@ export async function extractSource(
       maxBytes: 1_500_000,
       maxRedirects: 3,
       allowedContentTypes: /^(text\/html|application\/xhtml\+xml|text\/plain)$/,
+      ...(process.env.VOKAI_STRICT_ARTICLE_HOSTS === "1"
+        ? {
+            allowedHosts: (process.env.VOKAI_ARTICLE_HOSTS ?? "")
+              .split(",")
+              .map((host) => host.trim().toLowerCase())
+              .filter(Boolean),
+          }
+        : {}),
     });
   } catch (error) {
     const detail = error instanceof Error ? error.message : "";

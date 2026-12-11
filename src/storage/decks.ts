@@ -58,6 +58,7 @@ export type Job = {
   token: string;
   existingCards: StudyCard[];
   sourceUrl: string | null;
+  targetDeckId?: string | null;
 };
 
 const dueIds = `ARRAY(SELECT card->>'id' FROM jsonb_array_elements(d.cards) card
@@ -177,7 +178,12 @@ export async function enqueue(
       SELECT id FROM vokai_deck WHERE owner_id=$1 AND id=$2 AND target_deck_id IS NOT DISTINCT FROM $4::uuid`,
     [owner, input.requestId, JSON.stringify(input), targetDeckId],
   );
-  return result.rows[0]?.id as string | undefined;
+  if (result.rows[0]) return result.rows[0].id as string;
+  const retry = await database().query<{ id: string }>(
+    "SELECT id FROM vokai_deck WHERE owner_id=$1 AND id=$2 AND target_deck_id IS NOT DISTINCT FROM $3::uuid",
+    [owner, input.requestId, targetDeckId],
+  );
+  return retry.rows[0]?.id;
 }
 
 export async function deleteDeck(owner: string, id: string) {
@@ -238,6 +244,7 @@ export async function claimJob(): Promise<Job | undefined> {
     token,
     existingCards,
     sourceUrl: row.source_url ?? null,
+    targetDeckId: row.target_deck_id,
   };
 }
 

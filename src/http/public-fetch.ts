@@ -1,5 +1,10 @@
+import type { LookupAddress } from "node:dns";
 import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import type { IncomingMessage } from "node:http";
+import { get } from "node:https";
+import { isIP, type LookupFunction } from "node:net";
+import { pipeline } from "node:stream";
+import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 
 function isPrivateIpv4(ip: string): boolean {
   const parts = ip.split(".").map(Number);
@@ -51,7 +56,8 @@ export function isPrivateOrReservedIp(address: string): boolean {
   return false;
 }
 
-export async function assertPublicHttpsUrl(rawUrl: string | URL): Promise<URL> {
+async function resolvePublicHttps(rawUrl: string | URL, signal?: AbortSignal) {
+  signal?.throwIfAborted();
   const url = rawUrl instanceof URL ? rawUrl : new URL(rawUrl);
   if (
     url.protocol !== "https:" ||
@@ -64,7 +70,7 @@ export async function assertPublicHttpsUrl(rawUrl: string | URL): Promise<URL> {
       "Solo se admiten direcciones HTTPS públicas sin credenciales ni puertos personalizados.",
     );
   }
-  const host = url.hostname.toLowerCase();
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
   if (
     host === "localhost" ||
     host.endsWith(".localhost") ||
@@ -79,9 +85,15 @@ export async function assertPublicHttpsUrl(rawUrl: string | URL): Promise<URL> {
         "Las direcciones IP privadas o reservadas no están permitidas.",
       );
     }
-    return url;
+    return { url, records: [] };
   }
-  const records = await lookup(host, { all: true });
+  const records = await new Promise<LookupAddress[]>((resolve, reject) => {
+    const abort = () => reject(signal?.reason);
+    signal?.addEventListener("abort", abort, { once: true });
+    void lookup(host, { all: true })
+      .then(resolve, reject)
+      .finally(() => signal?.removeEventListener("abort", abort));
+  });
   if (
     !records.length ||
     records.some((entry) => isPrivateOrReservedIp(entry.address))
@@ -90,7 +102,52 @@ export async function assertPublicHttpsUrl(rawUrl: string | URL): Promise<URL> {
       "No se pudo verificar un destino público seguro para esta URL.",
     );
   }
-  return url;
+  return { url, records };
+}
+
+export async function assertPublicHttpsUrl(rawUrl: string | URL): Promise<URL> {
+  return (await resolvePublicHttps(rawUrl)).url;
+}
+
+function requestPublic(
+  { url, records }: Awaited<ReturnType<typeof resolvePublicHttps>>,
+  signal: AbortSignal,
+  headers?: Record<string, string>,
+) {
+  // Use the approved addresses for this hop while preserving TLS identity and Host.
+  const pinnedLookup: LookupFunction = (_hostname, options, callback) => {
+    const matching = options.family
+      ? records.filter((entry) => entry.family === options.family)
+      : records;
+    if (!matching.length) {
+      callback(
+        new Error(
+          "No se pudo verificar un destino público seguro para esta URL.",
+        ),
+        "",
+      );
+    } else if (options.all) {
+      callback(null, matching);
+    } else {
+      callback(null, matching[0].address, matching[0].family);
+    }
+  };
+  return new Promise<IncomingMessage>((resolve, reject) => {
+    get(
+      url,
+      {
+        agent: false,
+        signal,
+        ...(records.length ? { lookup: pinnedLookup } : {}),
+        headers: {
+          "User-Agent": "Vokai/0.3 (https://github.com/DayronBrusRojas/vokai)",
+          "Accept-Encoding": "identity",
+          ...headers,
+        },
+      },
+      resolve,
+    ).once("error", reject);
+  });
 }
 
 export async function fetchPublicHttps(
@@ -101,68 +158,83 @@ export async function fetchPublicHttps(
     maxRedirects?: number;
     headers?: Record<string, string>;
     allowedContentTypes?: RegExp;
+    allowedHosts?: string[];
   },
 ): Promise<{ url: string; contentType: string; bytes: Uint8Array }> {
   const maxRedirects = options.maxRedirects ?? 3;
-  let currentUrl = await assertPublicHttpsUrl(rawUrl);
+  let destination = await resolvePublicHttps(rawUrl, options.signal);
 
   for (let hop = 0; hop <= maxRedirects; hop++) {
     options.signal.throwIfAborted();
-    const response = await fetch(currentUrl, {
-      signal: options.signal,
-      redirect: "manual",
-      headers: {
-        "User-Agent": "Vokai/0.3 (https://github.com/DayronBrusRojas/vokai)",
-        ...options.headers,
-      },
-    });
+    const currentUrl = destination.url;
+    if (
+      options.allowedHosts &&
+      !options.allowedHosts.includes(currentUrl.hostname.toLowerCase())
+    ) {
+      throw new Error("Ese sitio no está habilitado.");
+    }
+    const response = await requestPublic(
+      destination,
+      options.signal,
+      options.headers,
+    );
+    const status = response.statusCode ?? 0;
 
-    if (response.status >= 300 && response.status < 400) {
-      await response.body?.cancel();
-      const location = response.headers.get("location");
+    if (status >= 300 && status < 400) {
+      response.destroy();
+      const location = response.headers.location;
       if (!location || hop === maxRedirects) {
         throw new Error("La dirección realizó demasiadas redirecciones.");
       }
-      currentUrl = await assertPublicHttpsUrl(new URL(location, currentUrl));
+      destination = await resolvePublicHttps(
+        new URL(location, currentUrl),
+        options.signal,
+      );
       continue;
     }
 
-    if (!response.ok || !response.body) {
-      await response.body?.cancel();
-      throw new Error(
-        `El servidor respondió con estado HTTP ${response.status}.`,
-      );
+    if (status < 200 || status >= 300) {
+      response.destroy();
+      throw new Error(`El servidor respondió con estado HTTP ${status}.`);
     }
 
     const contentType =
-      response.headers
-        .get("content-type")
-        ?.split(";")[0]
-        ?.trim()
-        .toLowerCase() ?? "";
+      response.headers["content-type"]?.split(";")[0]?.trim().toLowerCase() ??
+      "";
     if (
       options.allowedContentTypes &&
       !options.allowedContentTypes.test(contentType)
     ) {
-      await response.body.cancel();
+      response.destroy();
       throw new Error(
         `Tipo de contenido no compatible (${contentType || "desconocido"}).`,
       );
     }
 
-    const declaredLength = Number(response.headers.get("content-length") ?? 0);
+    const declaredLength = Number(response.headers["content-length"] ?? 0);
     if (declaredLength > options.maxBytes) {
-      await response.body.cancel();
+      response.destroy();
       throw new Error("El recurso supera el tamaño máximo permitido.");
     }
 
-    const reader = response.body.getReader();
+    const encoding = response.headers["content-encoding"]?.toLowerCase();
+    const codec =
+      encoding === "br"
+        ? createBrotliDecompress()
+        : encoding === "gzip"
+          ? createGunzip()
+          : encoding === "deflate"
+            ? createInflate()
+            : undefined;
+    if (encoding && encoding !== "identity" && !codec) {
+      response.destroy();
+      throw new Error("Codificación de contenido no compatible.");
+    }
+    const stream = codec ? pipeline(response, codec, () => {}) : response;
     const chunks: Uint8Array[] = [];
     let total = 0;
     try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
+      for await (const value of stream as AsyncIterable<Buffer>) {
         total += value.byteLength;
         if (total > options.maxBytes) {
           throw new Error("El recurso supera el tamaño máximo permitido.");
@@ -170,7 +242,7 @@ export async function fetchPublicHttps(
         chunks.push(value);
       }
     } finally {
-      await reader.cancel().catch(() => {});
+      stream.destroy();
     }
 
     return {

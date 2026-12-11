@@ -16,6 +16,8 @@ export const createDeckSchema = requestSchema
     requestId: z.uuid(),
     voice: voiceIdSchema.default("af_heart"),
     speed: z.number().min(0.75).max(1.25).default(1),
+    analysisId: z.uuid().optional(),
+    selectedCandidates: z.array(z.string().max(100)).min(1).max(12).optional(),
   });
 
 export const ratingSchema = z.enum(["again", "hard", "good", "easy"]);
@@ -117,6 +119,13 @@ export const studyCardSchema = cardSchema.and(
     imageResolution: visualResolutionSchema.optional(),
     audioStatus: z.enum(["ready", "partial", "unavailable"]),
     sourceUrl: z.url().nullable().optional(),
+    sourceCredits: z
+      .object({
+        author: z.string().max(200).optional(),
+        translator: z.string().max(200).optional(),
+        attributions: z.array(z.string().max(300)).max(8).optional(),
+      })
+      .optional(),
   }),
 );
 export type StudyCard = z.infer<typeof studyCardSchema>;

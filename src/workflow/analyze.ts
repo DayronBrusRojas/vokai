@@ -1,0 +1,270 @@
+import { z } from "zod";
+import type { DeckInput } from "../domain/decks.ts";
+import {
+  blockKinds,
+  isUsable,
+  passageStats,
+  sourceCharacterLimit,
+  wordCount,
+  type AccessState,
+  type AnalysisStage,
+  type AnalyzedDocument,
+  type BlockKind,
+  type DocumentBlock,
+} from "../domain/document.ts";
+import type { LanguageModelProvider } from "../domain/providers.ts";
+import { normalizePassage } from "../domain/stages.ts";
+import { resolveActiveProviders } from "../providers/registry.ts";
+import { loadPromptsV2, mineVocabulary, runStructured } from "./generate.ts";
+import {
+  detectLanguage,
+  recoverWebDocument,
+  type RecoveredDocument,
+} from "./web-document.ts";
+
+const decisions = z.object({
+  blocks: z
+    .array(
+      z.object({ id: z.string().regex(/^b\d+$/), kind: z.enum(blockKinds) }),
+    )
+    .max(32),
+});
+const isMain = (kind?: BlockKind) =>
+  kind === "narration" || kind === "dialogue";
+
+export function emptyAnalysis(
+  state: AccessState,
+  warnings: string[] = [],
+): AnalyzedDocument {
+  return {
+    state,
+    warnings,
+    text: "",
+    stats: passageStats(""),
+    blocks: [],
+    candidates: [],
+    timings: {},
+  };
+}
+
+function boundedBlocks(blocks: DocumentBlock[]) {
+  const requested =
+    Number(process.env.VOKAI_WEB_ANALYSIS_CHARS) || sourceCharacterLimit;
+  const limit = Math.min(sourceCharacterLimit, Math.max(600, requested));
+  const batches: DocumentBlock[][] = [];
+  let batch: DocumentBlock[] = [];
+  let size = 0;
+  let total = 0;
+  let skipped = false;
+  for (const block of blocks) {
+    if (total >= limit) {
+      skipped = true;
+      break;
+    }
+    const remaining = limit - total;
+    // Split oversized prose only at exact sentence boundaries. The source IDs remain stable.
+    let next = block;
+    if (block.text.length > remaining) {
+      skipped = true;
+      const prefix = normalizePassage(block.text.slice(0, sourceCharacterLimit))
+        .sentences.filter(
+          (sentence) =>
+            sentence.start + sentence.text.length <= remaining &&
+            /[.!?…]['’”")\]]?$/u.test(sentence.text),
+        )
+        .at(-1);
+      if (!prefix) break;
+      next = {
+        ...block,
+        text: block.text.slice(0, prefix.start + prefix.text.length),
+      };
+    }
+    if (
+      batch.length &&
+      (size + next.text.length > 3500 || batch.length >= 32)
+    ) {
+      batches.push(batch);
+      batch = [];
+      size = 0;
+    }
+    batch.push(next);
+    size += next.text.length;
+    total += next.text.length + 2;
+  }
+  if (batch.length) batches.push(batch);
+  return { batches, skipped, limit };
+}
+
+export async function analyzeRecovered(
+  recovered: RecoveredDocument,
+  level: DeckInput["level"],
+  report: (stage: AnalysisStage) => Promise<void>,
+  signal: AbortSignal,
+  providedModel?: LanguageModelProvider,
+): Promise<AnalyzedDocument> {
+  const {
+    state,
+    title,
+    sourceUrl,
+    author,
+    translator,
+    attributions,
+    warnings,
+    timing,
+  } = recovered;
+  const result: AnalyzedDocument = {
+    ...emptyAnalysis(state, [...warnings]),
+    title,
+    sourceUrl,
+    author,
+    translator,
+    attributions,
+    timings: { ...timing },
+  };
+  if (!isUsable(state)) return result;
+  const prose = recovered.blocks.filter((block) => !block.kind);
+  result.recoveredWords = prose.reduce(
+    (sum, block) => sum + wordCount(block.text),
+    0,
+  );
+  result.language = detectLanguage(
+    prose
+      .slice(0, 60)
+      .map((block) => block.text)
+      .join(" "),
+    recovered.languageHint,
+  );
+  if (result.language !== "en") {
+    result.state =
+      result.language === "unknown"
+        ? "UNCERTAIN_EXTRACTION"
+        : "LANGUAGE_MISMATCH";
+    return result;
+  }
+  const provider =
+    providedModel ?? (await resolveActiveProviders()).languageModel;
+  if (!provider) {
+    result.state = "UNCERTAIN_EXTRACTION";
+    result.warnings.push(
+      "Configura el proveedor de texto en Ajustes y vuelve a intentar el análisis.",
+    );
+    return result;
+  }
+  const { batches, skipped, limit } = boundedBlocks(prose);
+  const kinds = new Map(
+    recovered.blocks.flatMap((block) =>
+      block.kind ? [[block.id, block.kind] as const] : [],
+    ),
+  );
+  const included: string[] = [];
+  await report("classifying");
+  const classification = performance.now();
+  const [prompt] = await loadPromptsV2(["document"]);
+  try {
+    for (const batch of batches) {
+      const classified = await runStructured(
+        provider,
+        decisions,
+        prompt,
+        { blocks: batch },
+        signal,
+      );
+      for (const block of batch) {
+        const matches = classified.blocks.filter(
+          (decision) => decision.id === block.id,
+        );
+        const kind = matches.length === 1 ? matches[0].kind : "uncertain";
+        kinds.set(block.id, kind);
+        if (isMain(kind)) included.push(block.text);
+      }
+    }
+  } catch (error) {
+    if (signal.aborted) throw error;
+    result.warnings.push(
+      "El proveedor de texto no pudo completar la clasificación. Revisa Ajustes e inténtalo de nuevo.",
+    );
+    result.state = "UNCERTAIN_EXTRACTION";
+    return result;
+  } finally {
+    result.timings.classificationMs = Math.round(
+      performance.now() - classification,
+    );
+  }
+  result.blocks = recovered.blocks.flatMap(({ id }) => {
+    const kind = kinds.get(id);
+    return kind ? [{ id, kind }] : [];
+  });
+  result.text = included.join("\n\n");
+  result.stats = passageStats(result.text);
+  if (skipped || result.blocks.some((block) => block.kind === "uncertain")) {
+    result.state = "PARTIAL_CONTENT";
+  }
+  if (skipped)
+    result.warnings.push(
+      `El análisis empieza al inicio del texto recuperado y admite hasta ${limit.toLocaleString("es")} caracteres. La vista previa muestra el fragmento utilizado.`,
+    );
+  if (result.blocks.some((block) => block.kind === "uncertain"))
+    result.warnings.push(
+      "Los bloques dudosos quedaron fuera del texto de estudio.",
+    );
+  if (result.state === "PARTIAL_CONTENT")
+    result.warnings.push(
+      "Se conserva el orden del HTML recuperado. El orden y la integridad de la publicación original no se pudieron confirmar.",
+    );
+  if (result.stats.words < 30) {
+    result.state = "UNCERTAIN_EXTRACTION";
+    return result;
+  }
+  if (result.stats.sentences <= 1 && !/[.!?…]['’”")\]]?$/u.test(result.text)) {
+    result.state = "UNCERTAIN_EXTRACTION";
+    result.warnings.push(
+      "El fragmento termina sin un límite de oración reconocible.",
+    );
+    return result;
+  }
+  await report("mining");
+  const mining = performance.now();
+  try {
+    const sentences = normalizePassage(result.text).sentences.filter(
+      (sentence) => sentence.text.length <= 600,
+    );
+    if (sentences.length)
+      result.candidates = await mineVocabulary(
+        provider,
+        sentences,
+        level,
+        12,
+        signal,
+        true,
+      );
+    if (!result.candidates.length) {
+      result.state = "INSUFFICIENT_CONTENT";
+      result.warnings.push(
+        "No encontramos vocabulario con una cita apta para tu nivel.",
+      );
+    }
+  } catch (error) {
+    if (signal.aborted) throw error;
+    result.state = "UNCERTAIN_EXTRACTION";
+    result.warnings.push(
+      "El proveedor no pudo identificar candidatos. Revisa Ajustes o inténtalo otra vez.",
+    );
+  } finally {
+    result.timings.vocabularyMs = Math.round(performance.now() - mining);
+  }
+  return result;
+}
+
+export async function analyzeUrl(
+  url: string,
+  level: DeckInput["level"],
+  report: (stage: AnalysisStage) => Promise<void>,
+  signal: AbortSignal,
+) {
+  return analyzeRecovered(
+    await recoverWebDocument(url, signal),
+    level,
+    report,
+    signal,
+  );
+}

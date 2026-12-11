@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { createDeckSchema } from "../../../src/domain/decks";
+import { candidateKey, isUsable } from "../../../src/domain/document";
+import { getAnalysis } from "../../../src/storage/analysis";
 import {
   currentOwner,
   fail,
@@ -53,11 +55,40 @@ export async function POST(request: Request) {
       .nullable()
       .safeParse(body?.targetDeckId ?? null);
     if (!target.success) return fail("Selecciona un mazo de destino válido.");
-    const id = await enqueue(
-      (await currentOwner(true))!,
-      parsed.data,
-      target.data,
-    );
+    const owner = (await currentOwner(true))!;
+    const data = parsed.data;
+    if (data.source.kind === "url") {
+      if (process.env.VOKAI_DISABLE_URLS === "1")
+        return fail(
+          "La generación por URL está deshabilitada. Usa Texto pegado.",
+          403,
+        );
+      const analysis = data.analysisId
+        ? await getAnalysis(owner, data.analysisId)
+        : undefined;
+      const requestedUrl = new URL(data.source.url);
+      requestedUrl.hash = "";
+      if (
+        !analysis?.result ||
+        !isUsable(analysis.result.state) ||
+        analysis.level !== data.level ||
+        analysis.url !== requestedUrl.href
+      ) {
+        return fail(
+          "Analiza y confirma la URL para este nivel antes de generar.",
+          409,
+        );
+      }
+      const keys = new Set(analysis.result.candidates.map(candidateKey));
+      if (data.selectedCandidates?.some((key) => !keys.has(key)))
+        return fail("La selección no corresponde al análisis.", 409);
+      data.requestId = analysis.id;
+    } else if (data.analysisId || data.selectedCandidates) {
+      return fail(
+        "La selección de candidatos solo está disponible para una URL analizada.",
+      );
+    }
+    const id = await enqueue(owner, data, target.data);
     return id
       ? Response.json({ id }, { status: 202 })
       : fail("Mazo de destino no disponible.", 409);

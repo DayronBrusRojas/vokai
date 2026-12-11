@@ -1,0 +1,110 @@
+import { z } from "zod";
+import { normalizePassage } from "./stages.ts";
+
+export const accessStates = {
+  SUCCESS: "Se encontró texto utilizable.",
+  PARTIAL_CONTENT:
+    "Puedes estudiar la parte disponible. La cobertura del capítulo es parcial.",
+  ACCESS_RESTRICTED:
+    "El sitio restringe el acceso automático a este contenido.",
+  LOGIN_REQUIRED:
+    "La página solicita iniciar sesión para consultar el contenido.",
+  JAVASCRIPT_REQUIRED: "La página necesita JavaScript para mostrar el texto.",
+  INSUFFICIENT_CONTENT:
+    "No encontramos suficiente texto para preparar tarjetas.",
+  UNSUPPORTED_CONTENT: "La dirección o el tipo de contenido no es compatible.",
+  LANGUAGE_MISMATCH: "El contenido detectado no está principalmente en inglés.",
+  NETWORK_ERROR: "No pudimos conectar con la página.",
+  TIMEOUT: "La página o el proveedor tardó demasiado en responder.",
+  UNCERTAIN_EXTRACTION:
+    "No pudimos confirmar qué parte de la página sirve para estudiar.",
+} as const;
+
+export type AccessState = keyof typeof accessStates;
+export const isUsable = (state: AccessState) =>
+  state === "SUCCESS" || state === "PARTIAL_CONTENT";
+export const analysisStages = {
+  queued: "Análisis en espera",
+  extracting: "Recuperando y limpiando la página",
+  classifying: "Identificando el contenido principal",
+  mining: "Buscando vocabulario en contexto",
+  done: "Análisis terminado",
+} as const;
+export type AnalysisStage = keyof typeof analysisStages;
+
+export const blockKinds = [
+  "narration",
+  "dialogue",
+  "chapter_heading",
+  "translator_note",
+  "attribution",
+  "advertisement",
+  "navigation",
+  "reader_comment",
+  "recommendation",
+  "duplicated_content",
+  "unrelated_content",
+  "uncertain",
+] as const;
+export type BlockKind = (typeof blockKinds)[number];
+export interface DocumentBlock {
+  id: string;
+  text: string;
+  kind?: BlockKind;
+}
+
+export const candidateSchema = z.object({
+  lemma: z.string().min(1).max(70),
+  form: z.string().min(1).max(70),
+  sentenceId: z.string().min(1).max(15),
+  senseHint: z.string().trim().min(1).max(100).optional(),
+});
+export type DocumentCandidate = z.infer<typeof candidateSchema>;
+
+export const sourceCharacterLimit = 7000;
+const words = (text: string) => text.match(/\p{L}+(?:[’'-]\p{L}+)*/gu) ?? [];
+export const wordCount = (text: string) => words(text).length;
+export function passageStats(text: string) {
+  const tokens = words(text);
+  return {
+    words: tokens.length,
+    uniqueWords: new Set(
+      tokens.map((token) => token.toLowerCase().replaceAll("’", "'")),
+    ).size,
+    characters: text.length,
+    sentences: text ? normalizePassage(text).sentences.length : 0,
+  };
+}
+
+export interface AnalyzedDocument {
+  state: AccessState;
+  title?: string;
+  sourceUrl?: string;
+  author?: string;
+  translator?: string;
+  attributions?: string[];
+  language?: string;
+  recoveredWords?: number;
+  warnings: string[];
+  text: string;
+  stats: ReturnType<typeof passageStats>;
+  blocks: { id: string; kind: BlockKind }[];
+  candidates: DocumentCandidate[];
+  timings: {
+    accessMs?: number;
+    extractionMs?: number;
+    cleaningMs?: number;
+    classificationMs?: number;
+    vocabularyMs?: number;
+  };
+}
+
+export type AnalysisView = {
+  id: string;
+  stage: AnalysisStage;
+  result?: AnalyzedDocument;
+};
+
+export function candidateKey(item: DocumentCandidate) {
+  return `${item.sentenceId}:${item.lemma}`;
+}
