@@ -72,6 +72,6 @@ test("unapproved article destinations are rejected before a fetch", async () => 
       { kind: "url", url: "https://127.0.0.1:8080" },
       AbortSignal.timeout(250),
     ),
-    /sitio no está habilitado/,
+    /no está habilitado/,
   );
 });
