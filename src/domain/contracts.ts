@@ -34,30 +34,89 @@ export const requestSchema = z.object({
   maxCards: z.number().int().min(1),
 });
 
+export const phoneticVariantSchema = z.object({
+  entryKey: z.string().min(1).max(120),
+  arpabet: z.string().max(300).optional(),
+  ipa: z.string().min(1).max(120),
+  kokoroIpa: z.string().max(120),
+  spanishApprox: z.string().max(120),
+  syllables: z.array(z.string().min(1).max(40)).max(12),
+  stressedSyllable: z.number().int().nonnegative(),
+  accent: z.enum(["en-US", "en-GB"]),
+  origin: z.enum(["source", "estimate"]),
+  posHint: z.string().max(80).optional(),
+  senseHint: z.string().max(120).optional(),
+});
+
+export const phoneticsSchema = z.object({
+  ipa: z.string().min(1).max(160),
+  kokoroIpa: z.string().max(160).optional(),
+  spanishApprox: z.string().max(160).optional(),
+  syllables: z.array(z.string().min(1).max(40)).max(16).optional(),
+  stressedSyllable: z.number().int().nonnegative().optional(),
+  accent: z.enum(["en-US", "en-GB"]),
+  origin: z.enum(["source", "estimate", "unavailable"]),
+  verification: z.enum(["verified", "estimated", "unavailable"]),
+  provenance: z
+    .object({
+      source: z.string().min(1).max(120),
+      version: z.string().min(1).max(60),
+      reference: z.string().max(300).optional(),
+      entryKey: z.string().max(120).optional(),
+      note: z.string().max(240).optional(),
+    })
+    .optional(),
+  variants: z.array(phoneticVariantSchema).max(6).optional(),
+  selectedVariantIndex: z.number().int().nonnegative().optional(),
+  matchedByContext: z.boolean().optional(),
+});
+
 export const visualDirectionSchema = z.object({
   senseId: z.string().min(1).max(120),
   concept: z.string().min(1).max(300),
   searchQuery: z.string().min(1).max(120),
-  alternatives: z.array(z.string().min(1).max(120)).max(3),
+  alternatives: z.array(z.string().min(1).max(120)).max(4),
+  sceneKeywords: z.array(z.string().min(1).max(60)).max(10).optional(),
+  avoidTerms: z.array(z.string().min(1).max(60)).max(10).optional(),
   generationPrompt: z.string().min(1).max(800),
   relevanceCriteria: z.array(z.string().min(1).max(200)).min(1).max(4),
   suitability: z.enum(["recommended", "optional", "omit"]),
 });
 
-export const imageSchema = z.object({
-  source: z.enum(["commons", "openverse", "generated", "manual"]),
-  sourceUrl: z.url({ protocol: /^https$/ }),
-  imageUrl: z.url({ protocol: /^https$/ }),
-  assetKey: z
-    .string()
-    .regex(/^[a-f0-9]{64}\.(jpeg|png|webp)$/)
-    .optional(),
-  creator: z.string().min(1),
-  title: z.string().min(1),
-  license: z.string().min(1),
-  licenseUrl: z.url({ protocol: /^https?$/ }).optional(),
-  retrievedAt: z.iso.datetime(),
-});
+export const imageSchema = z
+  .object({
+    source: z.enum([
+      "commons",
+      "openverse",
+      "wikipedia",
+      "generated",
+      "manual",
+    ]),
+    sourceUrl: z.url({ protocol: /^https$/ }).optional(),
+    imageUrl: z.url({ protocol: /^https$/ }).optional(),
+    assetKey: z
+      .string()
+      .regex(/^[a-f0-9]{64}\.(jpeg|png|webp)$/)
+      .optional(),
+    creator: z.string().min(1),
+    title: z.string().min(1),
+    license: z.string().min(1),
+    licenseUrl: z.url({ protocol: /^https?$/ }).optional(),
+    description: z.string().max(500).optional(),
+    categories: z.array(z.string().max(120)).max(16).optional(),
+    width: z.number().int().positive().optional(),
+    height: z.number().int().positive().optional(),
+    retrievedAt: z.iso.datetime(),
+  })
+  .superRefine((img, ctx) => {
+    if (img.source !== "manual" && (!img.sourceUrl || !img.imageUrl)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["imageUrl"],
+        message: "Remote images require sourceUrl and imageUrl",
+      });
+    }
+  });
 
 const translatedSentenceSchema = z.object({
   text: z.string().min(1).max(600),
@@ -76,8 +135,9 @@ export const cardSchema = z
     evidence: translatedSentenceSchema.extend({
       sentenceId: z.string().min(1),
       start: z.number().int().nonnegative(),
+      originalQuote: z.string().max(600).optional(),
     }),
-    examples: z.array(translatedSentenceSchema).min(1).max(3),
+    examples: z.array(translatedSentenceSchema).min(1).max(4),
     classification: z.object({
       cefr: labelSchema,
       frequency: labelSchema,
@@ -85,8 +145,10 @@ export const cardSchema = z
       priority: labelSchema,
       ipa: labelSchema,
     }),
+    phonetics: phoneticsSchema.optional(),
     visual: visualDirectionSchema.optional(),
     image: imageSchema.optional(),
+    visualCandidates: z.array(imageSchema).max(6).optional(),
     audio: z
       .array(
         z.object({
@@ -99,7 +161,7 @@ export const cardSchema = z
           provider: z.string().min(1),
         }),
       )
-      .max(5)
+      .max(8)
       .optional(),
     revision: z.number().int().min(1),
   })
@@ -111,7 +173,11 @@ export const cardSchema = z
         message: "Visual plan must describe this sense",
       });
     }
-    if (!card.evidence.text.includes(card.originalForm)) {
+    const checkSentence = card.evidence.originalQuote || card.evidence.text;
+    if (
+      !card.evidence.text.includes(card.originalForm) &&
+      !checkSentence.includes(card.originalForm)
+    ) {
       ctx.addIssue({
         code: "custom",
         path: ["originalForm"],
@@ -131,6 +197,7 @@ export type DeckResult = z.infer<typeof deckResultSchema>;
 export type Card = z.infer<typeof cardSchema>;
 export type VisualDirection = z.infer<typeof visualDirectionSchema>;
 export type ImageAsset = z.infer<typeof imageSchema>;
+export type Phonetics = z.infer<typeof phoneticsSchema>;
 
 export function validateDeckResult(
   request: GenerationRequest,
@@ -155,13 +222,19 @@ export function validateDeckResult(
     if (senses.has(card.senseId) || ids.has(card.id)) {
       throw new Error("Duplicate sense or card id");
     }
-    if (
-      Object.values(card.classification).some(
-        (label) => label.origin === "source",
-      )
-    ) {
+    const { ipa, ...otherLabels } = card.classification;
+    if (Object.values(otherLabels).some((label) => label.origin === "source")) {
       throw new Error(
         "Source-backed labels require independent lexical verification",
+      );
+    }
+    if (
+      ipa.origin === "source" &&
+      !ipa.reference.includes("cmudict") &&
+      card.phonetics?.origin !== "source"
+    ) {
+      throw new Error(
+        "Source-backed IPA requires verified phonetic dictionary provenance",
       );
     }
     senses.add(card.senseId);
