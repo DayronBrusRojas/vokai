@@ -17,6 +17,7 @@ export function AudioControl(props: {
   shortcut?: string;
   compact?: boolean;
   study?: "label" | "icon";
+  onManual?: () => void;
 }) {
   const clip = props.card.audio?.find(
     (item) =>
@@ -39,6 +40,7 @@ function AudioControlInner({
   shortcut,
   compact = false,
   study,
+  onManual,
 }: {
   deckId: string;
   card: StudyCard;
@@ -51,6 +53,7 @@ function AudioControlInner({
   shortcut?: string;
   compact?: boolean;
   study?: "label" | "icon";
+  onManual?: () => void;
 }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -147,7 +150,10 @@ function AudioControlInner({
         <button
           type="button"
           className="audio-btn fallback"
-          onClick={speakFallback}
+          onClick={() => {
+            onManual?.();
+            speakFallback();
+          }}
           aria-label={`Reproducir ${label} con voz del dispositivo`}
         >
           <VolumeIcon size={15} weight="semibold" />
@@ -159,6 +165,9 @@ function AudioControlInner({
           <small className="audio-note" role="status">
             {fallbackNote}
           </small>
+        )}
+        {!clip && card.mediaCheckpoint?.audio === false && (
+          <small className="audio-note">Audio Kokoro pendiente</small>
         )}
       </div>
     );
@@ -181,6 +190,7 @@ function AudioControlInner({
         src={`/api/decks/${deckId}/media/${clip.assetKey}`}
         onEnded={() => setPlaying(false)}
         onPause={() => setPlaying(false)}
+        onPlay={() => setPlaying(true)}
         onError={() => {
           setPlaying(false);
           setLoading(false);
@@ -190,7 +200,10 @@ function AudioControlInner({
       <button
         type="button"
         className={`audio-btn ${playing ? "is-playing" : ""}`}
-        onClick={() => void toggleKokoro()}
+        onClick={() => {
+          onManual?.();
+          void toggleKokoro();
+        }}
         disabled={loading}
         aria-pressed={playing}
         aria-label={`${playing ? "Pausar" : "Escuchar"} ${label}`}

@@ -7,7 +7,7 @@ import {
   isUsable,
   type AnalyzedDocument,
 } from "../../src/domain/document";
-import { normalizePassage } from "../../src/domain/stages";
+import { normalizePassage, vocabularySentences } from "../../src/domain/stages";
 
 const levels = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
 const categories = {
@@ -35,7 +35,9 @@ export function DocumentPreview({
   onSelect: (keys: string[]) => void;
 }) {
   const [level, setLevel] = useState("");
-  const sentences = result.text ? normalizePassage(result.text).sentences : [];
+  const sentences = result.text
+    ? vocabularySentences(normalizePassage(result.text))
+    : [];
   const lemmas = new Set(result.candidates.map((candidate) => candidate.lemma));
   const expressions = result.candidates.filter(
     (candidate) =>
@@ -143,6 +145,15 @@ export function DocumentPreview({
               <div>
                 <dt>Párrafos de estudio</dt>
                 <dd>{result.paragraphs}</dd>
+              </div>
+            )}
+            {result.recoverableParagraphs !== undefined && (
+              <div>
+                <dt>Cobertura de los párrafos recuperados</dt>
+                <dd>
+                  {result.reviewedParagraphs ?? 0} /{" "}
+                  {result.recoverableParagraphs}
+                </dd>
               </div>
             )}
             {result.excludedBlocks !== undefined && (

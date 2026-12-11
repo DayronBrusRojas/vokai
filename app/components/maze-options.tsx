@@ -3,7 +3,14 @@
 import { useEffect, useState } from "react";
 import { voiceIdSchema, type VoiceId } from "../../src/domain/decks";
 
-const audioDefaults = { voice: "af_heart" as VoiceId, rate: 1, auto: false };
+const audioDefaults = {
+  voice: "af_heart" as VoiceId,
+  rate: 1,
+  auto: true,
+  autoWord: true,
+  autoSource: true,
+  pauseMs: 400,
+};
 export function loadAudioSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem("vokai-audio") ?? "{}");
@@ -13,7 +20,12 @@ export function loadAudioSettings() {
       rate: [0.8, 1, 1.2].includes(saved.rate)
         ? Number(saved.rate)
         : audioDefaults.rate,
-      auto: saved.auto === true,
+      auto: typeof saved.auto === "boolean" ? saved.auto : audioDefaults.auto,
+      autoWord: saved.autoWord !== false,
+      autoSource: saved.autoSource !== false,
+      pauseMs: [300, 400, 500].includes(saved.pauseMs)
+        ? Number(saved.pauseMs)
+        : audioDefaults.pauseMs,
     };
   } catch {
     return audioDefaults;

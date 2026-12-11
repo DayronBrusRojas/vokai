@@ -176,6 +176,20 @@ export function DeckGenerationDetails({ deck }: { deck: DeckSummary }) {
                 <dt>Primera tarjeta</dt>
                 <dd>{time(metrics.timeToFirstCardMs)}</dd>
               </div>
+              {metrics.linguisticCompletedMs !== undefined && (
+                <div>
+                  <dt>Publicación lingüística</dt>
+                  <dd>{time(metrics.linguisticCompletedMs)}</dd>
+                </div>
+              )}
+              {Object.entries(metrics.milestonesMs ?? {}).map(
+                ([count, elapsed]) => (
+                  <div key={count}>
+                    <dt>Publicación de {count} tarjetas</dt>
+                    <dd>{time(elapsed)}</dd>
+                  </div>
+                ),
+              )}
               <div>
                 <dt>Significados y traducciones</dt>
                 <dd>

@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { DeckDetail, Rating } from "../../src/domain/decks";
+import type { DeckDetail, Rating, StudyCard } from "../../src/domain/decks";
+import { targetOffset } from "../../src/domain/study-evidence";
 import { nextReview } from "../../src/domain/review";
 import { AudioControl } from "./audio-player";
 import { ArrowLeftIcon, SlidersIcon } from "./icons";
@@ -17,6 +18,9 @@ interface StudyPrefs {
   showIrregular: boolean;
   showAdvanced: boolean;
   autoAudio: boolean;
+  autoWord: boolean;
+  autoSource: boolean;
+  audioPauseMs: number;
   showTranslation: boolean;
   playbackRate: number;
 }
@@ -30,7 +34,10 @@ const DEFAULT_PREFS: StudyPrefs = {
   showEnglishDefinition: false,
   showIrregular: true,
   showAdvanced: false,
-  autoAudio: false,
+  autoAudio: true,
+  autoWord: true,
+  autoSource: true,
+  audioPauseMs: 400,
   showTranslation: false,
   playbackRate: 1,
 };
@@ -60,12 +67,18 @@ function Translation({ text, open }: { text: string; open: boolean }) {
 function HighlightedSentence({
   text,
   target,
+  offset,
 }: {
   text: string;
   target: string;
+  offset?: number;
 }) {
   if (!target.trim()) return <>{text}</>;
-  const index = text.toLowerCase().indexOf(target.toLowerCase());
+  const index =
+    offset !== undefined &&
+    text.slice(offset, offset + target.length) === target
+      ? offset
+      : targetOffset(text, target);
   if (index < 0) return <>{text}</>;
   const before = text.slice(0, index);
   const match = text.slice(index, index + target.length);
@@ -76,6 +89,84 @@ function HighlightedSentence({
       <mark className="target-mark">{match}</mark>
       {after}
     </>
+  );
+}
+
+function exampleTarget(card: StudyCard, text: string) {
+  const forms = [
+    card.originalForm,
+    card.lemma,
+    card.verbForms?.past,
+    card.verbForms?.participle,
+  ];
+  const [base, ...particles] = card.lemma.split(" ");
+  const endings = [
+    `${base}s`,
+    `${base}es`,
+    `${base}ed`,
+    `${base}ing`,
+    `${base.replace(/e$/u, "")}ing`,
+    `${base.replace(/e$/u, "")}ed`,
+    `${base.replace(/y$/u, "i")}ed`,
+  ];
+  if (card.partOfSpeech === "verb" || card.partOfSpeech === "phrase") {
+    forms.push(...endings.map((first) => [first, ...particles].join(" ")));
+  }
+  return forms.find((form) => form && targetOffset(text, form) >= 0) ?? "";
+}
+
+function StudySource({
+  card,
+  deckId,
+  rate,
+  onManual,
+  translationOpen,
+}: {
+  card: StudyCard;
+  deckId: string;
+  rate: number;
+  onManual: () => void;
+  translationOpen?: boolean;
+}) {
+  const { evidence } = card;
+  const context = evidence.context;
+  return (
+    <section className="flashcard-section">
+      <div className="flashcard-section-head">
+        <h3>Oración original</h3>
+        <AudioControl
+          deckId={deckId}
+          card={card}
+          role="source"
+          text={evidence.text}
+          label="la oración original"
+          playbackRate={rate}
+          study="icon"
+          onManual={onManual}
+        />
+      </div>
+      <p className="flashcard-sentence" lang="en">
+        {context && evidence.start > context.start && "… "}
+        <HighlightedSentence
+          text={evidence.text}
+          target={card.originalForm}
+          offset={evidence.targetOffset}
+        />
+        {context &&
+          evidence.start + (evidence.originalQuote ?? evidence.text).length <
+            context.start + context.text.length &&
+          " …"}
+      </p>
+      {translationOpen !== undefined && evidence.translation && (
+        <Translation text={evidence.translation} open={translationOpen} />
+      )}
+      {translationOpen !== undefined && context && (
+        <details className="flashcard-translation">
+          <summary>Ver contexto completo</summary>
+          <p lang="en">{context.text}</p>
+        </details>
+      )}
+    </section>
   );
 }
 
@@ -142,6 +233,9 @@ export function StudyView({
         ...DEFAULT_PREFS,
         playbackRate: audio.rate,
         autoAudio: autoAudio || audio.auto,
+        autoWord: audio.autoWord,
+        autoSource: audio.autoSource,
+        audioPauseMs: audio.pauseMs,
         ...JSON.parse(saved ?? "{}"),
       };
     } catch {
@@ -155,10 +249,18 @@ export function StudyView({
   } | null>(null);
   const [retryRating, setRetryRating] = useState<Rating>();
   const studyContainerRef = useRef<HTMLDivElement | null>(null);
+  const cancelAudio = useRef<() => void>(() => {});
+  const lastAutomaticCard = useRef("");
   const sending = useRef(false);
   const activeTime = useRef(0);
 
   const card = deck.cards.find((value) => value.id === queue[index]);
+  const cardId = card?.id;
+  const wordClip = card?.audio?.find((clip) => clip.role === "word")?.assetKey;
+  const sourceClip = card?.audio?.find(
+    (clip) => clip.role === "source",
+  )?.assetKey;
+  const waitingForAudio = card?.mediaCheckpoint?.audio === false;
   const otherMeanings = card
     ? [
         ...new Set(
@@ -191,12 +293,77 @@ export function StudyView({
 
   useEffect(() => {
     activeTime.current = 0;
-    if (prefs.autoAudio && card?.id) {
-      studyContainerRef.current
-        ?.querySelector<HTMLButtonElement>(".audio-btn")
-        ?.click();
-    }
-  }, [card?.id, prefs.autoAudio]);
+  }, [cardId]);
+
+  useEffect(() => {
+    if (
+      !cardId ||
+      reveal ||
+      editing ||
+      !prefs.autoAudio ||
+      lastAutomaticCard.current === cardId
+    )
+      return;
+    if (
+      waitingForAudio &&
+      ((prefs.autoWord && !wordClip) ||
+        (prefs.autoSource && prefs.showSentence && !sourceClip))
+    )
+      return;
+    const shell = studyContainerRef.current;
+    const word = prefs.autoWord
+      ? shell?.querySelector<HTMLAudioElement>('[data-audio-role="word"] audio')
+      : null;
+    const source =
+      prefs.autoSource && prefs.showSentence
+        ? shell?.querySelector<HTMLAudioElement>(
+            '[data-audio-role="source"] audio',
+          )
+        : null;
+    if (!word && !source) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const play = (audio: HTMLAudioElement) => {
+      if (cancelled) return;
+      audio.playbackRate = prefs.playbackRate;
+      audio.currentTime = 0;
+      void audio.play().catch(() => {});
+    };
+    const next = () => {
+      if (source && !cancelled)
+        timer = setTimeout(() => play(source), prefs.audioPauseMs);
+    };
+    const stop = () => {
+      cancelled = true;
+      clearTimeout(startup);
+      clearTimeout(timer);
+      word?.removeEventListener("ended", next);
+      word?.pause();
+      source?.pause();
+    };
+    cancelAudio.current = stop;
+    const startup = setTimeout(() => {
+      lastAutomaticCard.current = cardId;
+      if (word) {
+        word.addEventListener("ended", next, { once: true });
+        play(word);
+      } else if (source) play(source);
+    }, 0);
+    return stop;
+  }, [
+    cardId,
+    reveal,
+    editing,
+    wordClip,
+    sourceClip,
+    waitingForAudio,
+    prefs.autoAudio,
+    prefs.autoWord,
+    prefs.autoSource,
+    prefs.showSentence,
+    prefs.playbackRate,
+    prefs.audioPauseMs,
+  ]);
 
   useEffect(() => {
     if (!card || editing || pending || showPrefs) return;
@@ -421,6 +588,19 @@ export function StudyView({
                 <option value="1.2">1,2×</option>
               </select>
             </label>
+            <label>
+              Pausa entre palabra y oración
+              <select
+                value={prefs.audioPauseMs}
+                onChange={(event) =>
+                  updatePref("audioPauseMs", Number(event.target.value))
+                }
+              >
+                <option value={300}>300 ms</option>
+                <option value={400}>400 ms</option>
+                <option value={500}>500 ms</option>
+              </select>
+            </label>
           </div>
           <div className="prefs-toggles">
             {(
@@ -436,7 +616,9 @@ export function StudyView({
                 ["showExample", "Mostrar el ejemplo"],
                 ["showIrregular", "Mostrar las formas irregulares"],
                 ["showAdvanced", "Abrir información adicional"],
-                ["autoAudio", "Escuchar la palabra al abrir la tarjeta"],
+                ["autoAudio", "Reproducción automática"],
+                ["autoWord", "Escuchar automáticamente la palabra"],
+                ["autoSource", "Escuchar automáticamente la oración original"],
               ] as const
             ).map(([key, label]) => (
               <label className="checkbox-label" key={key}>
@@ -469,6 +651,7 @@ export function StudyView({
               label="la palabra"
               playbackRate={prefs.playbackRate}
               study={reveal ? "icon" : "label"}
+              onManual={() => cancelAudio.current()}
             />
           </header>
 
@@ -493,6 +676,30 @@ export function StudyView({
                 />
               </figure>
             )}
+          {reveal &&
+            prefs.imagePosition !== "hidden" &&
+            card.visual &&
+            !imageKey &&
+            card.imageStatus !== "omitted" && (
+              <p className="flashcard-image-status muted">
+                {card.mediaCheckpoint?.image === false
+                  ? "Imagen en cola"
+                  : card.imageStatus === "pending"
+                    ? "Ilustración pendiente"
+                    : "Sin coincidencia visual"}
+              </p>
+            )}
+
+          {!reveal && prefs.showSentence && (
+            <div className="flashcard-context front-context">
+              <StudySource
+                card={card}
+                deckId={deck.id}
+                rate={prefs.playbackRate}
+                onManual={() => cancelAudio.current()}
+              />
+            </div>
+          )}
 
           {reveal && (
             <div className="flashcard-context">
@@ -507,32 +714,13 @@ export function StudyView({
                 </section>
               )}
               {prefs.showSentence && (
-                <section className="flashcard-section">
-                  <div className="flashcard-section-head">
-                    <h3>Oración original</h3>
-                    <AudioControl
-                      deckId={deck.id}
-                      card={card}
-                      role="source"
-                      text={card.evidence.text}
-                      label="la oración original"
-                      playbackRate={prefs.playbackRate}
-                      study="icon"
-                    />
-                  </div>
-                  <p className="flashcard-sentence" lang="en">
-                    <HighlightedSentence
-                      text={card.evidence.text}
-                      target={card.originalForm}
-                    />
-                  </p>
-                  {card.evidence.translation && (
-                    <Translation
-                      text={card.evidence.translation}
-                      open={prefs.showTranslation}
-                    />
-                  )}
-                </section>
+                <StudySource
+                  card={card}
+                  deckId={deck.id}
+                  rate={prefs.playbackRate}
+                  onManual={() => cancelAudio.current()}
+                  translationOpen={prefs.showTranslation}
+                />
               )}
               {prefs.showExample && card.examples[0] && (
                 <section className="flashcard-section">
@@ -546,10 +734,14 @@ export function StudyView({
                       label="el ejemplo"
                       playbackRate={prefs.playbackRate}
                       study="icon"
+                      onManual={() => cancelAudio.current()}
                     />
                   </div>
                   <p className="flashcard-sentence" lang="en">
-                    {card.examples[0].text}
+                    <HighlightedSentence
+                      text={card.examples[0].text}
+                      target={exampleTarget(card, card.examples[0].text)}
+                    />
                   </p>
                   {card.examples[0].translation && (
                     <Translation

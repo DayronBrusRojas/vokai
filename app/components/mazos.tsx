@@ -1,7 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { stages, type DeckSummary } from "../../src/domain/decks";
+import {
+  stages,
+  type DeckDetail,
+  type DeckSummary,
+} from "../../src/domain/decks";
 
 const counts = [
   { key: "newCount", label: "Nuevas", color: "new" },
@@ -208,7 +212,7 @@ export function MazoDetail({
   onUpdate,
   busy: starting,
 }: {
-  deck: DeckSummary;
+  deck: DeckDetail;
   busy: boolean;
   onStudy: () => void;
   onExplore: () => void;
@@ -219,11 +223,17 @@ export function MazoDetail({
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const imagePending = deck.cards.filter(
+    (card) => card.imageStatus === "pending",
+  ).length;
   return (
     <section className="learning-page mazo-detail">
       <h1>{deck.title}</h1>
       {deck.description && (
         <p className="mazo-description">{deck.description}</p>
+      )}
+      {imagePending > 0 && (
+        <p className="muted">{imagePending} ilustraciones pendientes</p>
       )}
       <dl className="mazo-detail-counts">
         <div>

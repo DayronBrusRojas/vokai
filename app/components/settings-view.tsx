@@ -78,8 +78,43 @@ export function SettingsView({ library }: { library: DeckSummary[] }) {
               updateAudio({ ...audio, auto: event.target.checked })
             }
           />{" "}
-          Reproducir la palabra al abrir una tarjeta
+          Reproducir audios al abrir una tarjeta
         </label>
+        <div className="prefs-grid">
+          <label className="audio-auto">
+            <input
+              type="checkbox"
+              checked={audio.autoWord}
+              onChange={(event) =>
+                updateAudio({ ...audio, autoWord: event.target.checked })
+              }
+            />{" "}
+            Escuchar la palabra
+          </label>
+          <label className="audio-auto">
+            <input
+              type="checkbox"
+              checked={audio.autoSource}
+              onChange={(event) =>
+                updateAudio({ ...audio, autoSource: event.target.checked })
+              }
+            />{" "}
+            Escuchar la oración original
+          </label>
+          <label>
+            Pausa entre audios
+            <select
+              value={audio.pauseMs}
+              onChange={(event) =>
+                updateAudio({ ...audio, pauseMs: Number(event.target.value) })
+              }
+            >
+              <option value={300}>300 ms</option>
+              <option value={400}>400 ms</option>
+              <option value={500}>500 ms</option>
+            </select>
+          </label>
+        </div>
         {error && (
           <p className="alert" role="alert">
             {error}

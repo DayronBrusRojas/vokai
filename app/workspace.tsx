@@ -219,7 +219,7 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
           setDeck(result);
           setError("");
           if (!isTerminalStage(result.stage)) {
-            timer = setTimeout(tick, 1500);
+            timer = setTimeout(tick, document.hidden ? 6000 : 2800);
           }
         }
       } catch (failure) {
@@ -1216,7 +1216,7 @@ function CreateForm({
           <label>
             Cantidad de tarjetas (hasta {maxAllowed})
             <div className="count-picker">
-              {[...new Set([10, 25, 50, 100, maxAllowed])]
+              {[...new Set([10, 25, 30, 50, 70, 100, maxAllowed])]
                 .filter((preset) => preset <= maxAllowed)
                 .map((preset) => (
                   <button
@@ -1350,6 +1350,30 @@ function GenerationView({
   const warnings = deck.progress.warnings ?? metrics?.warnings ?? [];
   const requested = deck.cardsRequested ?? deck.progress.total;
   const selected = metrics?.candidatesSelected;
+  const active = !isTerminalStage(deck.stage);
+  const remainingCards =
+    selected === undefined
+      ? undefined
+      : Math.max(0, selected - deck.progress.done);
+  const elapsedSeconds =
+    (metrics?.linguisticCompletedMs ?? metrics?.totalMs ?? 0) / 1000;
+  const cardsPerMinute =
+    cardsDone && elapsedSeconds ? (60 * cardsDone) / elapsedSeconds : 0;
+  const mediaFinished = deck.cards.filter(
+    (card) =>
+      card.mediaCheckpoint?.image &&
+      card.mediaCheckpoint?.audio &&
+      card.audioStatus === "ready" &&
+      ["attached", "omitted"].includes(card.imageStatus),
+  ).length;
+  const imagePending = deck.cards.filter(
+    (card) => card.mediaCheckpoint?.image === false,
+  ).length;
+  const audioPending = deck.cards.filter(
+    (card) => card.mediaCheckpoint?.audio === false,
+  ).length;
+  const imageWork = active ? deck.progress.mediaWork?.image : undefined;
+  const audioWork = active ? deck.progress.mediaWork?.audio : undefined;
   const mediaChecked = (medium: "image" | "audio") =>
     deck.cards.filter((card) => card.mediaCheckpoint?.[medium]).length;
   const stageCounts = [
@@ -1416,7 +1440,7 @@ function GenerationView({
                   {cardsDone}
                   {requested ? ` / ${requested}` : ""}
                 </strong>
-                <span>tarjetas listas</span>
+                <span>tarjetas listas para estudiar</span>
               </div>
               <div className="counter-box">
                 <strong>{audiosDone}</strong>
@@ -1424,11 +1448,47 @@ function GenerationView({
               </div>
               <div className="counter-box">
                 <strong>{imagesDone}</strong>
-                <span>imágenes</span>
+                <span>imágenes disponibles</span>
               </div>
             </div>
 
             <dl className="learning-metrics">
+              <div>
+                <dt>Tarjetas con audio e imagen resueltos</dt>
+                <dd>
+                  {mediaFinished} / {cardsDone}
+                </dd>
+              </div>
+              <div>
+                <dt>Recursos por procesar</dt>
+                <dd>
+                  Audio {audioPending} · Imagen {imagePending}
+                </dd>
+              </div>
+              <div>
+                <dt>Imágenes pendientes de una fuente autorizada</dt>
+                <dd>{metrics?.visualMetrics?.imagesPending ?? 0}</dd>
+              </div>
+              {cardsPerMinute > 0 && (
+                <div>
+                  <dt>Ritmo de publicación</dt>
+                  <dd>
+                    {cardsPerMinute.toLocaleString("es", {
+                      maximumFractionDigits: 1,
+                    })}{" "}
+                    tarjetas/min
+                  </dd>
+                </div>
+              )}
+              {active &&
+                cardsDone >= 12 &&
+                Boolean(remainingCards) &&
+                cardsPerMinute > 0 && (
+                  <div>
+                    <dt>Tiempo estimado de publicación restante</dt>
+                    <dd>≈ {Math.ceil(remainingCards! / cardsPerMinute)} min</dd>
+                  </div>
+                )}
               {stageCounts.map(([label, done, total]) => (
                 <div key={label}>
                   <dt>{label}</dt>
@@ -1547,14 +1607,29 @@ function GenerationView({
                 </div>
                 <p>{card.translation}</p>
                 <small className="muted">
-                  {card.audio?.length ?? 0} audios ·{" "}
-                  {card.imageStatus === "attached"
-                    ? card.image?.source === "generated"
-                      ? "ilustración IA"
-                      : "con imagen"
-                    : card.imageStatus === "pending"
-                      ? "imagen pendiente"
-                      : "solo texto"}
+                  {audioWork === card.id
+                    ? "generando audio"
+                    : `${card.audio?.length ?? 0} audios`}{" "}
+                  ·{" "}
+                  {imageWork?.cardId === card.id
+                    ? imageWork.action === "generating"
+                      ? "generando ilustración"
+                      : "buscando imagen"
+                    : card.imageStatus === "attached"
+                      ? card.image?.source === "generated"
+                        ? "ilustración IA"
+                        : "con imagen"
+                      : card.imageStatus === "omitted"
+                        ? "sin imagen prevista"
+                        : card.mediaCheckpoint?.image === false
+                          ? "imagen por procesar"
+                          : card.imageStatus === "pending"
+                            ? "ilustración pendiente"
+                            : card.imageResolution?.reason?.match(
+                                  /tiempo|validarse|descargarse/i,
+                                )
+                              ? "error de imagen"
+                              : "sin coincidencia visual"}
                 </small>
               </article>
             ))}

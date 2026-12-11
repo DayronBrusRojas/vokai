@@ -1237,6 +1237,12 @@ textarea {
   gap: 1.4rem;
 }
 
+.front-context {
+  width: min(100%, 30rem);
+  border-top: 1px solid var(--line);
+  padding-top: 0.6rem;
+}
+
 .flashcard-word {
   display: grid;
   justify-items: center;
@@ -1292,6 +1298,12 @@ textarea {
 
 .flashcard-front .flashcard-image {
   margin-bottom: 0;
+}
+
+.flashcard-image-status {
+  margin: 0 auto 1rem;
+  text-align: center;
+  font-size: 0.85rem;
 }
 
 .flashcard-context {
@@ -1502,10 +1514,11 @@ blockquote {
 }
 
 .target-mark {
-  background: var(--soft);
+  background: transparent;
   color: var(--soft-ink);
-  padding: 0 4px;
-  border-radius: 4px;
+  text-decoration: underline;
+  text-decoration-thickness: 0.09em;
+  text-underline-offset: 0.19em;
 }
 
 .answer {
