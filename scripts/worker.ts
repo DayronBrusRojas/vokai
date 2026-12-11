@@ -3,6 +3,8 @@ import {
   claimJob,
   database,
   finishJob,
+  getApprovedVisual,
+  saveApprovedVisual,
   touchJob,
 } from "../src/storage/decks.ts";
 import {
@@ -34,14 +36,23 @@ try {
     try {
       const result = await generateDeck(
         job.input,
-        (stage, progress) => touchJob(job, stage, progress),
+        (stage, progress, cards, sourceUrl) =>
+          touchJob(job, stage, progress, cards, sourceUrl),
         signal,
+        {
+          existingCards: job.existingCards,
+          getApprovedVisual: (senseId) =>
+            getApprovedVisual(job.ownerId, senseId),
+          saveApprovedVisual: (senseId, asset) =>
+            saveApprovedVisual(job.ownerId, senseId, asset),
+        },
       );
       await finishJob(job, result);
       console.log(
         JSON.stringify({
           status: "completed",
           cards: result.cards.length,
+          metrics: result.progress?.metrics,
           ms: Math.round(performance.now() - started),
         }),
       );
@@ -51,6 +62,7 @@ try {
         JSON.stringify({
           status: "error",
           kind: error instanceof Error ? error.name : "unknown",
+          message: error instanceof Error ? error.message : String(error),
         }),
       );
     } finally {

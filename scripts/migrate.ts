@@ -4,6 +4,15 @@ import { database } from "../src/storage/decks.ts";
 const pool = database();
 const client = await pool.connect();
 try {
+  const encoding = await client.query<{ server_encoding: string }>(
+    "SHOW server_encoding",
+  );
+  const serverEncoding = encoding.rows[0]?.server_encoding?.toUpperCase();
+  if (serverEncoding && serverEncoding !== "UTF8") {
+    throw new Error(
+      `PostgreSQL debe usar codificación UTF8 para almacenar fonética IPA (actual: ${serverEncoding}). Crea una base UTF8 con: CREATE DATABASE vokai TEMPLATE template0 ENCODING 'UTF8' LC_COLLATE 'C' LC_CTYPE 'C';`,
+    );
+  }
   await client.query("BEGIN");
   await client.query("SELECT pg_advisory_xact_lock(427193)");
   await client.query(

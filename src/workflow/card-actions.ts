@@ -1,0 +1,368 @@
+import { z } from "zod";
+import type { StudyCard } from "../domain/decks.ts";
+import {
+  lookupCmuVariants,
+  arpabetToPhonetics,
+  resolveWordPhonetics,
+  type Accent,
+} from "../domain/phonetics.ts";
+import { searchVisualCandidates, resolveVisual } from "../domain/visuals.ts";
+import { commonsSearch } from "../providers/commons.ts";
+import {
+  estimateIpaWithPhonemizer,
+  renderSpeech,
+  speechLocale,
+  type KokoroVoice,
+} from "../providers/kokoro.ts";
+import { openverseSearch } from "../providers/openverse.ts";
+import { resolveActiveProviders } from "../providers/registry.ts";
+import { wikipediaImageSearch } from "../providers/wikipedia.ts";
+import { cacheImage } from "../storage/media.ts";
+import {
+  COMMON_SYSTEM_PROMPT,
+  loadPromptsV2,
+  runStructured,
+} from "./generate.ts";
+
+export async function searchImagesForCard(
+  card: StudyCard,
+  customQuery?: string,
+  signal: AbortSignal = AbortSignal.timeout(16_000),
+) {
+  const direction = card.visual ?? {
+    senseId: card.senseId,
+    concept: `${card.lemma}: ${card.gloss}`,
+    searchQuery: customQuery?.trim() || card.lemma,
+    alternatives: [],
+    sceneKeywords: [card.lemma],
+    avoidTerms: [],
+    generationPrompt: card.gloss,
+    relevanceCriteria: [card.gloss],
+    suitability: "recommended" as const,
+  };
+  const effectiveDirection = customQuery?.trim()
+    ? {
+        ...direction,
+        searchQuery: customQuery.trim(),
+        alternatives: [],
+      }
+    : direction;
+
+  const result = await searchVisualCandidates(effectiveDirection, {
+    searches: [wikipediaImageSearch, commonsSearch, openverseSearch],
+    context: { lemma: card.lemma, gloss: card.gloss },
+    signal,
+    extraQueries: customQuery?.trim() ? [customQuery.trim()] : undefined,
+  });
+
+  return result.candidates.map((item) => ({
+    ...item.asset,
+    score: item.score,
+    reason: item.reason,
+  }));
+}
+
+export async function regenerateCardImage(
+  card: StudyCard,
+  signal: AbortSignal = AbortSignal.timeout(18_000),
+) {
+  const active = await resolveActiveProviders();
+  const direction = card.visual ?? {
+    senseId: card.senseId,
+    concept: `${card.lemma}: ${card.gloss}`,
+    searchQuery: card.lemma,
+    alternatives: [],
+    sceneKeywords: [card.lemma],
+    avoidTerms: [],
+    generationPrompt: card.gloss,
+    relevanceCriteria: [card.gloss],
+    suitability: "optional" as const,
+  };
+  const visual = await resolveVisual(
+    { ...direction, suitability: "recommended" },
+    {
+      searches: [wikipediaImageSearch, commonsSearch, openverseSearch],
+      vision: active.vision,
+      context: { lemma: card.lemma, gloss: card.gloss },
+      signal,
+    },
+  );
+  if (visual.status !== "attached") {
+    return {
+      image: undefined,
+      imageStatus: "unavailable" as const,
+      visualCandidates: visual.candidates.slice(0, 6),
+    };
+  }
+  const assetKey = await cacheImage(visual.asset, signal);
+  if (!assetKey) {
+    return {
+      image: undefined,
+      imageStatus: "unavailable" as const,
+      visualCandidates: visual.candidates.slice(0, 6),
+    };
+  }
+  return {
+    image: { ...visual.asset, assetKey },
+    imageStatus: "attached" as const,
+    visualCandidates: visual.candidates.slice(0, 6),
+  };
+}
+
+export async function regenerateCardAudio(
+  card: StudyCard,
+  options: {
+    roles: ("word" | "source" | "example")[];
+    voice: KokoroVoice;
+    speed: number;
+    exampleIndex?: number;
+  },
+  signal: AbortSignal = AbortSignal.timeout(45_000),
+) {
+  const accent = speechLocale(options.voice);
+  const speechContext = {
+    targetWord: card.originalForm,
+    kokoroIpa: card.phonetics?.kokoroIpa,
+    partOfSpeech: card.partOfSpeech,
+    gloss: card.gloss,
+    sourceSentence: card.evidence.text,
+  };
+  const clips: NonNullable<StudyCard["audio"]> = [];
+  for (const role of options.roles) {
+    const exIdx = options.exampleIndex ?? 0;
+    const text =
+      role === "word"
+        ? card.originalForm
+        : role === "source"
+          ? card.evidence.text
+          : card.examples[exIdx]?.text;
+    if (!text) continue;
+    const key = await renderSpeech(
+      text,
+      { voice: options.voice, speed: options.speed },
+      signal,
+      speechContext,
+    );
+    if (key) {
+      clips.push({
+        role,
+        exampleIndex: role === "example" ? exIdx : undefined,
+        assetKey: key,
+        locale: accent,
+        voice: options.voice,
+        speed: options.speed,
+        provider: "kokoro",
+      });
+    }
+  }
+  return clips;
+}
+
+export async function regenerateCardField(
+  card: StudyCard,
+  field: "example" | "translation" | "meaning" | "phonetics",
+  accent: Accent = "en-US",
+  signal: AbortSignal = AbortSignal.timeout(60_000),
+): Promise<StudyCard> {
+  if (field === "phonetics") {
+    const needsPhonemizer =
+      accent === "en-GB" || lookupCmuVariants(card.originalForm).length === 0;
+    const est = needsPhonemizer
+      ? await estimateIpaWithPhonemizer(card.originalForm, accent).catch(
+          () => undefined,
+        )
+      : undefined;
+    const phonetics = resolveWordPhonetics({
+      word: card.originalForm,
+      lemma: card.lemma,
+      partOfSpeech: card.partOfSpeech,
+      gloss: card.gloss,
+      evidenceText: card.evidence.text,
+      accent,
+      ukEstimateIpa: est,
+    });
+    return {
+      ...card,
+      phonetics,
+      classification: {
+        ...card.classification,
+        ipa:
+          phonetics.origin === "source" && phonetics.provenance
+            ? {
+                origin: "source",
+                value: phonetics.ipa,
+                reference:
+                  phonetics.provenance.reference ||
+                  "https://github.com/cmusphinx/cmudict",
+                version: phonetics.provenance.version,
+              }
+            : phonetics.origin === "estimate"
+              ? {
+                  origin: "estimate",
+                  value: phonetics.ipa,
+                  method: phonetics.provenance?.source || "phonetics-estimate",
+                }
+              : { origin: "unknown" },
+      },
+    };
+  }
+
+  const active = await resolveActiveProviders();
+  const provider = active.languageModel;
+  if (!provider) {
+    throw new Error(
+      "El proveedor de IA activo no está disponible para regenerar este campo.",
+    );
+  }
+
+  if (field === "example") {
+    const [examplePrompt, transPrompt] = await loadPromptsV2([
+      "examples",
+      "translation",
+    ]);
+    const enResult = await runStructured(
+      provider,
+      z.object({ englishExample: z.string().min(4).max(240) }),
+      [
+        COMMON_SYSTEM_PROMPT,
+        examplePrompt,
+        "Write ONE new English example distinct from previous examples and distinct from the source sentence.",
+      ].join("\n"),
+      {
+        lemma: card.lemma,
+        partOfSpeech: card.partOfSpeech,
+        gloss: card.gloss,
+        sourceSentence: card.evidence.text,
+        avoidExamples: card.examples.map((e) => e.text),
+      },
+      signal,
+    );
+    const esResult = await runStructured(
+      provider,
+      z.object({ spanishExample: z.string().min(4).max(260) }),
+      [
+        COMMON_SYSTEM_PROMPT,
+        transPrompt,
+        "Translate englishExample completely into natural Spanish.",
+      ].join("\n"),
+      {
+        dictionaryWord: card.lemma,
+        englishMeaning: card.gloss,
+        englishExample: enResult.englishExample,
+      },
+      signal,
+    );
+    const nextExamples = [
+      { text: enResult.englishExample, translation: esResult.spanishExample },
+      ...card.examples.slice(1),
+    ];
+    return {
+      ...card,
+      examples: nextExamples,
+      audio: card.audio?.filter(
+        (clip) => clip.role !== "example" || (clip.exampleIndex ?? 0) !== 0,
+      ),
+    };
+  }
+
+  if (field === "translation") {
+    const [transPrompt] = await loadPromptsV2(["translation"]);
+    const res = await runStructured(
+      provider,
+      z.object({
+        spanishMeaning: z.string().min(1).max(140),
+        spanishOriginal: z.string().min(1).max(520),
+        spanishExample: z.string().min(1).max(260),
+      }),
+      [
+        COMMON_SYSTEM_PROMPT,
+        transPrompt,
+        "Return natural Spanish translations only.",
+      ].join("\n"),
+      {
+        dictionaryWord: card.lemma,
+        englishMeaning: card.gloss,
+        englishOriginal: card.evidence.text,
+        englishExample: card.examples[0]?.text ?? "",
+      },
+      signal,
+    );
+    return {
+      ...card,
+      translation: res.spanishMeaning,
+      evidence: { ...card.evidence, translation: res.spanishOriginal },
+      examples: [
+        {
+          text: card.examples[0]?.text ?? "",
+          translation: res.spanishExample,
+        },
+        ...card.examples.slice(1),
+      ],
+    };
+  }
+
+  // field === "meaning"
+  const [contextPrompt, transPrompt] = await loadPromptsV2([
+    "context",
+    "translation",
+  ]);
+  const cmu = lookupCmuVariants(card.originalForm);
+  const ctxRes = await runStructured(
+    provider,
+    z.object({
+      partOfSpeech: z.enum([
+        "noun",
+        "verb",
+        "adjective",
+        "adverb",
+        "phrase",
+        "other",
+      ]),
+      gloss: z.string().min(1).max(220),
+      pronunciationVariant: z.number().int().min(1).max(4),
+    }),
+    [COMMON_SYSTEM_PROMPT, contextPrompt].join("\n"),
+    {
+      lemma: card.lemma,
+      form: card.originalForm,
+      sentence: card.evidence.text,
+      phoneticOptions:
+        cmu.length > 1
+          ? cmu.map((entry, idx) => ({
+              variant: idx + 1,
+              ipa: arpabetToPhonetics(entry.arpabet, entry.entryKey).ipa,
+            }))
+          : undefined,
+    },
+    signal,
+  );
+  const transRes = await runStructured(
+    provider,
+    z.object({ spanishMeaning: z.string().min(1).max(140) }),
+    [COMMON_SYSTEM_PROMPT, transPrompt].join("\n"),
+    {
+      dictionaryWord: card.lemma,
+      englishMeaning: ctxRes.gloss,
+      englishOriginal: card.evidence.text,
+    },
+    signal,
+  );
+  const phonetics = resolveWordPhonetics({
+    word: card.originalForm,
+    lemma: card.lemma,
+    partOfSpeech: ctxRes.partOfSpeech,
+    gloss: ctxRes.gloss,
+    evidenceText: card.evidence.text,
+    accent,
+    preferredVariantIndex:
+      cmu.length > 1 ? ctxRes.pronunciationVariant - 1 : undefined,
+  });
+
+  return {
+    ...card,
+    partOfSpeech: ctxRes.partOfSpeech,
+    gloss: ctxRes.gloss,
+    translation: transRes.spanishMeaning,
+    phonetics,
+  };
+}
