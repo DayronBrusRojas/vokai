@@ -1,6 +1,6 @@
 # Vokai
 
-**Read. Learn. Remember.**
+**Read. Discover. Remember.**
 
 **Convierte lo que lees en lo que aprendes.**
 
@@ -16,6 +16,8 @@ Vokai es una aplicación web de Deskathon para hispanohablantes que aprenden ing
 La creación parte de texto pegado o URL HTTPS pública. Puedes solicitar hasta 100 tarjetas desde texto pegado o elegir hasta 12 candidatos del análisis por URL. Las tarjetas se publican antes de completar sus recursos. Los mazos nuevos admiten estudio durante la generación y los trabajos se pueden pausar y reanudar desde el progreso guardado.
 
 Desde **Mazos** puedes crear una colección vacía, añadir tarjetas a mano o generar material para un mazo nuevo o existente. El calendario y las rachas usan los repasos guardados en PostgreSQL. Aplica las migraciones antes de abrir la versión nueva.
+
+Desde **Lecturas** puedes importar una página pública, texto pegado, EPUB, PDF con texto, DOCX o TXT. Consulta palabras y expresiones en contexto, guarda los sentidos que quieras estudiar y prepara un mazo con tu selección. El lector conserva la posición y separa las estadísticas de lectura de las de repaso. [Guía del lector](docs/READER.md)
 
 Para comprobar el repositorio ejecuta `npm test`, `npm run lint`, `npm run typecheck`, `npm run format:check` y `npm run build`. `/api/health` comprueba el proceso web. Scripts de verificación: `scripts/smoke-live.ts`, `scripts/probe-visuals.ts`, `scripts/probe-chapter.ts` y `scripts/benchmark-kokoro.ts`.
 

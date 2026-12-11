@@ -63,3 +63,13 @@ Retrieval runs concurrently across Wikimedia Commons (`filetype:bitmap` with cat
 Inside the card editor (**Imagen conceptual**), learners can search candidates manually by concept query, click among up to 6 scored thumbnails, auto-select, upload custom `JPEG`/`PNG`/`WebP` images (magic-byte verified up to 2 MB), remove images or inspect license/attribution links.
 
 See the accompanying [raw benchmark](kokoro-benchmark.json).
+
+## Phase 5 · Native Antigravity image probe
+
+Google's CLI changelog describes inline base64 previews from `generate_image` in ACP. On the isolated Vokai runtime, `agy` reported **1.5.28** and the authenticated ACP session offered **Gemini 4 Hydrogen**. The runtime kept strict permissions, disabled Google One credit use and denied shell, browser, file and MCP actions. The ordinary Vokai text transport rejects tool calls.
+
+The one-shot ACP probe used a fresh temporary directory and an approval handler scoped to the official `generate_image` tool. It requested an educational illustration of a person pausing before opening a door. The response ended with `end_turn` and emitted zero tool calls, permission requests or image payloads. There were no image bytes to validate or store. This establishes the outcome on the installed runtime and connected account. Google's changelog leaves mode and entitlement requirements unspecified. The SDK documents a separate authentication surface. [Antigravity CLI changelog](https://antigravity.google/docs/changelog/?tab=cli) · [ACP](https://antigravity.google/docs/ide/extensions/acp/) · [SDK authentication](https://antigravity.google/docs/sdk/authentication/)
+
+Vokai uses licensed retrieval for concrete senses and leaves unmet illustration requests pending. Approved sense assets carry their source and license. The learner can review candidates or upload an image. Pexels and Pixabay adapters require operator-provided credentials. Unsplash requires view reporting and hotlinking. Codex web connection still requires an approved integration for Vokai. [Pexels](https://www.pexels.com/api/documentation/) · [Pixabay](https://pixabay.com/api/docs/) · [Unsplash](https://unsplash.com/documentation#hotlinking)
+
+The worker reuses a single Kokoro initialization promise and serializes synthesis. Disk cache keys include the normalized speech plan, pronunciation variant, model version, voice and speed. The installed `kokoro-js` API consumes one utterance per `generate` or `generate_from_ids` call and returns one audio object. Concatenating unrelated clips would change prosody and clip boundaries. Generation retains the q8 model, contextual phoneme overrides and the three separate utterances.

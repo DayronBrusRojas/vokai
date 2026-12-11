@@ -41,3 +41,11 @@ flowchart LR
   - **Heterónimos y lemas**: 10/10 lemas base normalizados y sustantivo `record` resuelto con IPA `/ˈrɛ.kərd/` (`RE-kerd`). Con el modelo local de 4B persistieron dos matices traducibles editables en UI (`scabbard -> escudo` y `hinges -> articulación`).
   - **Tiempos por etapa medidos** (CPU local): extracción **15 ms**, mining **69.405 s**, enriquecimiento LLM **369.319 s**, traducción **164.123 s**, fonética **0.406 s**, búsqueda/caché de imágenes **28.479 s**, síntesis/caché de audio **38.129 s**; primera tarjeta visible (**TTFC**) en **206.687 s** (cliente la observó a los **208.568 s**); total pipeline **670.204 s** (cliente **672.321 s** / ~11 min 12 s).
   - Run [smoke-live.ts](../scripts/smoke-live.ts), [probe-visuals.ts](../scripts/probe-visuals.ts), or [probe-chapter.ts](../scripts/probe-chapter.ts) against running PostgreSQL (`UTF8`), the authorized agent runtime, the worker and web processes.
+
+## Phase 5 reader workflow
+
+`Lecturas` imports independently of deck creation. URL imports use the existing public-source extraction with a reader-specific job intent. Recognized markup cleans deterministically. Ambiguous blocks may use the authorized agent and preserve conservative coverage when the result is uncertain. File adapters map their ordered content into the same chapter and paragraph representation.
+
+Each lookup uses an occurrence in the saved source and sends a bounded citation to the pilot. The resolution is stored by workspace and occurrence and includes lemma, part of speech, Spanish sense and source translation. Selections store their own editable Spanish gloss. A reader deck constructs its candidate plan in the same transaction as the generation job and retains the reading coordinates and source attribution. It enters enrichment directly with the saved senses and translations. The worker checkpoints the linguistic result, attachments and audio separately.
+
+See the [reader guide](READER.md), [measurements](PERFORMANCE.md) and [native image probe](MULTIMEDIA.md#phase-5--native-antigravity-image-probe).

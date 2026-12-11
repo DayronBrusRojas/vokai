@@ -55,3 +55,27 @@ All 96 citations matched the recovered reading at their stored offsets. Nine wer
 The timed run attached zero images and left 59 illustrations pending. A follow-up check discarded two abstract-sense mismatches and successfully retrieved and served one CC BY-SA 4.0 photograph for the concrete warehouse sense. The visual resolver now tries another qualifying candidate if the download fails. The ACP pilot has no authorized image generator, so pending illustrations remain visible as such. The five-card Phase 4.3 run took 30.8 s with a 16.0 s first card. Its shorter workload and warm assets make it unsuitable for extrapolating the chapter timings.
 
 The subsequent targeted retry of two invalid candidates preserved all 96 published card IDs. Both candidates remained unresolved.
+
+## Phase 5 · One deck from a reading
+
+A fresh import of the [same chapter](https://indratranslations.com/a-space-marine-got-a-status-window/a-space-marine-got-a-status-window-chapter-16-vs-psyker-1/) opened the reader in 3.08 s, including import. It recovered 4,137 words and retained 2,941 across 259 paragraphs, with 844 distinct written forms and 79 excluded blocks. The deterministic import made zero agent requests. Network access took 1.535 s, extraction took 0.061 s and cleanup took 0.011 s. The first contextual lookup took 7.13 s. An immediate cached repeat took 81 ms. A later browser check took 176–256 ms for cached expression and word requests. Separate end-to-end import-only, vocabulary-save and first-image times were unavailable.
+
+One deck was generated from 100 saved senses using Gemini 4 Hydrogen at low effort. These are milestones from that single run.
+
+| Milestone | Phase 5 | Phase 4.4 |
+| --- | ---: | ---: |
+| First published card | 7.304 s | 9.083 s |
+| First audio | 41.575 s | — |
+| 10 cards | 95.651 s | — |
+| 30 cards | 432.760 s | 145.390 s |
+| 50 cards | 635.166 s | 208.133 s |
+| 70 cards | 1,007.213 s | 290.954 s |
+| 100 cards | 1,358.107 s | Unreached |
+| End of linguistic work | 1,384.718 s, 100 cards | 398.174 s, 96 cards |
+| End of multimedia queues | 3,213.733 s | 891.723 s |
+
+Kokoro produced 299 audio clips, all with valid RIFF/WAVE headers. Of the 100 cards, 99 had all three clips and one had partial audio. There were zero images attached, generated or retrieved for this run. The resolver left 81 illustrations pending. The earlier licensed warehouse photograph belongs to the Phase 4.4 follow-up. The native image probe produced no tool events or image data on the authorized ACP runtime. [Visual probe](MULTIMEDIA.md#phase-5--native-antigravity-image-probe)
+
+The generation recorded 13 successful ACP executions. Contextual lookups in the same workspace recorded 103 successful and four unavailable attempts. Those counters cover the reader validation session, including exploratory lookups. Exact tokens and the trial's incremental subscription quota were unavailable. During the first 806 s of process observation the worker reached about 611 MiB RSS and used about 1,885 CPU-seconds. This sample covers part of the job. Audio took 3,199.5 s of recorded work and remained the dominant multimedia cost. The first card arrived earlier than in Phase 4.4, while the later milestones regressed. These jobs used different vocabulary selection routes and workloads, so the elapsed times cannot isolate the effect of any individual code change.
+
+Verified on the local app with PostgreSQL and the private ACP pilot. A saved word and expression returned from the contextual cache, and the reader served a valid Kokoro WAV. TXT, DOCX, EPUB, PDF and paste used original test text for adapter checks. A separate isolated fixture verified that resaving the same sense preserves the edited gloss, another sense of the same lemma stays independent and an older position update leaves the latest saved position intact.

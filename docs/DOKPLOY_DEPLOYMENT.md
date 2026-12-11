@@ -10,5 +10,7 @@ The approved destination is the founder's existing Oracle Cloud VPS with Dokploy
 
 The base Compose definition is staging material. Keep the Antigravity pilot variables empty in Dokploy. The separate [single-user pilot](AGENT_AUTHENTICATION.md#piloto-web-privado) is an AMD64 Docker option for a loopback-only instance and keeps the provider session in its original host volume. No changes have been made to the Oracle VPS.
 
+Apply migration `011_reader.sql` through the existing migration job before enabling the reader. Include the reading and personal vocabulary tables in PostgreSQL backups along with the existing media volume. Smoke-test selectable-text PDF and EPUB uploads, private reader WAV delivery and restoration of reading position on the target platform. Record the CPU and memory footprint of the worker and the web process during Kokoro synthesis. Keep staging private while the workspace uses a browser cookie as its local identity.
+
 - [Dokploy Compose services](https://docs.dokploy.com/docs/core/docker-compose)
 - [Dokploy backups](https://docs.dokploy.com/docs/core/backups)

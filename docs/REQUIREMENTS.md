@@ -13,7 +13,8 @@
 | P1 | Preserve `deska/spike` while suspending further Deska panel/MCP work from the standalone critical path. |
 | P1 | Manage the isolated Antigravity pilot in Ajustes, verify the active profile, use the sole verified account for new learning jobs, and use Google consent from the browser when a fresh login is needed. The public catalog labels integrations awaiting approval. |
 | P1 | Show actual reading and generation stages, reuse analysis evidence and report workspace-scoped agent usage. Label unavailable provider counters and preserve review state during interruption. |
-| P2 | Export to Anki after the functional MVP. Add PDF and EPUB input, later languages, broader scheduling and optional video extensions after the core flow. |
+| P1 | Import public reading pages, pasted text and supported TXT, DOCX, EPUB or text PDFs into an independent library. Resume at the saved citation and select words or expressions for a contextual deck. Keep reader data scoped to the workspace. |
+| P2 | Export to Anki after the functional MVP. Add later languages, broader scheduling and optional video extensions after the core flow. |
 
 The MVP uses keyboard-accessible Spanish UI and supports mobile-sized layout. The target demo needs one complete story from real passage to review, including a source grounded gloss, natural translations, reviewed WAV playback and a visually appropriate image. Verify that transient failures and a restart preserve state, an image with uncertain rights stays out, and an incompatible or metered provider is never selected implicitly. Authentication and server resource limits must precede a public write endpoint. The app must operate within USD 0 additional API spend.
 
