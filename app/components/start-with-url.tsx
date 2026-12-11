@@ -26,13 +26,13 @@ export function StartWithUrl() {
         id="start-url"
         name="link"
         type="url"
-        placeholder="Pega el enlace de tu lectura"
+        placeholder="Enlace de tu lectura"
         spellCheck={false}
         maxLength={2048}
         required
       />
       <button className="primary landing-primary" type="submit">
-        Empezar a aprender <span aria-hidden="true">↗</span>
+        Crear mi mazo <span aria-hidden="true">↗</span>
       </button>
     </form>
   );

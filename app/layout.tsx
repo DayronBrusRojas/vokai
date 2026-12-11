@@ -4,7 +4,7 @@ import {
   Newsreader,
   Plus_Jakarta_Sans,
 } from "next/font/google";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import "./styles.css";
 
 const newsreader = Newsreader({
@@ -39,6 +39,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html
       lang="es"
       className={`${jakarta.variable} ${newsreader.variable} ${jetbrainsMono.variable}`}
+      style={{ "--font-sans": jakarta.style.fontFamily } as CSSProperties}
     >
       <body>{children}</body>
     </html>

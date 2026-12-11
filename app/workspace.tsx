@@ -493,7 +493,7 @@ export function Workspace({
   }
 
   return (
-    <div className="shell">
+    <div className="shell workspace-editorial">
       <header className="header" hidden={view === "study"}>
         <div className="header-inner">
           <button

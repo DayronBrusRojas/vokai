@@ -251,3 +251,63 @@
     scale: 0.96;
   }
 }
+.workspace-editorial {
+  --background: #f7f2e7;
+  --surface: #fffdf6;
+  --surface-alt: #f4ecda;
+  --brand: #923c2a;
+  --brand-hover: #762e21;
+  --line: #d8ccb6;
+  background: var(--background);
+}
+
+.workspace-editorial .header {
+  background: #fbf7eb;
+}
+
+.workspace-editorial .logo-mark {
+  border-radius: 0;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 79%, 0 100%);
+  padding-bottom: 0.13rem;
+  font-family: var(--font-serif), Georgia, serif;
+}
+
+.workspace-editorial :is(.learning-page, .reading-library, .settings-shell) h1 {
+  color: #293b30;
+  text-wrap: balance;
+}
+
+.workspace-editorial .reading-library-head {
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.workspace-editorial :is(.learning-home-feature, .activity-section) {
+  border-block: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.workspace-editorial .activity-section {
+  padding: clamp(0.75rem, 2.3vw, 1.75rem);
+}
+
+.workspace-editorial .gen-shell > .panel,
+.workspace-editorial .settings-shell .agent-manager {
+  border-inline-start: 3px solid #879173;
+}
+
+.workspace-editorial .reader-chapter-head h1::after {
+  display: block;
+  width: 2.75rem;
+  height: 1px;
+  margin-block: 0.7rem 0.35rem;
+  background: var(--brand);
+  content: "";
+}
+
+.workspace-editorial .study-shell .flashcard {
+  box-shadow:
+    0 1px 3px rgb(49 37 15 / 7%),
+    0 10px 21px -16px rgb(49 37 15 / 25%);
+  border-bottom: 4px double var(--line);
+}
