@@ -7,10 +7,7 @@ import {
   resolveWordPhonetics,
 } from "../src/domain/phonetics.ts";
 import { generateDeck } from "../src/workflow/generate.ts";
-import {
-  buildEducationalIllustrationPrompt,
-  checkImageGeneratorConnection,
-} from "../src/providers/image-gen.ts";
+import { buildEducationalIllustrationPrompt } from "../src/domain/visual-prompt.ts";
 import {
   classifyVisualStrategy,
   resolveVisual,
@@ -20,11 +17,8 @@ import {
   assertPublicHttpsUrl,
   isPrivateOrReservedIp,
 } from "../src/http/public-fetch.ts";
-import { stripSchemaMeta } from "../src/providers/gemini.ts";
 import { resolveSpeechPlan } from "../src/providers/kokoro.ts";
-import { isGuaranteedFreeOpenRouterModel } from "../src/providers/openrouter.ts";
 import { detectImageExtension } from "../src/storage/media.ts";
-import { maskKeyHint } from "../src/storage/settings.ts";
 
 test("CMUdict phonetic module disambiguates all 8 heteronym pairs and keeps US/UK provenance separate", () => {
   const pairs: Array<{
@@ -278,7 +272,7 @@ test("visual relevance scoring rejects off-topic noise and keeps pertinent scene
   assert.equal(sneakRes.status, "no-image");
 });
 
-test("SSRF and provider safety guards reject private targets, paid OpenRouter routes, and invalid uploads", async () => {
+test("SSRF and upload guards reject private targets and invalid images", async () => {
   assert.equal(isPrivateOrReservedIp("127.0.0.1"), true);
   assert.equal(isPrivateOrReservedIp("10.12.0.5"), true);
   assert.equal(isPrivateOrReservedIp("169.254.169.254"), true);
@@ -288,23 +282,6 @@ test("SSRF and provider safety guards reject private targets, paid OpenRouter ro
   await assert.rejects(assertPublicHttpsUrl("http://example.com"));
   await assert.rejects(assertPublicHttpsUrl("https://127.0.0.1/secret"));
   await assert.rejects(assertPublicHttpsUrl("https://localhost/admin"));
-
-  assert.equal(isGuaranteedFreeOpenRouterModel("openrouter/free"), true);
-  assert.equal(
-    isGuaranteedFreeOpenRouterModel("nvidia/nemotron-3.5-super-vl:free"),
-    true,
-  );
-  assert.equal(isGuaranteedFreeOpenRouterModel("openai/gpt-4o"), false);
-
-  const cleaned = stripSchemaMeta({
-    $schema: "https://json-schema.org/draft/2020-12/schema",
-    type: "object",
-    properties: { a: { type: "string" } },
-  }) as Record<string, unknown>;
-  assert.equal("$schema" in cleaned, false);
-
-  assert.equal(maskKeyHint("demo-test-token-1234"), "••••1234");
-  assert.equal(maskKeyHint(undefined), null);
 
   assert.equal(
     detectImageExtension(
@@ -543,6 +520,7 @@ test("Phase 3.1 hybrid image classifier routes concrete SEARCH vs abstract/actio
 
   // 3) Without generator, a faithful web photo uses fallback_retrieved and NEVER claims source === 'generated'
   const fallbackRes = await resolveVisual(keepDirection, {
+    approve: async () => true,
     searches: [
       {
         id: "mock-commons",
@@ -572,11 +550,11 @@ test("Phase 3.1 hybrid image classifier routes concrete SEARCH vs abstract/actio
   assert.equal(fallbackRes.outcome, "fallback_retrieved");
   assert.equal(fallbackRes.asset.source, "commons");
   assert.equal(fallbackRes.asset.isSemanticFallback, true);
-
-  // 4) Independent generator check: mode 'none' does not assume generation from LLM text tiers
-  const genStatus = await checkImageGeneratorConnection({ mode: "none" });
-  assert.equal(genStatus.configured, false);
-  assert.equal(genStatus.connected, false);
+  const unreviewed = await resolveVisual(keepDirection, {
+    approvedForSense: fallbackRes.asset,
+    signal: AbortSignal.timeout(1000),
+  });
+  assert.equal(unreviewed.status, "pending");
 });
 
 test("generateDeck end-to-end executes hybrid image metrics without TDZ or runtime errors", async () => {

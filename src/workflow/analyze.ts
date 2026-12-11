@@ -14,7 +14,6 @@ import {
 } from "../domain/document.ts";
 import type { LanguageModelProvider } from "../domain/providers.ts";
 import { normalizePassage } from "../domain/stages.ts";
-import { resolveActiveProviders } from "../providers/registry.ts";
 import { loadPromptsV2, mineVocabulary, runStructured } from "./generate.ts";
 import {
   detectLanguage,
@@ -141,12 +140,11 @@ export async function analyzeRecovered(
         : "LANGUAGE_MISMATCH";
     return result;
   }
-  const provider =
-    providedModel ?? (await resolveActiveProviders()).languageModel;
+  const provider = providedModel;
   if (!provider) {
     result.state = "UNCERTAIN_EXTRACTION";
     result.warnings.push(
-      "Configura el proveedor de texto en Ajustes y vuelve a intentar el análisis.",
+      "Conecta un agente en Ajustes y vuelve a intentar el análisis.",
     );
     return result;
   }
@@ -260,11 +258,13 @@ export async function analyzeUrl(
   level: DeckInput["level"],
   report: (stage: AnalysisStage) => Promise<void>,
   signal: AbortSignal,
+  provider?: LanguageModelProvider,
 ) {
   return analyzeRecovered(
     await recoverWebDocument(url, signal),
     level,
     report,
     signal,
+    provider,
   );
 }

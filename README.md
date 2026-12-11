@@ -10,10 +10,10 @@ Vokai es una aplicación web de Deskathon para hispanohablantes que aprenden ing
 
 1. Instala Node.js 24 y ejecuta `npm ci`. Copia `.env.example` a `.env.local`.
 2. Configura `DATABASE_URL` hacia una base PostgreSQL con codificación **UTF-8** (`ENCODING 'UTF8'`, necesaria para persistir símbolos IPA) y ejecuta `npm run migrate`.
-3. Descarga [llama.cpp](https://github.com/ggml-org/llama.cpp/releases) y [Qwen3-4B-Instruct-2507 Q4_K_M GGUF](https://huggingface.co/bartowski/Qwen_Qwen3-4B-Instruct-2507-GGUF). Ejecuta `llama-server -m ruta-al-modelo.gguf --alias qwen3-4b-q4 --host 127.0.0.1 --port 8081 -c 8192 -np 1`. Como alternativa gratuita externa con clave propia, **Ajustes** permite configurar **Gemini Developer API** (cuota gratuita sin facturación) u **OpenRouter** (`openrouter/free` / modelos `:free`) sin guardar secretos en Git.
-4. En terminales separadas ejecuta `npm run worker` y `npm run dev`. Abre `localhost:3000`. Kokoro descarga su modelo la primera vez y conserva el caché en `APP_DATA_DIR/kokoro`.
+3. Activa el [piloto web privado](docs/AGENT_AUTHENTICATION.md#piloto-web-privado) y conecta Antigravity en **Ajustes → Tus agentes** para analizar textos y generar tarjetas. Puedes crear mazos manuales y estudiar los guardados desde cualquier instalación.
+4. Abre `localhost:3000`. Si desarrollas con Next.js en el host y el agente en su contenedor, ejecuta `npm run worker` y `npm run dev` en terminales separadas. Kokoro descarga su modelo la primera vez y conserva el caché en `APP_DATA_DIR/kokoro`.
 
-La creación parte de texto pegado o URL HTTPS pública validada contra SSRF (con `VOKAI_STRICT_ARTICLE_HOSTS=1` para restringir dominios si el operador lo requiere). Admite de 1 a 12 tarjetas por solicitud con publicación progresiva, editor completo por campo y estudio tipo flashcards con atajos de teclado (`Espacio` o `Enter`, `1`–`4`, `R`, `E`, `Esc`).
+La creación parte de texto pegado o URL HTTPS pública. Puedes solicitar hasta 100 tarjetas desde texto pegado o elegir hasta 12 candidatos del análisis por URL. Las tarjetas se publican antes de completar sus recursos. Los mazos nuevos admiten estudio durante la generación y los trabajos se pueden pausar y reanudar desde el progreso guardado.
 
 Desde **Mazos** puedes crear una colección vacía, añadir tarjetas a mano o generar material para un mazo nuevo o existente. El calendario y las rachas usan los repasos guardados en PostgreSQL. Aplica las migraciones antes de abrir la versión nueva.
 
@@ -22,6 +22,7 @@ Para comprobar el repositorio ejecuta `npm test`, `npm run lint`, `npm run typec
 ## Documentación
 
 - [Contexto](CONTEXT.md), [contribución](AGENTS.md) y [decisiones](docs/DECISIONS.md)
-- [Arquitectura y Dokku](docs/ARCHITECTURE.md), [workflow](docs/WORKFLOW.md) y [datos](docs/DATA_MODEL.md)
+- [Arquitectura](docs/ARCHITECTURE.md), [Dokploy](docs/DOKPLOY_DEPLOYMENT.md), [workflow](docs/WORKFLOW.md) y [datos](docs/DATA_MODEL.md)
+- [Runtime de agentes](docs/AGENT_RUNTIME.md), [autenticación](docs/AGENT_AUTHENTICATION.md), [seguridad](docs/AGENT_SECURITY.md) y [rendimiento](docs/PERFORMANCE.md)
 - [Proveedores](docs/AI_PROVIDERS.md), [audio e imágenes](docs/MULTIMEDIA.md) y [Deska](docs/DESKA_INTEGRATION.md)
 - [Requisitos](docs/REQUIREMENTS.md), [hoja de ruta](docs/ROADMAP.md) y [Deskathon](docs/HACKATHON.md)

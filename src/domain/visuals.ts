@@ -633,23 +633,6 @@ export type ResolveVisualResult =
       reason: string;
     };
 
-function hasRequiredElementMatch(
-  asset: ImageAsset,
-  direction: VisualDirection,
-): boolean {
-  const required = direction.requiredVisualElements ?? [];
-  if (!required.length) return true;
-  const hay =
-    `${asset.title} ${asset.description ?? ""} ${(asset.categories ?? []).join(" ")}`.toLowerCase();
-  return required.some((el) => {
-    const tokens = extractTokens(el);
-    return tokens.some((tok) => {
-      const stem = stemToken(tok);
-      return hay.includes(tok) || (stem.length >= 4 && hay.includes(stem));
-    });
-  });
-}
-
 export async function resolveVisual(
   direction: VisualDirection,
   options: {
@@ -707,6 +690,7 @@ export async function resolveVisual(
   const cacheStart = performance.now();
   if (
     options.approvedForSense &&
+    !(strategy === "generate" && options.approvedForSense.isSemanticFallback) &&
     isApprovedVisualCompatible(options.approvedForSense, direction)
   ) {
     return {
@@ -798,8 +782,8 @@ export async function resolveVisual(
         "Sin generador IA visual configurado o autorizado sin facturación.";
     }
 
-    // Strict semantic search fallback: ONLY attach when the retrieved image clearly represents the meaning
-    if (providers.length) {
+    // Reusable images for abstract senses require an independent visual review.
+    if (providers.length && (options.approve || options.vision)) {
       const fbStart = performance.now();
       const searchOut = await searchVisualCandidates(direction, {
         searches: providers,
@@ -870,30 +854,6 @@ export async function resolveVisual(
           } catch {
             incomplete = true;
           }
-        } else if (
-          candidate.titleMatches >= 1 &&
-          candidate.score >= 5.2 &&
-          candidate.matchedTokens.length >= 2 &&
-          hasRequiredElementMatch(candidate.asset, direction)
-        ) {
-          return {
-            status: "attached",
-            asset: {
-              ...candidate.asset,
-              originKind: "retrieved",
-              isSemanticFallback: true,
-            },
-            candidates,
-            strategy: "generate",
-            outcome: "fallback_retrieved",
-            avoidedGeneration: false,
-            rejectedCount,
-            cacheMs,
-            searchMs,
-            generateMs,
-            reason:
-              "Recurso semántico de internet con coincidencia fiel como respaldo (no generado por IA).",
-          };
         } else {
           rejectedCount += 1;
         }

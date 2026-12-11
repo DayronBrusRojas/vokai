@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { pilotLanguageModel } from "../../../../../../src/agents/pilot";
+import { AgentFailure } from "../../../../../../src/domain/agent-runtime";
 import { imageSchema } from "../../../../../../src/domain/contracts";
 import { voiceIdSchema } from "../../../../../../src/domain/decks";
 import {
@@ -167,6 +169,7 @@ export async function POST(request: Request, { params }: Params) {
       card,
       body.field,
       body.accent ?? card.phonetics?.accent ?? "en-US",
+      body.field === "phonetics" ? undefined : await pilotLanguageModel(owner),
     );
     const updated = await replaceCardInDeck(
       owner,
@@ -182,6 +185,7 @@ export async function POST(request: Request, { params }: Params) {
       ? Response.json({ card: updated })
       : fail("Tarjeta no encontrada.", 404);
   } catch (error) {
+    if (error instanceof AgentFailure) return fail(error.message, 409);
     if (
       error instanceof Error &&
       /^(El proveedor|Se alcanzó|La clave|OpenRouter|Gemini|No se pudo|No pudimos)/.test(

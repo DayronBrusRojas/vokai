@@ -1,0 +1,16 @@
+{
+  "agentMode": "default",
+  "toolPermission": "strict",
+  "useG1Credits": false,
+  "permissions": {
+    "deny": [
+      "command(*)",
+      "read_file(*)",
+      "write_file(*)",
+      "read_url(*)",
+      "execute_url(*)",
+      "download_url(*)",
+      "mcp(*)"
+    ]
+  }
+}

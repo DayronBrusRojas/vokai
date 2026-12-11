@@ -1,6 +1,30 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { voiceIdSchema, type VoiceId } from "../../src/domain/decks";
+
+const audioDefaults = { voice: "af_heart" as VoiceId, rate: 1, auto: false };
+export function loadAudioSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("vokai-audio") ?? "{}");
+    const voice = voiceIdSchema.safeParse(saved.voice);
+    return {
+      voice: voice.success ? voice.data : audioDefaults.voice,
+      rate: [0.8, 1, 1.2].includes(saved.rate)
+        ? Number(saved.rate)
+        : audioDefaults.rate,
+      auto: saved.auto === true,
+    };
+  } catch {
+    return audioDefaults;
+  }
+}
+
+export function saveAudioSettings(
+  settings: ReturnType<typeof loadAudioSettings>,
+) {
+  localStorage.setItem("vokai-audio", JSON.stringify(settings));
+}
 
 export interface StudyOptions {
   newLimit: number;

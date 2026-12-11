@@ -1,0 +1,66 @@
+# Agent authentication and plan eligibility
+
+## Codex and ChatGPT
+
+Codex CLI and app-server support browser sign-in and device-code sign-in for accounts where the administrator or user enables it. App-server can read connection state, refresh its managed session, cancel a pending login, sign out and interrupt a turn. Codex SDK embeds a local Codex CLI process and supports structured and streamed routes. These mechanisms support trusted local and remote client use. The public guide for a hosted third-party website is a separate registration.
+
+- [Codex sign-in and headless authentication](https://learn.chatgpt.com/docs/auth)
+- [Codex SDK](https://learn.chatgpt.com/docs/codex-sdk)
+- [Codex app-server protocol](https://learn.chatgpt.com/docs/app-server)
+- [Codex non-interactive execution](https://learn.chatgpt.com/docs/non-interactive-mode)
+
+OpenAI documents **Sign in with ChatGPT** for participating applications. Eligible ChatGPT Plus and Pro users can authorize plan usage in approved apps. A successful identity sign-in alone does not authorize inference against that plan. The published open-source flow uses a loopback callback and a registration per user and workspace. Its self-hosted VM document applies to an account's own VM. A hosted Vokai client uses the partner path:
+
+1. Submit the interest form linked from Request a client ID, requesting hosted web sign-in **and** ChatGPT plan usage for Vokai's learning workflow.
+2. Once enabled, an OpenAI Platform organization owner or administrator with the OAuth apps permission registers staging and production clients and their exact callback URLs, then submits for review.
+3. Test with accounts that belong to that Platform organization. The backend validates state, PKCE and OIDC claims, verifies the granted usage scope and tests an eligible request before setting Connected.
+4. Publish the production client after approval. Keep refresh credentials server-side and support detaching a connection and revoking it through the provider.
+
+Plan-use preview has restrictions for streamed Responses, and image generation is excluded from the documented preview. Usage counts against eligible plan allocations or available credits, so an eligible connection is not evidence of unlimited usage or zero marginal cost. Vokai requires a way to keep extra spend off before enabling a connection.
+
+- [Partner client registration, review and publication](https://developers.openai.com/siwc/request-client-id)
+- [Website OAuth and OIDC](https://developers.openai.com/siwc/website)
+- [Plan eligibility and flows](https://developers.openai.com/siwc/quickstart)
+- [Open-source flow and VM scope](https://developers.openai.com/siwc/token-sharing-open-source)
+- [Codex app-server with authorized plan credentials](https://developers.openai.com/siwc/token-sharing-open-source/codex-app-server)
+- [Preview restrictions](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations)
+
+## Google Antigravity
+
+`agy -p` offers non-interactive JSON or newline-delimited JSON and uses an existing CLI login. `agy acp` exposes the unmodified harness to an editor or other ACP client. The documented SSH login has a browser authorization page and one-time code returned to the official runtime. Google documents remote Linux environments and separate Google-managed Remote Agents; Remote Agents are rolling out for eligible personal Google AI Pro and Ultra accounts.
+
+Google's FAQ permits wrapping the unmodified harness on supported interfaces, including ACP and headless use. It prohibits making the harness a raw model proxy, moving its OAuth credentials outside that runtime, or pooling and reselling entitlements. The potential Vokai pilot is a named, bounded learning task per account inside the official harness, with fresh sign-in in an isolated runtime. Confirm the hosted product's exact arrangement with Google before broad rollout. The Google AI Ultra inference pilot in participating apps is a separate program; it does not automatically enroll Vokai. The Antigravity Python SDK uses Gemini API, ADC/Enterprise or local authentication. Its image targets do not establish an image entitlement for a personal CLI account.
+
+- [Authentication and remote SSH](https://antigravity.google/docs/cli/install/)
+- [Headless execution](https://antigravity.google/docs/cli/headless/)
+- [Official ACP server](https://antigravity.google/docs/ide/extensions/acp/)
+- [Google-managed Remote Agents](https://antigravity.google/docs/remote-agents/)
+- [Terms guidance for wrappers and entitlements](https://antigravity.google/docs/faq/)
+- [SDK authentication](https://antigravity.google/docs/sdk/authentication/)
+
+### Piloto web privado
+
+El 10 de diciembre de 2026, el fundador autorizó el perfil aislado en el piloto inicial y confirmó que Antigravity mostró el inicio de sesión exitoso. **Ajustes → Tus agentes** reutiliza ese perfil en el mismo host Docker. En un perfil nuevo, **Conectar** inicia `agy acp --login`. El servidor presenta el enlace oficial durante cinco minutos. **Abrir Google** abre el consentimiento en otra pestaña. **Confirmar conexión** entrega el código transitorio al proceso oficial por entrada estándar. El código, las credenciales y la URL efímera quedan fuera de PostgreSQL y de los registros de Vokai.
+
+El operador puede iniciar el piloto de un solo usuario en Docker para Linux desde la raíz del repositorio. Define `POSTGRES_PASSWORD` y un secreto aleatorio de al menos 32 caracteres en `VOKAI_AGENT_PILOT_TOKEN` mediante el entorno privado del operador.
+
+```sh
+docker compose -f compose.yaml -f deploy/antigravity/compose.pilot.yaml up -d --build
+```
+
+Abre `http://localhost:3000` desde ese equipo. El servicio ACP queda en la red privada de Compose y el puerto web escucha en loopback. La primera vinculación del operador reserva el perfil para ese espacio. Para desarrollo con Next.js en el host, inicia el mismo contenedor con puerto publicado exclusivamente en loopback y configura `VOKAI_AGENT_PILOT_ORIGIN`, `VOKAI_AGENT_PILOT_URL` y el mismo secreto en la web y el worker. La imagen AMD64 instala las autoridades raíz de Debian para verificar TLS. El perfil Docker tiene sus propias credenciales y solo se monta en el contenedor del agente.
+
+**Desconectar de Vokai** retira la selección y detiene la actividad del piloto. Google conserva la sesión oficial en el volumen para una reconexión autorizada. Revoca el acceso persistente mediante los controles de Google. El catálogo público funciona con las variables del piloto vacías. El despliegue compartido por Dokploy requiere identidad de aplicación, autorización del proveedor para el caso alojado y aislamiento individual antes de habilitar conexiones. El perfil local del fundador pertenece al host donde se creó.
+
+Google documenta generación visual en Antigravity App y en el SDK. La interfaz ACP comprobada aquí devuelve texto estructurado y sus sesiones de vocabulario rechazan herramientas. Las capacidades de esas otras superficies no acreditan generación de imágenes para esta sesión. Vokai sigue aplicando su propio motor híbrido. [Antigravity App](https://antigravity.google/docs/models/) · [Herramientas del SDK](https://antigravity.google/docs/sdk/tools/) · [Interfaz ACP](https://antigravity.google/docs/cli/acp/)
+
+## Other agents and Deska
+
+Anthropic's Agent SDK documents API credentials and requires prior approval to offer claude.ai login or plan limits in a third-party product. OpenCode documents its SDK and account-specific provider integrations, including ChatGPT plan usage and Google's Ultra pilot on its own surfaces. These examples do not establish enrollment or authorization for Vokai.
+
+Deska publicly documents structured sessions on the computer owning the project, separate account directories where supported, and account-specific defaults and authorization. This informs the isolation design. Deska sessions are outside the Vokai integration.
+
+- [Claude Agent SDK usage policy](https://code.claude.com/docs/en/agent-sdk/overview)
+- [OpenCode provider integrations](https://opencode.ai/docs/providers/)
+- [OpenCode SDK](https://opencode.ai/docs/sdk/)
+- [Deska coding agents and sign-in](https://deska.dev/docs/coding-agents)

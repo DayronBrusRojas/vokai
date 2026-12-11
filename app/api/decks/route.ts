@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { pilotLanguageModel } from "../../../src/agents/pilot";
+import { AgentFailure } from "../../../src/domain/agent-runtime";
 import { createDeckSchema } from "../../../src/domain/decks";
 import { candidateKey, isUsable } from "../../../src/domain/document";
 import { getAnalysis } from "../../../src/storage/analysis";
@@ -57,6 +59,7 @@ export async function POST(request: Request) {
     if (!target.success) return fail("Selecciona un mazo de destino válido.");
     const owner = (await currentOwner(true))!;
     const data = parsed.data;
+    await pilotLanguageModel(owner);
     if (data.source.kind === "url") {
       if (process.env.VOKAI_DISABLE_URLS === "1")
         return fail(
@@ -93,6 +96,7 @@ export async function POST(request: Request) {
       ? Response.json({ id }, { status: 202 })
       : fail("Mazo de destino no disponible.", 409);
   } catch (error) {
+    if (error instanceof AgentFailure) return fail(error.message, 409);
     return serviceFailure(error);
   }
 }

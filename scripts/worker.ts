@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
+import { writeFile } from "node:fs/promises";
 import {
   claimJob,
   database,
@@ -6,12 +7,18 @@ import {
   getDeck,
   getApprovedVisual,
   saveApprovedVisual,
+  saveGenerationPlan,
+  pauseLeasedJob,
+  requeueLeasedJob,
   touchJob,
+  isTransientDeckStorageError,
 } from "../src/storage/decks.ts";
 import {
   generateDeck,
   safeGenerationMessage,
 } from "../src/workflow/generate.ts";
+import { AgentFailure } from "../src/domain/agent-runtime.ts";
+import { pilotLanguageModel } from "../src/agents/pilot.ts";
 import {
   claimAnalysis,
   getAnalysis,
@@ -23,6 +30,16 @@ const controller = new AbortController();
 process.once("SIGINT", () => controller.abort());
 process.once("SIGTERM", () => controller.abort());
 console.log("Vokai worker listo");
+const heartbeatPath = process.env.VOKAI_WORKER_HEARTBEAT_PATH;
+async function writeHealth() {
+  if (heartbeatPath) await writeFile(heartbeatPath, "");
+}
+await writeHealth();
+const healthTimer = heartbeatPath
+  ? setInterval(() => {
+      void writeHealth().catch(() => {});
+    }, 5000)
+  : undefined;
 try {
   while (!controller.signal.aborted) {
     const job = await claimJob();
@@ -36,6 +53,7 @@ try {
             analysis.level,
             (stage) => writeAnalysis(analysis, stage),
             AbortSignal.any([controller.signal, timeout]),
+            await pilotLanguageModel(analysis.owner_id),
           );
           await writeAnalysis(analysis, "done", result);
           console.log(
@@ -67,19 +85,24 @@ try {
     const signal = AbortSignal.any([
       controller.signal,
       run.signal,
-      AbortSignal.timeout(20 * 60_000),
+      AbortSignal.timeout(
+        Math.min(120, Math.max(20, Math.ceil(job.input.maxCards / 10) * 15)) *
+          60_000,
+      ),
     ]);
     const heartbeat = setInterval(() => {
       void touchJob(job).catch((error) => run.abort(error));
-    }, 25_000);
+    }, 5_000);
     const started = performance.now();
     try {
+      const languageModel = await pilotLanguageModel(job.ownerId);
       const result = await generateDeck(
         job.input,
         (stage, progress, cards, sourceUrl) =>
           touchJob(job, stage, progress, cards, sourceUrl),
         signal,
         {
+          languageModel,
           analysis: job.input.analysisId
             ? (await getAnalysis(job.ownerId, job.input.analysisId))?.result
             : undefined,
@@ -87,6 +110,8 @@ try {
             ? (await getDeck(job.ownerId, job.targetDeckId))?.cards
             : undefined,
           existingCards: job.existingCards,
+          plan: job.plan,
+          savePlan: (plan) => saveGenerationPlan(job, plan),
           getApprovedVisual: (senseId) =>
             getApprovedVisual(job.ownerId, senseId),
           saveApprovedVisual: (senseId, asset) =>
@@ -98,17 +123,38 @@ try {
         JSON.stringify({
           status: "completed",
           cards: result.cards.length,
+          provider: result.progress?.metrics?.providerId,
           metrics: result.progress?.metrics,
           ms: Math.round(performance.now() - started),
         }),
       );
     } catch (error) {
-      await finishJob(job, { error: safeGenerationMessage(error) });
+      const canRetryStorage = isTransientDeckStorageError(error);
+      const message = canRetryStorage
+        ? "Se interrumpió la conexión con la biblioteca. Reanuda desde las tarjetas guardadas."
+        : safeGenerationMessage(error);
+      if (
+        canRetryStorage ||
+        (error instanceof AgentFailure &&
+          (error.kind === "quota" || error.kind === "session"))
+      ) {
+        await pauseLeasedJob(job, message);
+      } else if (controller.signal.aborted) {
+        await requeueLeasedJob(job);
+      } else {
+        await finishJob(job, { error: message });
+      }
       console.error(
         JSON.stringify({
           status: "error",
           kind: error instanceof Error ? error.name : "unknown",
-          message: error instanceof Error ? error.message : String(error),
+          message,
+          location:
+            error instanceof Error
+              ? error.stack?.match(
+                  /(?:src[\\/]\w+[\\/][\w-]+\.ts|worker\.ts):\d+:\d+/,
+                )?.[0]
+              : undefined,
         }),
       );
     } finally {
@@ -116,5 +162,6 @@ try {
     }
   }
 } finally {
+  clearInterval(healthTimer);
   await database().end();
 }

@@ -1,6 +1,6 @@
 # Multimedia
 
-Sources reviewed 2026-12-10. Audio and conceptual images are core capabilities. The probes exercise generation and retrieval. Wiring them into the deck is next.
+The worker publishes validated linguistic cards before completing independent image and audio queues. Existing Kokoro caching, voices, contextual IPA and exact surface-form targeting are retained. A card's primary audio and IPA use the same surface form shown in study. Connected text accounts do not confer image rights; approved visuals remain cached by contextual sense and the independent generator retains its existing policy.
 
 ## Spike B · Kokoro on Windows
 

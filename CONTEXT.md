@@ -6,14 +6,20 @@ Vokai prepares a contextual multimedia deck from reading a learner chooses. The 
 
 ## Confirmed architecture
 
-Vokai is a standalone Next.js and TypeScript web app with UTF-8 PostgreSQL, a background generation worker, founder-approved Kokoro local speech (`en-US` and `en-GB`), CMUdict + IPA phonetics, a Phase 3.1 hybrid visual engine (meaning-first semantic classifier routing concrete items to licensed Wikimedia Commons, Wikipedia, Openverse, Pexels/Pixabay search and actions/abstracts to an independent `ImageGenerationProvider` or strict semantic fallback/`pending` without ever mislabeling web images as AI-generated, plus sense-scoped approved cache reuse), and a four-rating study scheduler. The founder's existing Oracle Cloud VPS with Dokku remains the deployment destination, pending a VPS resource benchmark. Deska integration (`deska/spike`) is paused from the critical path in Phase 3 without deleting the prototype. Additional API spend is USD 0.
+Vokai is a standalone Next.js and TypeScript web app with UTF-8 PostgreSQL, a background generation worker, founder-approved Kokoro local speech (`en-US` and `en-GB`), CMUdict + IPA phonetics, a Phase 3.1 hybrid visual engine (meaning-first semantic classifier routing concrete items to licensed Wikimedia Commons, Wikipedia, Openverse, Pexels/Pixabay search and actions/abstracts to an independent `ImageGenerationProvider` or strict semantic fallback/`pending` without ever mislabeling web images as AI-generated, plus sense-scoped approved cache reuse), and a four-rating study scheduler. The founder's existing Oracle Cloud VPS with Dokploy remains the deployment destination, pending a VPS resource benchmark. Deska integration (`deska/spike`) is paused from the critical path in Phase 3 without deleting the prototype. Additional API spend is USD 0.
 
-The app supports local `llama.cpp` (`Qwen3-4B-Instruct-2507`), Gemini Developer API (free tier without billing, including optional visual suitability verification), and OpenRouter strictly scoped to `:free` / `openrouter/free` models. Language free plans never implicitly assume or bill AI image generation. URL extraction enforces SSRF-safe public HTTPS boundaries with optional strict host allowlists.
+URL extraction enforces SSRF-safe public HTTPS boundaries with optional strict host allowlists.
 
 Phase 3.2 centers the interface on **Mazos**, focused study and activity from PostgreSQL review events. Learners can start with an empty deck, add contextual cards manually, or append an AI generation job to an existing deck. Scheduled review retains the four-rating planner. Additional practice leaves the schedule and activity history intact.
 
 Phase 3.3 adds a confirmation step for web sources. Vokai fetches public HTTPS content, classifies usable blocks in HTML order, and shows the exact study excerpt, source credits, warnings and grounded vocabulary before generation. Pasted passages can still go directly to generation. PostgreSQL keeps the confirmed analysis so the worker can reuse its evidence and vocabulary on retry.
 
+Phase 4 publishes validated cards before multimedia, checkpoints the plan and resources, and supports study, pause and resume during generation. Pasted text supports up to 100 requested cards through model-sized batches.
+
+Phase 4.1 adds **Tus agentes** to the web app. The opt-in single-user Antigravity pilot connects over a private service to Google's official ACP harness and can reuse the approved profile on the same Docker host. On a public deployment the catalog shows availability but account linking stays disabled. Codex web sign-in awaits an approved Vokai OAuth client.
+
 - [Architecture](docs/ARCHITECTURE.md), [thread-safe workflow](docs/WORKFLOW.md) and [decisions](docs/DECISIONS.md)
 - [Requirements](docs/REQUIREMENTS.md), [roadmap](docs/ROADMAP.md) and [Deskathon](docs/HACKATHON.md)
-- [AI providers](docs/AI_PROVIDERS.md), [multimedia](docs/MULTIMEDIA.md), and [Deska](docs/DESKA_INTEGRATION.md)
+- [Agent runtime](docs/AGENT_RUNTIME.md), [authentication](docs/AGENT_AUTHENTICATION.md), [multimedia](docs/MULTIMEDIA.md), and [Dokploy](docs/DOKPLOY_DEPLOYMENT.md)
+
+Phase 4.2 makes connected agents the only reasoning path. One verified account is selected automatically. Kokoro retains standalone voice and playback settings. Study starts with the word, IPA and audio, then reveals contextual meaning, media and sentences. Linguistic metadata stays available under progressive disclosure.

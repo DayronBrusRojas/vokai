@@ -23,15 +23,19 @@ test("an unrelated image cannot match the vocabulary subject", () => {
   );
 });
 
-test("the 12-card experiment is a product input limit", () => {
+test("the 100-card limit applies to standalone generation", () => {
   const input = {
     requestId: "6a9355dc-1d2e-4575-b4bd-27fff84e3ef6",
     title: "Fox",
     source: { kind: "text", text: "A red fox crossed the wood at dawn." },
     level: "B1",
-    maxCards: 13,
+    maxCards: 101,
   };
   assert.equal(createDeckSchema.safeParse(input).success, false);
+  assert.equal(
+    createDeckSchema.safeParse({ ...input, maxCards: 100 }).success,
+    true,
+  );
   assert.equal(
     requestSchema.safeParse({
       ...input,

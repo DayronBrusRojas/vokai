@@ -1,12 +1,13 @@
 import { z } from "zod";
 import {
   cardSchema,
+  maxPastedCharacters,
   requestSchema,
   visualDirectionSchema,
 } from "./contracts.ts";
 
 export const passageSchema = z.object({
-  text: z.string().min(1).max(7000),
+  text: z.string().min(1).max(maxPastedCharacters),
   sentences: z
     .array(
       z.object({

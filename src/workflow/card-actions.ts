@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { AgentFailure } from "../domain/agent-runtime.ts";
+import type { LanguageModelProvider } from "../domain/providers.ts";
 import type { StudyCard } from "../domain/decks.ts";
 import {
   lookupCmuVariants,
@@ -17,10 +19,7 @@ import {
   speechLocale,
   type KokoroVoice,
 } from "../providers/kokoro.ts";
-import {
-  getImageSearchProviders,
-  resolveActiveProviders,
-} from "../providers/registry.ts";
+import { getImageSearchProviders } from "../providers/registry.ts";
 import { cacheImage } from "../storage/media.ts";
 import {
   COMMON_SYSTEM_PROMPT,
@@ -81,7 +80,6 @@ export async function regenerateCardImage(
   card: StudyCard,
   signal: AbortSignal = AbortSignal.timeout(25_000),
 ) {
-  const active = await resolveActiveProviders();
   const classified = classifyVisualStrategy({
     lemma: card.lemma,
     partOfSpeech: card.partOfSpeech,
@@ -118,8 +116,6 @@ export async function regenerateCardImage(
     },
     {
       searches: getImageSearchProviders(),
-      generator: active.imageGenerator,
-      vision: active.vision,
       context: { lemma: card.lemma, gloss: card.gloss },
       signal,
     },
@@ -224,6 +220,7 @@ export async function regenerateCardField(
   card: StudyCard,
   field: "example" | "translation" | "meaning" | "phonetics",
   accent: Accent = "en-US",
+  provider?: LanguageModelProvider,
   signal: AbortSignal = AbortSignal.timeout(60_000),
 ): Promise<StudyCard> {
   if (field === "phonetics") {
@@ -269,13 +266,7 @@ export async function regenerateCardField(
     };
   }
 
-  const active = await resolveActiveProviders();
-  const provider = active.languageModel;
-  if (!provider) {
-    throw new Error(
-      "El proveedor de IA activo no está disponible para regenerar este campo.",
-    );
-  }
+  if (!provider) throw new AgentFailure("session");
 
   if (field === "example") {
     const [examplePrompt, transPrompt] = await loadPromptsV2([

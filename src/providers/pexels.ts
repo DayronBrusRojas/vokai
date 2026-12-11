@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { imageSchema, type ImageAsset } from "../domain/contracts.ts";
 import type { ImageSearchProvider } from "../domain/providers.ts";
-import { readProviderConfig } from "../storage/settings.ts";
+import { readStockSearchKeys } from "../storage/settings.ts";
 
 const pexelsSchema = z.object({
   photos: z
@@ -51,8 +51,8 @@ export const pexelsSearch: ImageSearchProvider = {
   requiresApiKey: true,
   billingMode: "free-tier",
   async search(query, signal) {
-    const config = await readProviderConfig();
-    const apiKey = config.imageSearch.pexelsKey?.trim();
+    const config = await readStockSearchKeys();
+    const apiKey = config.pexelsKey?.trim();
     if (!apiKey) return [];
     const endpoint = new URL("https://api.pexels.com/v1/search");
     endpoint.searchParams.set("query", query);

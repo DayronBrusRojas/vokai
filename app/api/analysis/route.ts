@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { pilotLanguageModel } from "../../../src/agents/pilot";
+import { AgentFailure } from "../../../src/domain/agent-runtime";
 import { requestSchema } from "../../../src/domain/contracts";
 import {
   currentOwner,
@@ -31,15 +33,14 @@ export async function POST(request: Request) {
     return fail("Usa una URL HTTPS sin credenciales ni puerto adicional.");
   url.hash = "";
   try {
-    const id = await queueAnalysis(
-      (await currentOwner(true))!,
-      url.href,
-      parsed.data.level,
-    );
+    const owner = (await currentOwner(true))!;
+    await pilotLanguageModel(owner);
+    const id = await queueAnalysis(owner, url.href, parsed.data.level);
     return id
       ? Response.json({ id }, { status: 202 })
       : fail("Ya hay otro análisis en curso en este espacio.", 409);
   } catch (error) {
+    if (error instanceof AgentFailure) return fail(error.message, 409);
     return serviceFailure(error);
   }
 }

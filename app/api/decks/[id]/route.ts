@@ -17,6 +17,7 @@ import {
   editDeckDetails,
   getDeck,
   moveCard,
+  pauseDeck,
   recordReview,
   reorderCard,
   retryDeck,
@@ -27,6 +28,7 @@ type Params = { params: Promise<{ id: string }> };
 
 const command = z.discriminatedUnion("action", [
   z.object({ action: z.literal("retry") }),
+  z.object({ action: z.literal("pause") }),
   z.object({ action: z.literal("manual"), card: manualCardSchema }),
   z.object({
     action: z.literal("moveCard"),
@@ -100,6 +102,11 @@ export async function PATCH(request: Request, { params }: Params) {
   if (!parsed.success) return fail("Revisa los datos de la solicitud.");
   const body = parsed.data;
   try {
+    if (body.action === "pause") {
+      return (await pauseDeck(owner, id))
+        ? Response.json({ ok: true })
+        : fail("Este mazo ya no está en generación.", 409);
+    }
     if (body.action === "retry") {
       return (await retryDeck(owner, id))
         ? Response.json({ ok: true })

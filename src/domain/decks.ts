@@ -1,5 +1,14 @@
 import { z } from "zod";
 import { cardSchema, requestSchema } from "./contracts.ts";
+import type { DocumentCandidate } from "./document.ts";
+
+export const maxGeneratedCards = 100;
+export interface GenerationPlan {
+  providerId?: string;
+  text: string;
+  sourceUrl: string | null;
+  candidates: DocumentCandidate[];
+}
 
 export const voiceIdSchema = z.enum([
   "af_heart",
@@ -11,7 +20,7 @@ export const voiceIdSchema = z.enum([
 export const createDeckSchema = requestSchema
   .pick({ source: true, level: true, maxCards: true })
   .extend({
-    maxCards: z.number().int().min(1).max(12),
+    maxCards: z.number().int().min(1).max(maxGeneratedCards),
     title: z.string().trim().min(1).max(100),
     requestId: z.uuid(),
     voice: voiceIdSchema.default("af_heart"),
@@ -85,6 +94,7 @@ export const stages = {
   audio: "Generando pronunciaciones",
   saving: "Construyendo deck",
   completed: "Completado",
+  paused: "En pausa",
   error: "Error recuperable",
 } as const;
 
@@ -113,11 +123,20 @@ export const visualResolutionSchema = z.object({
 
 export const studyCardSchema = cardSchema.and(
   z.object({
+    verbForms: z
+      .object({
+        past: z.string().trim().min(1).max(100),
+        participle: z.string().trim().min(1).max(100),
+      })
+      .optional(),
     difficulty: z.enum(["low", "medium", "high"]),
     tags: z.array(z.string()).max(8),
     imageStatus: z.enum(["attached", "pending", "unavailable", "omitted"]),
     imageResolution: visualResolutionSchema.optional(),
     audioStatus: z.enum(["ready", "partial", "unavailable"]),
+    mediaCheckpoint: z
+      .object({ image: z.boolean(), audio: z.boolean() })
+      .optional(),
     sourceUrl: z.url().nullable().optional(),
     sourceCredits: z
       .object({

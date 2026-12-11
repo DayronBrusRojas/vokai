@@ -1,0 +1,39 @@
+services:
+  web:
+    environment:
+      VOKAI_SECURE_COOKIE: "0"
+      VOKAI_AGENT_PILOT_ORIGIN: http://localhost:3000
+      VOKAI_AGENT_PILOT_URL: http://antigravity:3812
+      VOKAI_AGENT_PILOT_TOKEN: "${VOKAI_AGENT_PILOT_TOKEN:?Set a private pilot service token}"
+    ports:
+      - "127.0.0.1:3000:3000"
+  worker:
+    environment:
+      VOKAI_AGENT_PILOT_ORIGIN: http://localhost:3000
+      VOKAI_AGENT_PILOT_URL: http://antigravity:3812
+      VOKAI_AGENT_PILOT_TOKEN: "${VOKAI_AGENT_PILOT_TOKEN:?Set a private pilot service token}"
+  antigravity:
+    build:
+      context: .
+      dockerfile: deploy/antigravity/Dockerfile
+    entrypoint: ["node", "/pilot/server.mjs"]
+    environment:
+      VOKAI_AGENT_PILOT_TOKEN: "${VOKAI_AGENT_PILOT_TOKEN:?Set a private pilot service token}"
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+      - /home/node/.cache:uid=1000,gid=1000,mode=0700
+    cpus: 1
+    mem_limit: 1g
+    pids_limit: 128
+    logging:
+      driver: none
+    networks: [private]
+    volumes:
+      - antigravity-profile:/home/node/.gemini
+volumes:
+  antigravity-profile:
+    name: "${VOKAI_AGENT_PROFILE_VOLUME:-vokai-antigravity-phase4-account}"

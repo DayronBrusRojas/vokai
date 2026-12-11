@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const maxPastedCharacters = 60_000;
+
 const labelSchema = z.discriminatedUnion("origin", [
   z.object({
     origin: z.literal("source"),
@@ -21,7 +23,7 @@ export const requestSchema = z.object({
   source: z.discriminatedUnion("kind", [
     z.object({
       kind: z.literal("text"),
-      text: z.string().trim().min(20).max(7000),
+      text: z.string().trim().min(20).max(maxPastedCharacters),
     }),
     z.object({
       kind: z.literal("url"),

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { Pool } from "pg";
 import {
   cardSchema,
@@ -13,6 +14,7 @@ import {
   type DeckDetail,
   type DeckInput,
   type DeckProgress,
+  type GenerationPlan,
   type DeckSummary,
   type EditCard,
   type ManualCard,
@@ -33,11 +35,36 @@ export function database() {
   }));
 }
 
+export function isTransientDeckStorageError(error: unknown) {
+  if (!(error instanceof Error)) return false;
+  const code = (error as NodeJS.ErrnoException).code ?? "";
+  return (
+    /^(08\w{3}|57P0[123]|40001|40P01|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE)$/.test(
+      code,
+    ) ||
+    /connection terminated|timeout exceeded when trying to connect|query read timeout/i.test(
+      error.message,
+    )
+  );
+}
+
+async function writeDeckCheckpoint(query: string, parameters: unknown[]) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await database().query(query, parameters);
+    } catch (error) {
+      if (attempt >= 2 || !isTransientDeckStorageError(error)) throw error;
+      await delay(250 * (attempt + 1));
+    }
+  }
+}
+
 type Row = {
   id: string;
   owner_id: string;
   input: DeckInput;
   stage: Stage;
+  generation_plan?: GenerationPlan | null;
   progress: DeckProgress;
   cards: StudyCard[];
   source_url: string | null;
@@ -59,6 +86,7 @@ export type Job = {
   existingCards: StudyCard[];
   sourceUrl: string | null;
   targetDeckId?: string | null;
+  plan?: GenerationPlan;
 };
 
 const dueIds = `ARRAY(SELECT card->>'id' FROM jsonb_array_elements(d.cards) card
@@ -216,11 +244,21 @@ export async function retryDeck(owner: string, id: string) {
   return Boolean(
     (
       await database().query(
-        "UPDATE vokai_deck SET stage='queued', error=NULL WHERE owner_id=$1 AND id=$2 AND stage='error'",
+        "UPDATE vokai_deck SET stage='queued', error=NULL WHERE owner_id=$1 AND id=$2 AND stage IN ('error','paused')",
         [owner, id],
       )
     ).rowCount,
   );
+}
+
+export async function pauseDeck(owner: string, id: string) {
+  const updated = await database().query(
+    `UPDATE vokai_deck SET stage='paused', lease_token=NULL, lease_until=NULL
+     WHERE owner_id=$1 AND id=$2 AND stage NOT IN ('completed','error')
+     RETURNING id`,
+    [owner, id],
+  );
+  return Boolean(updated.rowCount);
 }
 
 export async function claimJob(): Promise<Job | undefined> {
@@ -229,7 +267,7 @@ export async function claimJob(): Promise<Job | undefined> {
     rows: [row],
   } = await database().query<Row>(
     `WITH next AS (SELECT owner_id,id FROM vokai_deck
-      WHERE stage='queued' OR (lease_until < now() AND stage NOT IN ('completed','error'))
+      WHERE stage='queued' OR (lease_until < now() AND stage NOT IN ('completed','error','paused'))
       ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1)
       UPDATE vokai_deck d SET stage='extracting', lease_token=$1, lease_until=now() + interval '3 minutes'
       FROM next WHERE d.owner_id=next.owner_id AND d.id=next.id RETURNING d.*`,
@@ -245,7 +283,30 @@ export async function claimJob(): Promise<Job | undefined> {
     existingCards,
     sourceUrl: row.source_url ?? null,
     targetDeckId: row.target_deck_id,
+    plan: row.generation_plan ?? undefined,
   };
+}
+
+export async function saveGenerationPlan(job: Job, plan: GenerationPlan) {
+  const result = await writeDeckCheckpoint(
+    "UPDATE vokai_deck SET generation_plan=$4 WHERE owner_id=$1 AND id=$2 AND lease_token=$3",
+    [job.ownerId, job.id, job.token, JSON.stringify(plan)],
+  );
+  if (!result.rowCount) throw new Error("Job lease expired");
+}
+
+export async function pauseLeasedJob(job: Job, reason: string) {
+  await database().query(
+    "UPDATE vokai_deck SET stage='paused',error=$4,lease_token=NULL,lease_until=NULL WHERE owner_id=$1 AND id=$2 AND lease_token=$3",
+    [job.ownerId, job.id, job.token, reason],
+  );
+}
+
+export async function requeueLeasedJob(job: Job) {
+  await database().query(
+    "UPDATE vokai_deck SET stage='queued',lease_token=NULL,lease_until=NULL WHERE owner_id=$1 AND id=$2 AND lease_token=$3",
+    [job.ownerId, job.id, job.token],
+  );
 }
 
 export async function touchJob(
@@ -255,7 +316,7 @@ export async function touchJob(
   cards?: StudyCard[],
   sourceUrl?: string | null,
 ) {
-  const result = await database().query(
+  const result = await writeDeckCheckpoint(
     `UPDATE vokai_deck
      SET stage=coalesce($4,stage),
          progress=coalesce($5::jsonb,progress),
@@ -283,7 +344,7 @@ export async function finishJob(
     | { error: string; progress?: DeckProgress; cards?: StudyCard[] },
 ) {
   const failure = "error" in result;
-  await database().query(
+  await writeDeckCheckpoint(
     `WITH job AS (
        SELECT target_deck_id FROM vokai_deck
        WHERE owner_id=$1 AND id=$2 AND lease_token=$3 FOR UPDATE
@@ -362,6 +423,7 @@ export async function inDeck<T>(
   owner: string,
   id: string,
   run: (client: import("pg").PoolClient, cards: StudyCard[]) => Promise<T>,
+  allowStudyWhileGenerating = false,
 ) {
   const client = await database().connect();
   try {
@@ -369,8 +431,9 @@ export async function inDeck<T>(
     const {
       rows: [row],
     } = await client.query<Row>(
-      "SELECT cards FROM vokai_deck WHERE owner_id=$1 AND id=$2 AND stage='completed' FOR UPDATE",
-      [owner, id],
+      `SELECT cards FROM vokai_deck WHERE owner_id=$1 AND id=$2
+       AND (stage='completed' OR ($3 AND target_deck_id IS NULL)) FOR UPDATE`,
+      [owner, id, allowStudyWhileGenerating],
     );
     const result = row && (await run(client, row.cards));
     await client.query("COMMIT");
@@ -685,62 +748,67 @@ export async function recordReview(
   activeMs?: number,
   expectedInterval?: number,
 ) {
-  return inDeck(owner, deck, async (client, cards) => {
-    if (!cards.some((item) => item.id === card)) return;
-    const replay = await client.query<{
-      due_at: Date;
-      interval_days: number;
-      deck_id: string;
-      card_id: string;
-      rating: Rating;
-    }>(
-      "SELECT due_at, interval_days, deck_id, card_id, rating FROM vokai_review_event WHERE owner_id=$1 AND id=$2",
-      [owner, event],
-    );
-    const existing = replay.rows[0];
-    if (existing) {
+  return inDeck(
+    owner,
+    deck,
+    async (client, cards) => {
+      if (!cards.some((item) => item.id === card)) return;
+      const replay = await client.query<{
+        due_at: Date;
+        interval_days: number;
+        deck_id: string;
+        card_id: string;
+        rating: Rating;
+      }>(
+        "SELECT due_at, interval_days, deck_id, card_id, rating FROM vokai_review_event WHERE owner_id=$1 AND id=$2",
+        [owner, event],
+      );
+      const existing = replay.rows[0];
+      if (existing) {
+        if (
+          existing.deck_id !== deck ||
+          existing.card_id !== card ||
+          existing.rating !== rating
+        )
+          return;
+        return { dueAt: existing.due_at, intervalDays: existing.interval_days };
+      }
+      const state = await client.query<{ interval_days: number; due_at: Date }>(
+        "SELECT interval_days, due_at FROM vokai_review_state WHERE owner_id=$1 AND deck_id=$2 AND card_id=$3",
+        [owner, deck, card],
+      );
+      const previous = state.rows[0];
+      const now = new Date();
+      const interval = previous?.interval_days ?? 0;
       if (
-        existing.deck_id !== deck ||
-        existing.card_id !== card ||
-        existing.rating !== rating
+        expectedInterval !== undefined &&
+        (expectedInterval !== interval || (previous && previous.due_at > now))
       )
-        return;
-      return { dueAt: existing.due_at, intervalDays: existing.interval_days };
-    }
-    const state = await client.query<{ interval_days: number; due_at: Date }>(
-      "SELECT interval_days, due_at FROM vokai_review_state WHERE owner_id=$1 AND deck_id=$2 AND card_id=$3",
-      [owner, deck, card],
-    );
-    const previous = state.rows[0];
-    const now = new Date();
-    const interval = previous?.interval_days ?? 0;
-    if (
-      expectedInterval !== undefined &&
-      (expectedInterval !== interval || (previous && previous.due_at > now))
-    )
-      return "schedule-conflict";
-    const next = nextReview(now, rating, interval);
-    const inserted = await client.query(
-      "INSERT INTO vokai_review_event(owner_id,id,deck_id,card_id,rating,due_at,interval_days,active_ms) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING",
-      [
-        owner,
-        event,
-        deck,
-        card,
-        rating,
-        next.dueAt,
-        next.intervalDays,
-        activeMs ?? null,
-      ],
-    );
-    if (!inserted.rowCount) return;
-    await client.query(
-      `INSERT INTO vokai_review_state(owner_id,deck_id,card_id,due_at,interval_days) VALUES ($1,$2,$3,$4,$5)
+        return "schedule-conflict";
+      const next = nextReview(now, rating, interval);
+      const inserted = await client.query(
+        "INSERT INTO vokai_review_event(owner_id,id,deck_id,card_id,rating,due_at,interval_days,active_ms) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING",
+        [
+          owner,
+          event,
+          deck,
+          card,
+          rating,
+          next.dueAt,
+          next.intervalDays,
+          activeMs ?? null,
+        ],
+      );
+      if (!inserted.rowCount) return;
+      await client.query(
+        `INSERT INTO vokai_review_state(owner_id,deck_id,card_id,due_at,interval_days) VALUES ($1,$2,$3,$4,$5)
        ON CONFLICT (owner_id,deck_id,card_id) DO UPDATE SET due_at=excluded.due_at, interval_days=excluded.interval_days`,
-      [owner, deck, card, next.dueAt, next.intervalDays],
-    );
-    return { dueAt: next.dueAt, intervalDays: next.intervalDays };
-  });
+        [owner, deck, card, next.dueAt, next.intervalDays],
+      );
+      return { dueAt: next.dueAt, intervalDays: next.intervalDays };
+    },
+    true,
+  );
 }
 
 export async function addManualCard(
