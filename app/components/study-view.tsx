@@ -5,12 +5,18 @@ import type { DeckDetail, Rating } from "../../src/domain/decks";
 import { nextReview } from "../../src/domain/review";
 import { AudioControl } from "./audio-player";
 import { ArrowLeftIcon, SlidersIcon } from "./icons";
+import { loadAudioSettings } from "./maze-options";
 
 interface StudyPrefs {
   imagePosition: "front" | "back" | "hidden";
   showIpa: boolean;
   showSpanishApprox: boolean;
-  showSentenceOnFront: boolean;
+  showSentence: boolean;
+  showExample: boolean;
+  showEnglishDefinition: boolean;
+  showIrregular: boolean;
+  showAdvanced: boolean;
+  autoAudio: boolean;
   showTranslation: boolean;
   playbackRate: number;
 }
@@ -19,8 +25,13 @@ const DEFAULT_PREFS: StudyPrefs = {
   imagePosition: "back",
   showIpa: true,
   showSpanishApprox: false,
-  showSentenceOnFront: false,
-  showTranslation: true,
+  showSentence: true,
+  showExample: true,
+  showEnglishDefinition: false,
+  showIrregular: true,
+  showAdvanced: false,
+  autoAudio: false,
+  showTranslation: false,
   playbackRate: 1,
 };
 
@@ -36,6 +47,15 @@ const DIFFICULTY_ES: Record<string, string> = {
   medium: "Media",
   high: "Alta",
 };
+
+function Translation({ text, open }: { text: string; open: boolean }) {
+  return (
+    <details className="flashcard-translation" open={open || undefined}>
+      <summary>Traducción</summary>
+      <p>{text}</p>
+    </details>
+  );
+}
 
 function HighlightedSentence({
   text,
@@ -100,7 +120,7 @@ export function StudyView({
   deck: DeckDetail;
   onBack: () => void;
   onCompleted: () => Promise<DeckDetail>;
-  onEdit: (cardId: string) => void;
+  onEdit?: (cardId: string) => void;
   editing: boolean;
   ids: string[];
   practice: boolean;
@@ -117,7 +137,13 @@ export function StudyView({
     if (typeof window === "undefined") return DEFAULT_PREFS;
     try {
       const saved = localStorage.getItem(`vokai-study-prefs:${deck.id}`);
-      return saved ? { ...DEFAULT_PREFS, ...JSON.parse(saved) } : DEFAULT_PREFS;
+      const audio = loadAudioSettings();
+      return {
+        ...DEFAULT_PREFS,
+        playbackRate: audio.rate,
+        autoAudio: autoAudio || audio.auto,
+        ...JSON.parse(saved ?? "{}"),
+      };
     } catch {
       return DEFAULT_PREFS;
     }
@@ -133,6 +159,20 @@ export function StudyView({
   const activeTime = useRef(0);
 
   const card = deck.cards.find((value) => value.id === queue[index]);
+  const otherMeanings = card
+    ? [
+        ...new Set(
+          deck.cards
+            .filter(
+              (entry) =>
+                entry.lemma.toLowerCase() === card.lemma.toLowerCase() &&
+                entry.senseId !== card.senseId &&
+                entry.translation !== card.translation,
+            )
+            .map((entry) => entry.translation),
+        ),
+      ]
+    : [];
   const imageKey = card?.image?.assetKey;
   const remaining = { new: 0, learning: 0, review: 0 };
   for (const id of queue.slice(index)) {
@@ -151,12 +191,12 @@ export function StudyView({
 
   useEffect(() => {
     activeTime.current = 0;
-    if (autoAudio && card?.id) {
+    if (prefs.autoAudio && card?.id) {
       studyContainerRef.current
         ?.querySelector<HTMLButtonElement>(".audio-btn")
         ?.click();
     }
-  }, [card?.id, autoAudio]);
+  }, [card?.id, prefs.autoAudio]);
 
   useEffect(() => {
     if (!card || editing || pending || showPrefs) return;
@@ -301,16 +341,20 @@ export function StudyView({
       }
 
       const lower = event.key.toLowerCase();
-      if (lower === "e" && !sending.current) {
+      if (lower === "e" && onEdit && !sending.current) {
         event.preventDefault();
         onEdit(card.id);
       }
-      if (lower === "r" || lower === "s") {
+      if (lower === "r" || lower === "a" || lower === "s") {
         const scope = studyContainerRef.current;
         if (!scope) return;
         const buttons = scope.querySelectorAll<HTMLButtonElement>(".audio-btn");
-        const targetIndex = lower === "r" ? 0 : 1;
-        const button = buttons[targetIndex];
+        const button =
+          lower === "s"
+            ? scope.querySelector<HTMLButtonElement>(
+                '[data-audio-role="source"] .audio-btn',
+              )
+            : buttons[0];
         if (button) {
           event.preventDefault();
           button.click();
@@ -338,7 +382,7 @@ export function StudyView({
           onClick={() => setShowPrefs(!showPrefs)}
         >
           <SlidersIcon size={15} />
-          <span>Más</span>
+          <span>Preferencias</span>
         </button>
       </div>
 
@@ -379,179 +423,226 @@ export function StudyView({
             </label>
           </div>
           <div className="prefs-toggles">
-            <label className="checkbox-label">
-              <input
-                type="checkbox"
-                checked={prefs.showTranslation}
-                onChange={(event) =>
-                  updatePref("showTranslation", event.target.checked)
-                }
-              />
-              <span>Mostrar traducciones</span>
-            </label>
-            <label className="checkbox-label">
-              <input
-                type="checkbox"
-                checked={prefs.showIpa}
-                onChange={(e) => updatePref("showIpa", e.target.checked)}
-              />
-              <span>Mostrar IPA en el anverso</span>
-            </label>
-            <label className="checkbox-label">
-              <input
-                type="checkbox"
-                checked={prefs.showSpanishApprox}
-                onChange={(e) =>
-                  updatePref("showSpanishApprox", e.target.checked)
-                }
-              />
-              <span>Mostrar aproximación en español (opcional)</span>
-            </label>
-            <label className="checkbox-label">
-              <input
-                type="checkbox"
-                checked={prefs.showSentenceOnFront}
-                onChange={(e) =>
-                  updatePref("showSentenceOnFront", e.target.checked)
-                }
-              />
-              <span>Mostrar oración original en el anverso</span>
-            </label>
+            {(
+              [
+                ["showIpa", "Mostrar IPA"],
+                [
+                  "showSpanishApprox",
+                  "Aproximación en español en información adicional",
+                ],
+                ["showTranslation", "Abrir las traducciones automáticamente"],
+                ["showEnglishDefinition", "Mostrar la definición en inglés"],
+                ["showSentence", "Mostrar la oración original"],
+                ["showExample", "Mostrar el ejemplo"],
+                ["showIrregular", "Mostrar las formas irregulares"],
+                ["showAdvanced", "Abrir información adicional"],
+                ["autoAudio", "Escuchar la palabra al abrir la tarjeta"],
+              ] as const
+            ).map(([key, label]) => (
+              <label className="checkbox-label" key={key}>
+                <input
+                  type="checkbox"
+                  checked={prefs[key]}
+                  onChange={(event) => updatePref(key, event.target.checked)}
+                />
+                <span>{label}</span>
+              </label>
+            ))}
           </div>
         </section>
       )}
 
       {card ? (
-        <section className="study panel" key={card.id}>
-          {prefs.imagePosition === "front" &&
+        <section
+          className={`flashcard ${reveal ? "flashcard-back" : "flashcard-front"}`}
+          key={card.id}
+          aria-label={reveal ? "Respuesta" : "Tarjeta de estudio"}
+        >
+          <header className="flashcard-word">
+            <h1 lang="en">{card.originalForm}</h1>
+            {prefs.showIpa && ipa && <p className="flashcard-ipa">{ipa}</p>}
+            <AudioControl
+              deckId={deck.id}
+              card={card}
+              role="word"
+              text={card.originalForm}
+              label="la palabra"
+              playbackRate={prefs.playbackRate}
+              study={reveal ? "icon" : "label"}
+            />
+          </header>
+
+          {reveal && (
+            <div className="flashcard-meaning">
+              <h2>{card.translation}</h2>
+              {prefs.showEnglishDefinition && <p lang="en">{card.gloss}</p>}
+            </div>
+          )}
+
+          {prefs.imagePosition !== "hidden" &&
+            (reveal || prefs.imagePosition === "front") &&
             imageKey &&
             imageKey !== failedImage &&
             card.image && (
-              <figure className="study-figure-front">
+              <figure className="flashcard-image">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={`/api/decks/${deck.id}/media/${card.image.assetKey}`}
+                  src={`/api/decks/${deck.id}/media/${imageKey}`}
                   alt={card.visual?.concept || card.image.title}
                   onError={() => setFailedImage(imageKey)}
                 />
               </figure>
             )}
 
-          <div className="study-word-block">
-            <h1 lang="en">{card.originalForm}</h1>
-            {card.lemma.toLowerCase() !== card.originalForm.toLowerCase() && (
-              <span className="lemma-hint" lang="en">
-                lema: {card.lemma}
-              </span>
-            )}
-          </div>
-
-          {((prefs.showIpa && ipa) ||
-            (prefs.showSpanishApprox && card.phonetics?.spanishApprox)) && (
-            <div className="study-phonetics">
-              {prefs.showIpa && ipa && (
-                <span className="ipa-chip mono">{ipa}</span>
-              )}
-              {card.phonetics && (
-                <span
-                  className={`pill ${
-                    card.phonetics.verification === "verified"
-                      ? "pill-verified"
-                      : "pill-estimate"
-                  }`}
-                >
-                  {card.phonetics.accent === "en-GB" ? "UK" : "US"} ·{" "}
-                  {card.phonetics.verification === "verified"
-                    ? "CMUdict"
-                    : card.phonetics.verification === "estimated"
-                      ? "Estimada"
-                      : "Sin fuente"}
-                </span>
-              )}
-              {prefs.showSpanishApprox && card.phonetics?.spanishApprox && (
-                <span className="approx-chip">
-                  Aprox. es: <strong>{card.phonetics.spanishApprox}</strong>
-                </span>
-              )}
-            </div>
-          )}
-
-          {prefs.showSentenceOnFront && (
-            <blockquote lang="en">
-              <HighlightedSentence
-                text={card.evidence.text}
-                target={card.originalForm}
-              />
-            </blockquote>
-          )}
-
-          <AudioControl
-            deckId={deck.id}
-            card={card}
-            role="word"
-            text={card.originalForm}
-            label="Escuchar palabra"
-            playbackRate={prefs.playbackRate}
-            shortcut="R"
-          />
-
           {reveal && (
-            <div className="answer reveal-enter">
-              <div className="answer-meaning">
-                <small className="muted">{card.partOfSpeech}</small>
-                <p className="gloss-text" lang="en">
-                  {card.gloss}
-                </p>
-                {prefs.showTranslation && <h2>{card.translation}</h2>}
-              </div>
-
-              <div className="badge-row">
-                <span className="pill">
-                  Dificultad {DIFFICULTY_ES[card.difficulty]} · est.
-                </span>
-                {card.classification.cefr.origin !== "unknown" && (
-                  <span className="pill">
-                    CEFR {card.classification.cefr.value} ·{" "}
-                    {card.classification.cefr.origin === "source"
-                      ? "verificado"
-                      : "estimado"}
-                  </span>
-                )}
-                {card.classification.register.origin !== "unknown" && (
-                  <span className="pill">
-                    Registro {card.classification.register.value}
-                  </span>
-                )}
-                {card.classification.frequency.origin !== "unknown" && (
-                  <span className="pill">
-                    Frecuencia {card.classification.frequency.value}
-                  </span>
-                )}
-              </div>
-
-              {prefs.imagePosition !== "hidden" &&
-              imageKey &&
-              imageKey !== failedImage &&
-              card.image ? (
-                <figure className="study-figure">
-                  {prefs.imagePosition === "back" && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={`/api/decks/${deck.id}/media/${card.image.assetKey}`}
-                      alt={card.visual?.concept || card.image.title}
-                      onError={() => setFailedImage(imageKey)}
+            <div className="flashcard-context">
+              {prefs.showIrregular && card.verbForms && (
+                <section className="flashcard-section">
+                  <h3>Formas irregulares</h3>
+                  <p lang="en">
+                    {card.lemma} <span aria-hidden="true">→</span>{" "}
+                    {card.verbForms.past} <span aria-hidden="true">→</span>{" "}
+                    {card.verbForms.participle}
+                  </p>
+                </section>
+              )}
+              {prefs.showSentence && (
+                <section className="flashcard-section">
+                  <div className="flashcard-section-head">
+                    <h3>Oración original</h3>
+                    <AudioControl
+                      deckId={deck.id}
+                      card={card}
+                      role="source"
+                      text={card.evidence.text}
+                      label="la oración original"
+                      playbackRate={prefs.playbackRate}
+                      study="icon"
+                    />
+                  </div>
+                  <p className="flashcard-sentence" lang="en">
+                    <HighlightedSentence
+                      text={card.evidence.text}
+                      target={card.originalForm}
+                    />
+                  </p>
+                  {card.evidence.translation && (
+                    <Translation
+                      text={card.evidence.translation}
+                      open={prefs.showTranslation}
                     />
                   )}
-                  <figcaption>
-                    <span>
-                      {card.image.source === "generated"
-                        ? `Ilustración IA · ${card.image.creator} · ${card.image.license}`
-                        : card.image.isSemanticFallback
-                          ? `Respaldo web (no generada por IA) · ${card.image.creator} · ${card.image.license}`
-                          : `${card.image.creator} · `}
-                      {card.image.source !== "generated" &&
-                      !card.image.isSemanticFallback ? (
-                        card.image.licenseUrl ? (
+                </section>
+              )}
+              {prefs.showExample && card.examples[0] && (
+                <section className="flashcard-section">
+                  <div className="flashcard-section-head">
+                    <h3>Ejemplo de uso</h3>
+                    <AudioControl
+                      deckId={deck.id}
+                      card={card}
+                      role="example"
+                      text={card.examples[0].text}
+                      label="el ejemplo"
+                      playbackRate={prefs.playbackRate}
+                      study="icon"
+                    />
+                  </div>
+                  <p className="flashcard-sentence" lang="en">
+                    {card.examples[0].text}
+                  </p>
+                  {card.examples[0].translation && (
+                    <Translation
+                      text={card.examples[0].translation}
+                      open={prefs.showTranslation}
+                    />
+                  )}
+                </section>
+              )}
+              <details
+                className="flashcard-details"
+                open={prefs.showAdvanced || undefined}
+              >
+                <summary>Información adicional</summary>
+                <dl>
+                  {!prefs.showEnglishDefinition && (
+                    <>
+                      <dt>Definición en inglés</dt>
+                      <dd lang="en">{card.gloss}</dd>
+                    </>
+                  )}
+                  <dt>Categoría gramatical</dt>
+                  <dd lang="en">{card.partOfSpeech}</dd>
+                  <dt>Dificultad estimada</dt>
+                  <dd>{DIFFICULTY_ES[card.difficulty]}</dd>
+                  {card.classification.cefr.origin !== "unknown" && (
+                    <>
+                      <dt>
+                        Nivel CEFR{" "}
+                        {card.classification.cefr.origin === "estimate"
+                          ? "estimado"
+                          : ""}
+                      </dt>
+                      <dd>{card.classification.cefr.value}</dd>
+                    </>
+                  )}
+                  {card.classification.register.origin !== "unknown" && (
+                    <>
+                      <dt>Registro</dt>
+                      <dd>{card.classification.register.value}</dd>
+                    </>
+                  )}
+                  {card.classification.frequency.origin !== "unknown" && (
+                    <>
+                      <dt>Frecuencia</dt>
+                      <dd>{card.classification.frequency.value}</dd>
+                    </>
+                  )}
+                  {otherMeanings.length > 0 && (
+                    <>
+                      <dt>Otros sentidos en este mazo</dt>
+                      <dd>{otherMeanings.join(" · ")}</dd>
+                    </>
+                  )}
+                  {card.phonetics && (
+                    <>
+                      <dt>Pronunciación</dt>
+                      <dd>
+                        {card.phonetics.accent === "en-GB"
+                          ? "Británica"
+                          : "Estadounidense"}{" "}
+                        ·{" "}
+                        {card.phonetics.provenance?.reference ? (
+                          <>
+                            {" "}
+                            <a
+                              href={card.phonetics.provenance.reference}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              {card.phonetics.provenance.source}
+                            </a>
+                          </>
+                        ) : card.phonetics.verification === "estimated" ? (
+                          "Estimada"
+                        ) : (
+                          "Sin fuente verificada"
+                        )}
+                      </dd>
+                    </>
+                  )}
+                  {prefs.showSpanishApprox && card.phonetics?.spanishApprox && (
+                    <>
+                      <dt>Aproximación en español</dt>
+                      <dd>{card.phonetics.spanishApprox}</dd>
+                    </>
+                  )}
+                  {card.image && (
+                    <>
+                      <dt>Créditos de la imagen</dt>
+                      <dd>
+                        {card.image.creator} ·{" "}
+                        {card.image.licenseUrl ? (
                           <a
                             href={card.image.licenseUrl}
                             target="_blank"
@@ -561,101 +652,49 @@ export function StudyView({
                           </a>
                         ) : (
                           card.image.license
-                        )
-                      ) : null}
-                    </span>
-                    {card.image.sourceUrl && (
-                      <>
-                        {" "}
-                        ·{" "}
-                        <a
-                          href={card.image.sourceUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          Fuente ({card.image.source})
+                        )}{" "}
+                        {card.image.sourceUrl && (
+                          <a
+                            href={card.image.sourceUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            Ver fuente
+                          </a>
+                        )}
+                      </dd>
+                    </>
+                  )}
+                  {sourceUrl && (
+                    <>
+                      <dt>Pasaje</dt>
+                      <dd>
+                        <a href={sourceUrl} target="_blank" rel="noreferrer">
+                          Ver fuente original
                         </a>
-                      </>
-                    )}
-                  </figcaption>
-                </figure>
-              ) : (
-                prefs.imagePosition !== "hidden" &&
-                card.imageStatus === "pending" && (
-                  <p className="muted">
-                    <small>
-                      Ilustración didáctica pendiente (requiere generador visual
-                      autorizado o selección manual en Editar).
-                    </small>
-                  </p>
-                )
-              )}
-
-              <div className="study-sentence-box">
-                <small className="eyebrow-sub">ORACIÓN ORIGINAL</small>
-                {!prefs.showSentenceOnFront && (
-                  <p className="en-sentence" lang="en">
-                    <HighlightedSentence
-                      text={card.evidence.text}
-                      target={card.originalForm}
-                    />
-                  </p>
-                )}
-                {prefs.showTranslation && <p>{card.evidence.translation}</p>}
-                {sourceUrl && (
-                  <a href={sourceUrl} target="_blank" rel="noreferrer">
-                    Fuente del pasaje ↗
-                  </a>
-                )}
-                {card.sourceCredits &&
-                  (card.sourceCredits.author ||
-                    card.sourceCredits.translator ||
-                    Boolean(card.sourceCredits.attributions?.length)) && (
-                    <details className="muted">
-                      <summary>Créditos del pasaje</summary>
-                      {card.sourceCredits.author && (
-                        <p>Autoría · {card.sourceCredits.author}</p>
-                      )}
-                      {card.sourceCredits.translator && (
-                        <p>Traducción · {card.sourceCredits.translator}</p>
-                      )}
-                      {card.sourceCredits.attributions?.map((credit) => (
-                        <p key={credit}>{credit}</p>
-                      ))}
-                    </details>
+                      </dd>
+                    </>
                   )}
-                <AudioControl
-                  deckId={deck.id}
-                  card={card}
-                  role="source"
-                  text={card.evidence.text}
-                  label="Oración original"
-                  playbackRate={prefs.playbackRate}
-                  shortcut="S"
-                />
-              </div>
-
-              {card.examples.map((ex, idx) => (
-                <div className="study-sentence-box" key={idx}>
-                  <small className="eyebrow-sub">
-                    {idx === 0 ? "EJEMPLO DE USO" : `EJEMPLO ${idx + 1}`}
-                  </small>
-                  <p className="en-sentence" lang="en">
-                    <strong>{ex.text}</strong>
-                  </p>
-                  {prefs.showTranslation && <p>{ex.translation}</p>}
-                  {idx === 0 && (
-                    <AudioControl
-                      deckId={deck.id}
-                      card={card}
-                      role="example"
-                      text={ex.text}
-                      label="Ejemplo"
-                      playbackRate={prefs.playbackRate}
-                    />
+                  {card.sourceCredits?.author && (
+                    <>
+                      <dt>Autoría del pasaje</dt>
+                      <dd>{card.sourceCredits.author}</dd>
+                    </>
                   )}
-                </div>
-              ))}
+                  {card.sourceCredits?.translator && (
+                    <>
+                      <dt>Traducción del pasaje</dt>
+                      <dd>{card.sourceCredits.translator}</dd>
+                    </>
+                  )}
+                  {Boolean(card.sourceCredits?.attributions?.length) && (
+                    <>
+                      <dt>Créditos del pasaje</dt>
+                      <dd>{card.sourceCredits?.attributions?.join(" · ")}</dd>
+                    </>
+                  )}
+                </dl>
+              </details>
             </div>
           )}
         </section>
@@ -696,13 +735,15 @@ export function StudyView({
                 </span>
               </span>
             )}
-            <button
-              className="back"
-              disabled={pending}
-              onClick={() => onEdit(card.id)}
-            >
-              Editar <kbd className="kbd">E</kbd>
-            </button>
+            {onEdit && (
+              <button
+                className="back"
+                disabled={pending}
+                onClick={() => onEdit(card.id)}
+              >
+                Editar <kbd className="kbd">E</kbd>
+              </button>
+            )}
           </div>
           {reveal && practice ? (
             <button

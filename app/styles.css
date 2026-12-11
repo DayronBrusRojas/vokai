@@ -35,6 +35,161 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+.agent-manager.panel {
+  display: grid;
+  gap: 20px;
+  max-width: none;
+}
+
+.agent-manager :is(h2, h3, p) {
+  margin: 0;
+}
+
+.agent-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.agent-catalog {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 1050px) {
+  .agent-catalog {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .agent-catalog {
+    grid-template-columns: 1fr;
+  }
+}
+
+.agent-card,
+.agent-account {
+  display: grid;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 15px;
+}
+
+.agent-card {
+  grid-template-rows: auto 1fr auto;
+}
+
+.agent-logo {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.agent-logo img {
+  object-fit: contain;
+}
+
+.agent-card-foot,
+.agent-menu,
+.agent-preferences {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.agent-account {
+  background: var(--surface-alt);
+}
+
+.agent-account-details {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 20px;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.agent-menu summary {
+  cursor: pointer;
+  color: var(--brand-hover);
+  font-weight: 600;
+}
+
+.agent-name-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+  padding-block: 12px;
+}
+
+.agent-preferences {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  gap: 12px;
+}
+
+.agent-preferences p {
+  grid-column: 1 / -1;
+}
+
+.agent-manager label {
+  display: grid;
+  gap: 5px;
+  font-weight: 600;
+}
+
+.agent-manager :is(input, select) {
+  min-width: 0;
+  min-height: 42px;
+  padding: 7px 10px;
+  border: 1px solid #8e827a;
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.agent-dialog {
+  color: var(--ink);
+  width: min(480px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: 0 16px 48px rgb(0 0 0 / 14%);
+}
+
+.agent-dialog[open],
+.agent-auth-form,
+.agent-dialog-actions {
+  display: grid;
+  gap: 12px;
+}
+
+.agent-dialog::backdrop {
+  background: rgb(25 34 54 / 42%);
+}
+
+.agent-google {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  border-radius: 8px;
+  padding-inline: 12px;
+  background: var(--soft);
+  color: var(--soft-ink);
+  font-weight: 600;
+}
+
 button,
 input,
 textarea,
@@ -1064,6 +1219,175 @@ textarea {
   margin: 0 auto;
 }
 
+.flashcard {
+  width: 100%;
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: clamp(1.3rem, 4vw, 2.75rem);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+}
+
+.flashcard-front {
+  min-height: clamp(19rem, 53vh, 29rem);
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1.4rem;
+}
+
+.flashcard-word {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 0.35rem;
+}
+
+.flashcard-word h1 {
+  overflow-wrap: anywhere;
+  margin: 0;
+  font-size: clamp(2.8rem, 9vw, 4.8rem);
+  line-height: 1.05;
+}
+
+.flashcard-ipa {
+  color: var(--muted);
+  margin: 0;
+  font-size: clamp(1rem, 3vw, 1.3rem);
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+.flashcard-meaning {
+  text-align: center;
+  margin: 0.9rem 0 1.4rem;
+}
+
+.flashcard-meaning :is(h2, p) {
+  margin: 0;
+}
+
+.flashcard-meaning h2 {
+  color: var(--soft-ink);
+  font-size: clamp(1.45rem, 4vw, 2.1rem);
+  line-height: 1.25;
+}
+
+.flashcard-image {
+  width: min(100%, 34rem);
+  margin: 0 auto 1.6rem;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface-alt);
+}
+
+.flashcard-image img {
+  display: block;
+  width: 100%;
+  max-height: 21rem;
+  object-fit: contain;
+  outline: 1px solid rgb(0 0 0 / 10%);
+  outline-offset: -1px;
+}
+
+.flashcard-front .flashcard-image {
+  margin-bottom: 0;
+}
+
+.flashcard-context {
+  display: grid;
+  gap: 1.35rem;
+  max-width: 34rem;
+  margin-inline: auto;
+}
+
+.flashcard-section :is(h3, p) {
+  margin: 0;
+}
+
+.flashcard-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.flashcard-section h3 {
+  font:
+    650 0.79rem var(--font-sans),
+    system-ui,
+    sans-serif;
+  color: var(--muted);
+}
+
+.flashcard-sentence {
+  font-size: 1.05rem;
+}
+
+.flashcard-translation {
+  margin-top: 0.35rem;
+}
+
+.flashcard :is(.flashcard-translation, .flashcard-details) summary {
+  color: var(--brand-hover);
+  width: fit-content;
+  min-height: 32px;
+  cursor: pointer;
+  font-size: 0.88rem;
+}
+
+.flashcard-details {
+  margin-top: 0.35rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.flashcard-details dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 6px 16px;
+  margin: 0;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.flashcard-details dd {
+  margin: 0;
+}
+
+.study-audio .audio-btn {
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 999px;
+}
+
+.agent-manager label.audio-auto {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.agent-manager .audio-auto input {
+  flex: none;
+  width: 16px;
+  min-height: 16px;
+  margin: 0;
+}
+
+@media (max-width: 560px) {
+  .study-controls .rating-label kbd {
+    display: none;
+  }
+  .study-controls .ratings {
+    gap: 4px;
+  }
+  .study-controls .rating-btn {
+    padding-inline: 3px;
+  }
+}
+
 .study-topbar {
   display: flex;
   justify-content: space-between;
@@ -1702,6 +2026,11 @@ footer {
   max-width: 46rem;
   margin-inline: auto;
 }
+.study-shell:has(.flashcard) {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 3rem);
+}
 .study-shell .study {
   padding: clamp(1.3rem, 4vw, 3rem);
   min-height: 19rem;
@@ -1745,7 +2074,7 @@ footer {
   padding: 0.55rem 0 max(0.7rem, env(safe-area-inset-bottom));
   background: var(--background);
   border-top: 1px solid var(--line);
-  margin-top: 1rem;
+  margin-top: auto;
 }
 .study-controls-meta {
   display: flex;

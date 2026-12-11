@@ -10,6 +10,7 @@ import {
 } from "../src/domain/decks";
 import { CardEditor } from "./components/card-editor";
 import { ActivityCalendar } from "./components/activity-calendar";
+import { maxPastedCharacters } from "../src/domain/contracts";
 import { DocumentPreview } from "./components/document-preview";
 import {
   analysisStages,
@@ -20,6 +21,7 @@ import {
 import { MazoDetail, MazoList } from "./components/mazos";
 import {
   loadStudyOptions,
+  loadAudioSettings,
   MazoOptions,
   type StudyOptions,
 } from "./components/maze-options";
@@ -60,7 +62,7 @@ const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : "Ocurrió un error.";
 
 const isTerminalStage = (stage: Stage) =>
-  stage === "completed" || stage === "error";
+  stage === "completed" || stage === "error" || stage === "paused";
 
 type View =
   | "library"
@@ -149,7 +151,8 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
   }, [view, hasActiveDeck, refreshLibrary]);
 
   useEffect(() => {
-    if ((view !== "deck" && view !== "explore") || !deckId) return;
+    if ((view !== "deck" && view !== "explore" && view !== "study") || !deckId)
+      return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     async function tick() {
@@ -348,10 +351,10 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
     navigate("explore");
   }
 
-  async function retryGeneration() {
+  async function updateGeneration(action: "retry" | "pause") {
     setBusy(true);
     try {
-      await request(`/api/decks/${deckId}`, "PATCH", { action: "retry" });
+      await request(`/api/decks/${deckId}`, "PATCH", { action });
       setError("");
       await refreshDeck(deckId);
       setPollVersion((version) => version + 1);
@@ -623,6 +626,7 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
             onSubmit={createDeck}
             error={error}
             onBack={() => navigate("library")}
+            onAgentSettings={() => navigate("settings")}
           />
         )}
 
@@ -658,7 +662,7 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
                 ) : (
                   <>
                     <MazoDetail
-                      key={deck.id}
+                      key={`detail-${deck.id}`}
                       deck={deck}
                       onStudy={() => void startSession(deck)}
                       busy={busy}
@@ -681,7 +685,7 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
                       }}
                     />
                     <MazoOptions
-                      key={deck.id}
+                      key={`options-${deck.id}`}
                       id={deck.id}
                       total={deck.total}
                       onPractice={(count) => void startSession(deck, count)}
@@ -692,7 +696,9 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
                 <GenerationView
                   deck={deck}
                   busy={busy}
-                  onRetry={() => void retryGeneration()}
+                  onRetry={() => void updateGeneration("retry")}
+                  onPause={() => void updateGeneration("pause")}
+                  onStudy={() => void startSession(deck)}
                   onCreateNew={() => navigate("create")}
                 />
               )
@@ -714,7 +720,7 @@ export function Workspace({ urlEnabled }: { urlEnabled: boolean }) {
               navigate("deck");
             }}
             onCompleted={() => refreshDeck(deck.id)}
-            onEdit={setEditingStudy}
+            onEdit={deck.stage === "completed" ? setEditingStudy : undefined}
             editing={Boolean(editingStudy)}
           />
         )}
@@ -754,6 +760,7 @@ function CreateForm({
   onSubmit,
   error,
   onBack,
+  onAgentSettings,
 }: {
   library: DeckSummary[];
   targetDeckId: string;
@@ -763,6 +770,7 @@ function CreateForm({
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   error: string;
   onBack: () => void;
+  onAgentSettings: () => void;
 }) {
   const [kind, setKind] = useState<"text" | "url">(urlEnabled ? "url" : "text");
   const [count, setCount] = useState(10);
@@ -777,7 +785,7 @@ function CreateForm({
   const canGenerate =
     kind === "text" ||
     Boolean(result && isUsable(result.state) && included.length);
-  const maxAllowed = kind === "url" ? Math.min(12, included.length) : 12;
+  const maxAllowed = kind === "url" ? Math.min(12, included.length) : 100;
   const requested = canGenerate ? Math.min(count, maxAllowed) : count;
 
   useEffect(() => {
@@ -936,10 +944,13 @@ function CreateForm({
               rows={7}
               placeholder="Pega aquí un párrafo, escena o capítulo en inglés…"
               minLength={20}
-              maxLength={7000}
+              maxLength={maxPastedCharacters}
               required
             />
-            <small>Entre 20 y 7.000 caracteres.</small>
+            <small>
+              Entre 20 y 60.000 caracteres. Los textos largos se procesan por
+              lotes.
+            </small>
           </label>
         ) : (
           <label>
@@ -999,6 +1010,15 @@ function CreateForm({
               <p className="alert" role="alert">
                 {analysisError}
               </p>
+            )}
+            {analysisError.includes("Tus agentes") && (
+              <button
+                type="button"
+                className="secondary"
+                onClick={onAgentSettings}
+              >
+                Abrir Tus agentes
+              </button>
             )}
             {!analyzing && (
               <div className="learning-actions">
@@ -1100,7 +1120,11 @@ function CreateForm({
           <label>
             Cantidad de tarjetas (hasta {maxAllowed})
             <div className="count-picker">
-              {[...new Set([10, maxAllowed])]
+              {[
+                ...new Set(
+                  kind === "url" ? [10, maxAllowed] : [10, 25, 50, 100],
+                ),
+              ]
                 .filter((preset) => preset <= maxAllowed)
                 .map((preset) => (
                   <button
@@ -1113,7 +1137,9 @@ function CreateForm({
                       ? kind === "url"
                         ? `${preset} · Todos los disponibles`
                         : `${preset} · Límite actual`
-                      : "10 · Rápido"}
+                      : preset === 10
+                        ? "10 · Rápido"
+                        : String(preset)}
                   </button>
                 ))}
               <input
@@ -1141,7 +1167,7 @@ function CreateForm({
           <>
             <label>
               Acento y voz de pronunciación (Kokoro)
-              <select name="voice" defaultValue="af_heart">
+              <select name="voice" defaultValue={loadAudioSettings().voice}>
                 <option value="af_heart">
                   Estados Unidos (en-US) · Heart (femenina)
                 </option>
@@ -1181,6 +1207,15 @@ function CreateForm({
                 {error}
               </p>
             )}
+            {error.includes("Tus agentes") && (
+              <button
+                type="button"
+                className="secondary"
+                onClick={onAgentSettings}
+              >
+                Abrir Tus agentes
+              </button>
+            )}
 
             <button type="submit" className="primary icon-btn" disabled={busy}>
               <span>{busy ? "Iniciando generación…" : "Generar mazo"}</span>
@@ -1197,11 +1232,15 @@ function GenerationView({
   deck,
   busy,
   onRetry,
+  onPause,
+  onStudy,
   onCreateNew,
 }: {
   deck: DeckDetail;
   busy: boolean;
   onRetry: () => void;
+  onPause: () => void;
+  onStudy: () => void;
   onCreateNew: () => void;
 }) {
   const currentStepIdx = WORKFLOW_STEPS.findIndex((s) => s.key === deck.stage);
@@ -1218,14 +1257,15 @@ function GenerationView({
   return (
     <div className="gen-shell">
       <section className="panel" aria-live="polite">
-        <p className="eyebrow">GENERACIÓN EN PROGRESO</p>
+        <p className="eyebrow">GENERACIÓN DE MAZO</p>
         <h1>{deck.title}</h1>
         <h2 className="gen-stage-title">{stages[deck.stage]}</h2>
 
-        {deck.stage === "error" ? (
+        {deck.stage === "error" || deck.stage === "paused" ? (
           <div className="form">
             <p className="alert" role="alert">
-              {deck.error}
+              {deck.error ||
+                "Se guardaron las tarjetas listas. Puedes reanudar el trabajo cuando quieras."}
             </p>
             <div className="action-bar">
               <button
@@ -1235,7 +1275,7 @@ function GenerationView({
                 onClick={onRetry}
               >
                 <RefreshIcon />
-                <span>{busy ? "Reintentando…" : "Reintentar"}</span>
+                <span>{busy ? "Reanudando…" : "Reanudar"}</span>
               </button>
               <button type="button" className="secondary" onClick={onCreateNew}>
                 Probar otro texto o URL
@@ -1247,11 +1287,14 @@ function GenerationView({
             <progress
               value={deck.progress.total ? deck.progress.done : undefined}
               max={deck.progress.total || 1}
-              aria-label="Progreso de tarjetas"
+              aria-label="Candidatos procesados"
             />
             <div className="gen-counters">
               <div className="counter-box">
-                <strong>{cardsDone}</strong>
+                <strong>
+                  {cardsDone}
+                  {deck.progress.total ? ` / ${deck.progress.total}` : ""}
+                </strong>
                 <span>tarjetas listas</span>
               </div>
               <div className="counter-box">
@@ -1291,6 +1334,29 @@ function GenerationView({
             )}
           </>
         )}
+
+        <div className="learning-actions">
+          {!deck.targetDeckId && deck.due > 0 && (
+            <button
+              type="button"
+              className="primary"
+              disabled={busy}
+              onClick={onStudy}
+            >
+              Empezar a estudiar
+            </button>
+          )}
+          {!isTerminalStage(deck.stage) && (
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy}
+              onClick={onPause}
+            >
+              Pausar generación
+            </button>
+          )}
+        </div>
 
         {warnings.length > 0 && (
           <div className="subcard warnings-box">

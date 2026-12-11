@@ -16,6 +16,7 @@ export function AudioControl(props: {
   playbackRate?: number;
   shortcut?: string;
   compact?: boolean;
+  study?: "label" | "icon";
 }) {
   const clip = props.card.audio?.find(
     (item) =>
@@ -30,12 +31,14 @@ export function AudioControl(props: {
 function AudioControlInner({
   deckId,
   card,
+  role,
   text,
   label,
   clip,
   playbackRate = 1,
   shortcut,
   compact = false,
+  study,
 }: {
   deckId: string;
   card: StudyCard;
@@ -47,6 +50,7 @@ function AudioControlInner({
   playbackRate?: number;
   shortcut?: string;
   compact?: boolean;
+  study?: "label" | "icon";
 }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -110,6 +114,12 @@ function AudioControlInner({
     setLoading(true);
     setFallbackNote("");
     try {
+      if (study) {
+        const shell = el.closest(".study-shell");
+        shell?.querySelectorAll("audio").forEach((other) => {
+          if (other !== el) other.pause();
+        });
+      }
       el.playbackRate = rate;
       el.currentTime = 0;
       await el.play();
@@ -124,7 +134,16 @@ function AudioControlInner({
 
   if (!clip || failed) {
     return (
-      <div className={compact ? "audio-chip-row compact" : "audio-chip-row"}>
+      <div
+        data-audio-role={role}
+        className={
+          study
+            ? "study-audio"
+            : compact
+              ? "audio-chip-row compact"
+              : "audio-chip-row"
+        }
+      >
         <button
           type="button"
           className="audio-btn fallback"
@@ -132,8 +151,9 @@ function AudioControlInner({
           aria-label={`Reproducir ${label} con voz del dispositivo`}
         >
           <VolumeIcon size={15} weight="semibold" />
-          <span>Voz del dispositivo · {label}</span>
-          {shortcut && <kbd className="kbd">{shortcut}</kbd>}
+          {study === "label" && <span>Escuchar</span>}
+          {!study && <span>Voz del dispositivo · {label}</span>}
+          {!study && shortcut && <kbd className="kbd">{shortcut}</kbd>}
         </button>
         {fallbackNote && (
           <small className="audio-note" role="status">
@@ -145,7 +165,16 @@ function AudioControlInner({
   }
 
   return (
-    <div className={compact ? "audio-chip-row compact" : "audio-chip-row"}>
+    <div
+      data-audio-role={role}
+      className={
+        study
+          ? "study-audio"
+          : compact
+            ? "audio-chip-row compact"
+            : "audio-chip-row"
+      }
+    >
       <audio
         ref={audioRef}
         preload="none"
@@ -169,13 +198,20 @@ function AudioControlInner({
         <span className="audio-icon">
           {playing ? <PauseIcon size={14} /> : <PlayIcon size={14} />}
         </span>
-        <span>{loading ? "Cargando…" : playing ? "Reproduciendo" : label}</span>
-        <span className="audio-meta">
-          {clip.locale === "en-GB" ? "UK" : "US"} · Kokoro
-        </span>
-        {shortcut && <kbd className="kbd">{shortcut}</kbd>}
+        {study === "label" && <span>{playing ? "Pausar" : "Escuchar"}</span>}
+        {!study && (
+          <>
+            <span>
+              {loading ? "Cargando…" : playing ? "Reproduciendo" : label}
+            </span>
+            <span className="audio-meta">
+              {clip.locale === "en-GB" ? "UK" : "US"} · Kokoro
+            </span>
+            {shortcut && <kbd className="kbd">{shortcut}</kbd>}
+          </>
+        )}
       </button>
-      {!compact && (
+      {!study && !compact && (
         <div
           className="speed-pills"
           role="group"
