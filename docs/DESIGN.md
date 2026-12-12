@@ -122,3 +122,11 @@ Se conserva el papel editorial de Vokai. Las superficies de aprendizaje usan mar
 El anverso presenta la palabra, IPA y reproducción. La superficie de la tarjeta, **Mostrar respuesta** y Espacio revelan el contenido. La pista contextual se activa en Preferencias. El reverso reúne significado e imagen disponible, después separa la cita y el ejemplo por su origen, con traducciones visibles y metadatos lingüísticos desplegables. Las cuatro valoraciones usan el mismo peso visual y presentan el intervalo calculado del planificador. La sesión conserva una indicación de avance y vuelve al mazo o a la lectura vinculada.
 
 En el lector, la consulta es un panel situado al lado del texto ancho y un panel inferior en móvil. Se cierra con Escape o un clic fuera. El vocabulario ofrece filtros de estado, cita, corrección y acceso a la aparición. El estado de lectura se deriva de sus selecciones, los mazos vinculados y los repasos guardados. Los créditos textuales se agrupan en los datos de la lectura y los detalles del mazo. Los créditos de una imagen conservan su vínculo en la tarjeta.
+
+## Fase 7.1 · Controles del producto
+
+Los selectores del espacio de estudio conservan las etiquetas, las teclas de navegación y la validación de formularios de HTML. En navegadores con un selector personalizable, la lista adopta la superficie marfil y se ajusta al espacio disponible. Otros navegadores conservan el selector del sistema. El selector de mazos muestra origen, cantidad, fecha y pendientes cuando están disponibles. Una referencia corta distingue opciones cuyos demás metadatos coinciden. La búsqueda aparece a partir de ocho mazos.
+
+Lecturas y generación comparten la zona de archivos. El nombre, formato y tamaño aparecen al seleccionar un documento. Los estados de arrastre, error, reemplazo y retiro mantienen visible la acción principal. El anverso de estudio conserva su control accesible y los estados de presión. Se retiró la instrucción permanente sobre cómo revelar la tarjeta.
+
+Se comprobó el menú abierto en Chromium entre 320 y 1920 px, con teclado, el árbol de accesibilidad y movimiento reducido. La comprobación manual con lector de pantalla y dispositivos táctiles queda pendiente.

@@ -42,4 +42,7 @@
 | D37 · 2026-12-12 | Accepted | Retain a primary deck per reading and record secondary associations. Add pending senses on explicit confirmation, using the destination voice and retaining existing cards. Keep progress by card and deck. Store new sense identities from lemma, grammar and contextual English gloss, preserving compatible historical identifiers. |
 | D38 · 2026-12-12 | Accepted | Default to active recall with word and IPA. Play the word on entry and play word, source and example on reveal, with configurable pauses after each completed clip. Playback settings apply to existing decks and voice selection applies to new decks. |
 
+| D39 · 2026-12-12 | Accepted | Derive the default ID for new file imports from the file bytes and format. Membership remains scoped to the workspace. An explicit copy gets a fresh ID. Keep original reading records and do not retroactively match imports without their original bytes. |
+| D40 · 2026-12-12 | Accepted | Use standards-based customizable selectors in the study workspace with native fallback. Keep the shared upload picker backed by the browser file input. Preserve the current upload budget until production measurements justify changing it. |
+
 See [design](DESIGN.md) for the naming review, [costs](COST_MODEL.md) for candidates, and [workflow](WORKFLOW.md) for implementation details.

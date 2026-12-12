@@ -40,3 +40,22 @@ Las migraciones `015` y `016` guardan mediciones por lectura para la sesión del
 - Las oraciones preparadas en segundo plano se distinguen de las solicitadas al pulsar una palabra. Las selecciones, fichas preparadas y WAV disponibles se leen de sus registros existentes. El worker actualizado distingue síntesis nueva y reutilización de audio del lector.
 - Para cada mazo nuevo de la lectura se registran la primera publicación, el fin lingüístico y el fin multimedia desde la creación del trabajo. El progreso conserva los audios reutilizados y los resultados de búsqueda visual. Los registros del agente distinguen los intentos reales de las consultas del lector. **Ajustes → Tus agentes → Uso restante** muestra la cuota que informa el proveedor.
 - La sesión se revisa al terminar la lectura. Los registros históricos conservan sus métricas originales. Las mediciones que faltan quedan sin valor.
+
+## Fase 7.1 · Compatibilidad de importación
+
+**Lecturas** admite EPUB, PDF con texto seleccionable, DOCX y TXT de hasta 8 MB. Arrastra un archivo o usa **Elegir archivo**. Puedes reemplazarlo, quitarlo o escribir un título. Si el documento tiene título y autor, se reutilizan cuando el formato permite extraerlos. Vokai compara el contenido y el formato de los archivos importados desde esta versión dentro del mismo espacio. Si encuentra una coincidencia, puedes abrir la lectura existente o importar una copia. La copia empieza con posición propia y vocabulario vacío. Las lecturas anteriores conservan sus IDs.
+
+| Entrada | Verificado en Chromium y PostgreSQL | Límites actuales |
+| --- | --- | --- |
+| EPUB | Dos ediciones de *Alice’s Adventures in Wonderland*, con 13 y 14 secciones del índice respectivamente. Una muestra original de 80 capítulos conservó el orden y reabrió el capítulo 80. El EPUB protegido mostró el aviso de DRM. | El índice se deriva del orden de lectura y los encabezados. Cursivas, imágenes, portadas y la jerarquía del índice editorial se aplanan. |
+| PDF | Documento original de dos páginas con comillas tipográficas y una sección a dos columnas. El parser separó párrafos según el espacio vertical. Un PDF sin texto devolvió el aviso de OCR. | Hasta 250 páginas. El orden sigue el PDF. Las columnas pueden juntarse y encabezados, pies y palabras cortadas se conservan según el texto recuperado. |
+| DOCX | Documento original con título, autor y dos capítulos marcados con encabezados de primer nivel. El texto de los fragmentos en cursiva y negrita se conserva. Un archivo corrupto mostró un error. | DOC antiguo queda fuera. Estilos tipográficos y jerarquía de listas se convierten en texto. |
+| TXT | UTF-8 y UTF-16 con marca, comillas tipográficas y párrafos separados por líneas en blanco. | Las codificaciones heredadas requieren conversión. |
+| Texto pegado | Entrada original de 851 párrafos. Se conservaron todos en el lector. | Hasta 500.000 caracteres. |
+| HTTPS | El HTML oficial de Gutenberg conservó autor y fuente. La prueba abrió 226 párrafos y 11.354 palabras, con cobertura parcial indicada. Se comprobó la recuperación tras un enlace fallido. | Hasta 60.000 caracteres analizados. El marcado de otras páginas puede necesitar un agente. Páginas privadas, bloqueadas o dependientes de JavaScript pueden requerir pegar texto. |
+
+Para cada tipo de entrada de la tabla se hizo un recorrido con consulta contextual controlada, audio real de Kokoro, guardado en vocabulario, tarjeta en el mazo, valoración y comprobación tras recargar. Los significados y ejemplos controlados permiten repetir el recorrido sin consumir la cuota de un proveedor. La importación de archivo se hace localmente. Las traducciones anticipadas se solicitan desde el tramo activo cuando están habilitadas.
+
+El límite de 8 MB se aplica en el cliente, en las rutas de subida y en el parser. La extracción de ZIP limita el número de entradas, el tamaño descomprimido por entrada y el total de las entradas leídas. El parser aplica además el límite de 500 capítulos y 500.000 caracteres y la API impone un plazo de procesamiento. La fase conserva el tope de 8 MB hasta contar con mediciones de memoria y del proxy en el despliegue. El formulario de generación directa de mazos usa los primeros 60.000 caracteres del documento, mientras que **Lecturas** conserva el texto completo dentro de sus límites.
+
+Las ediciones EPUB verificadas se descargaron de [Project Gutenberg](https://www.gutenberg.org/ebooks/11). Los documentos de prueba, capturas y grabaciones se mantuvieron fuera de Git.
