@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 
-export function StartWithUrl() {
+export function StartWithUrl({ fieldId = "start-url" }: { fieldId?: string }) {
   const router = useRouter();
   function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -19,11 +19,11 @@ export function StartWithUrl() {
   }
   return (
     <form className="landing-start" onSubmit={start}>
-      <label className="visually-hidden" htmlFor="start-url">
+      <label className="visually-hidden" htmlFor={fieldId}>
         Enlace a tu lectura
       </label>
       <input
-        id="start-url"
+        id={fieldId}
         name="link"
         type="url"
         placeholder="Enlace de tu lectura"
