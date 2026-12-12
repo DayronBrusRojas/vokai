@@ -41,3 +41,11 @@
 | D36 · 2026-12-11 | Accepted | Use the supplied novel covers in the founder's loopback development preview. Publish a separately credited set of covers with independently verified reuse rights. The public demo reads local assets and uses the existing scheduler with session-only example state. |
 
 See [design](DESIGN.md) for the naming review, [costs](COST_MODEL.md) for candidates, and [workflow](WORKFLOW.md) for implementation details.
+
+### Phase 6.3 · Public landing production
+
+Use the existing illustrated passage for the Stage A interaction and audio changes. The landing uses one Kokoro voice per static release, with Michael provisional pending founder listening. Generate static clips during preparation and keep model weights and generated media out of Git and the runtime server path. The first study face presents English and IPA. The answer adds the image, meaning and source context. The public review remains a demonstration backed by the domain scheduler.
+
+The founder deferred the replacement artwork. Retain the existing illustrations for this release.
+
+Run `npm run landing:audio` once in a clean checkout before previewing the landing. The command uses the existing Kokoro provider and FFmpeg with `libmp3lame`. Docker generates the same clips in the build stage.
