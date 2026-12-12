@@ -54,7 +54,6 @@ export function LearningHome({
       <header className="learning-home-header">
         <div>
           <h1>Tu espacio de lectura</h1>
-          <p>Vuelve a una historia o repasa las palabras que encontraste.</p>
         </div>
         <div className="learning-actions">
           <button className="primary" onClick={onCreate}>
@@ -90,7 +89,7 @@ export function LearningHome({
               </button>
             </>
           ) : (
-            <p>Tu próxima lectura aparecerá aquí al importarla.</p>
+            <p>Aún no hay lecturas.</p>
           )}
         </div>
         <div>

@@ -1,5 +1,7 @@
 "use client";
 
+import { DeckSelect } from "./deck-select";
+
 import { useEffect, useState } from "react";
 import type { ExecutionReport } from "../../src/domain/agent-usage";
 import type { DeckSummary } from "../../src/domain/decks";
@@ -339,20 +341,13 @@ export function AgentUsageHistory({ library }: { library: DeckSummary[] }) {
                 <option value="codex">OpenAI Codex</option>
               </select>
             </label>
-            <label>
-              Mazo
-              <select
-                value={deck}
-                onChange={(event) => setDeck(event.target.value)}
-              >
-                <option value="">Todos, incluidos análisis sin mazo</option>
-                {library.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.title}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <DeckSelect
+              decks={library}
+              value={deck}
+              onChange={setDeck}
+              empty="Todos, incluidos análisis sin mazo"
+              completedOnly={false}
+            />
           </div>
           <p className="muted">
             Actividad registrada en Vokai. La cuota de tu cuenta se consulta con

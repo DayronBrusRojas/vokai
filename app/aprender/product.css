@@ -271,29 +271,28 @@
   border-radius: inherit;
   padding: 0;
   background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 120ms ease-out;
 }
-.flashcard-surface:hover {
-  background: #4d371807;
+@media (hover: hover) {
+  .flashcard-surface:hover {
+    background-color: #4d371807;
+  }
 }
-.flashcard-front .flashcard-word :is(.study-audio, .audio-btn),
+.flashcard-surface:active {
+  background-color: #4d371813;
+}
+.flashcard-front
+  .flashcard-word
+  :is(h1, .flashcard-ipa, .study-audio, .audio-btn),
 .flashcard-front .front-context,
 .flashcard-audio-notice {
   position: relative;
   z-index: 2;
 }
 .flashcard-front .front-context {
-  pointer-events: none;
-}
-.flashcard-front .front-context :is(button, a, summary) {
   pointer-events: auto;
-}
-.flashcard-hint {
-  margin: 0;
-  color: #705b43;
-  text-align: center;
-  font:
-    500 0.72rem/1.45 var(--font-mono),
-    monospace;
 }
 .flashcard-audio-notice {
   max-width: 32rem;
@@ -510,20 +509,10 @@
   margin-top: 4px;
   justify-self: start;
 }
-.word-destinations {
-  display: grid;
-  gap: 4px;
-  padding-top: 7px;
-  max-height: 13rem;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-.word-destinations button,
 .vocabulary-filter button {
   text-align: left;
   white-space: normal;
 }
-.word-destinations [aria-pressed="true"],
 .vocabulary-filter [aria-pressed="true"] {
   background: #ddc5a1;
   color: #632b1d;
@@ -603,4 +592,186 @@
   .reader-lookup .lookup-actions {
     gap: 4px;
   }
+}
+/* Browser controls retain their form semantics inside the editorial workspace. */
+.workspace-editorial {
+  accent-color: var(--brand);
+}
+.deck-select {
+  display: grid;
+  gap: 6px;
+  min-inline-size: 0;
+  max-inline-size: min(100%, 44rem);
+}
+.deck-select > :is(input, select) {
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+@supports (appearance: base-select) {
+  .workspace-editorial select,
+  .workspace-editorial select::picker(select) {
+    appearance: base-select;
+  }
+  .workspace-editorial select {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-block-size: 42px;
+    max-inline-size: 100%;
+    background-color: var(--product-paper);
+    color: var(--product-ink);
+    cursor: pointer;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .workspace-editorial select:disabled {
+    cursor: default;
+  }
+  .workspace-editorial select::picker-icon {
+    color: var(--brand);
+    margin-inline-start: auto;
+  }
+  .workspace-editorial select::picker(select) {
+    inline-size: anchor-size(width);
+    max-inline-size: calc(100vw - 22px);
+    max-block-size: min(22rem, 52dvh);
+    margin-block: 4px;
+    padding: 4px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--product-border);
+    border-radius: var(--product-radius);
+    background-color: var(--product-paper);
+    color: var(--product-ink);
+    box-shadow: var(--product-shadow);
+    opacity: 0;
+    transition:
+      opacity 150ms ease-out,
+      display 150ms allow-discrete,
+      overlay 150ms allow-discrete;
+  }
+  .workspace-editorial select:open::picker(select) {
+    opacity: 1;
+  }
+  @starting-style {
+    .workspace-editorial select:open::picker(select) {
+      opacity: 0;
+    }
+  }
+  .workspace-editorial select option {
+    min-block-size: 40px;
+    padding: 8px 10px;
+    border-radius: 7px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .workspace-editorial select option:checked {
+    color: var(--brand-hover);
+    background-color: #f1e4cf;
+    font-weight: 700;
+  }
+  .workspace-editorial select option:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: -2px;
+  }
+  @media (hover: hover) {
+    .workspace-editorial select option:hover {
+      background-color: #eaddc7;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .workspace-editorial select::picker(select) {
+      transition-duration: 0s;
+    }
+  }
+}
+.reader-import {
+  max-inline-size: 46rem;
+}
+.workspace-editorial .source-segment {
+  display: flex;
+  flex-wrap: wrap;
+  justify-self: start;
+  max-inline-size: 100%;
+}
+.workspace-editorial .source-segment .seg-btn {
+  min-block-size: 40px;
+  padding-inline: 9px;
+}
+.reader-import-title label {
+  margin-block-start: 8px;
+}
+.reader-import progress {
+  inline-size: min(8rem, 100%);
+}
+.reading-file {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.reading-file legend {
+  margin-block-end: 6px;
+  padding: 0;
+}
+.reading-file-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-inline-size: 0;
+  padding: 14px;
+  border: 1px dashed var(--product-border);
+  border-radius: var(--product-radius);
+  background-color: var(--product-paper);
+  transition:
+    background-color 150ms ease-out,
+    border-color 150ms ease-out;
+}
+.reading-file[data-dragging] .reading-file-main {
+  border-color: var(--brand);
+  border-style: solid;
+  background-color: var(--product-tab);
+}
+.reading-file-main > div {
+  min-inline-size: 0;
+}
+.reading-file-main :is(strong, small) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.reading-file-main small {
+  margin-block-start: 3px;
+}
+.reading-file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.reading-file-actions button {
+  min-block-size: 44px;
+}
+.reading-file-actions .link {
+  padding-inline: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--brand-hover);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .reading-file-actions .link:hover {
+    text-decoration: underline;
+  }
+}
+.reading-file > .alert {
+  margin-block: 7px 0;
+}
+
+.workspace-editorial .form label.learning-switch {
+  display: flex;
+}
+.workspace-editorial .reader-preferences .learning-switch {
+  min-block-size: 44px;
 }

@@ -325,18 +325,6 @@ export function AgentManager({ library }: { library: DeckSummary[] }) {
           </details>
           <div className="agent-preferences">
             <label>
-              Agente principal
-              <select defaultValue="antigravity" aria-label="Agente principal">
-                <option value="antigravity">{account.name}</option>
-              </select>
-            </label>
-            <label>
-              Alternativa autorizada
-              <select disabled aria-label="Alternativa autorizada">
-                <option>Ningún otro agente conectado</option>
-              </select>
-            </label>
-            <label>
               Modo de razonamiento
               <select
                 value={account.reasoning_mode ?? "fast"}

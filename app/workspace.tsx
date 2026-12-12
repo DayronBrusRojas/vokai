@@ -1,5 +1,8 @@
 "use client";
 
+import { DeckSelect } from "./components/deck-select";
+import { LearningSwitch } from "./components/learning-controls";
+import { ReadingFilePicker } from "./components/reading-file-picker";
 import { GRAMMAR_ES } from "../src/domain/learning-labels";
 
 import {
@@ -215,6 +218,7 @@ export function Workspace({
         "create",
         "manual",
         "settings",
+        "readings",
       ].includes(view)
     )
       return;
@@ -584,10 +588,7 @@ export function Workspace({
                 onClick={() => navigate("create")}
               >
                 <strong>Generar un mazo</strong>
-                <small>
-                  Extrae vocabulario de un texto y prepara tarjetas
-                  automáticamente.
-                </small>
+                <small>Tarjetas automáticas a partir de un texto.</small>
               </button>
               <button
                 className="reading-list-button"
@@ -598,9 +599,7 @@ export function Workspace({
                 }}
               >
                 <strong>Importar una lectura</strong>
-                <small>
-                  Lee en inglés y elige las palabras que quieres estudiar.
-                </small>
+                <small>Lectura y selección de vocabulario.</small>
               </button>
             </div>
           </section>
@@ -669,24 +668,13 @@ export function Workspace({
             </button>
             <h1>Añadir tarjeta</h1>
             <form className="learning-form" onSubmit={addManual}>
-              <label>
-                Mazo
-                <select
-                  name="deckId"
-                  value={addTarget}
-                  onChange={(event) => setAddTarget(event.target.value)}
-                  required
-                >
-                  <option value="">Selecciona un mazo</option>
-                  {library
-                    .filter((item) => item.stage === "completed")
-                    .map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.title}
-                      </option>
-                    ))}
-                </select>
-              </label>
+              <DeckSelect
+                decks={library}
+                name="deckId"
+                value={addTarget}
+                onChange={setAddTarget}
+                required
+              />
               <label>
                 Lema
                 <input name="lemma" required maxLength={120} />
@@ -748,22 +736,12 @@ export function Workspace({
         {view === "stats" && (
           <section className="learning-page">
             <h1>Estadísticas</h1>
-            <label className="collection-selector">
-              Mazo
-              <select
-                value={statsDeck}
-                onChange={(event) => setStatsDeck(event.target.value)}
-              >
-                <option value="">Todos los mazos</option>
-                {library
-                  .filter((item) => item.stage === "completed")
-                  .map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.title}
-                    </option>
-                  ))}
-              </select>
-            </label>
+            <DeckSelect
+              decks={library}
+              value={statsDeck}
+              onChange={setStatsDeck}
+              empty="Todos los mazos"
+            />
             <ActivityCalendar
               key={statsDeck}
               detailed
@@ -779,22 +757,7 @@ export function Workspace({
         {view === "explore" && (
           <section className="learning-page">
             <h1>Explorar tarjetas</h1>
-            <label className="collection-selector">
-              Mazo
-              <select
-                value={deckId}
-                onChange={(event) => explore(event.target.value)}
-              >
-                <option value="">Selecciona un mazo</option>
-                {library
-                  .filter((item) => item.stage === "completed")
-                  .map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.title}
-                    </option>
-                  ))}
-              </select>
-            </label>
+            <DeckSelect decks={library} value={deckId} onChange={explore} />
             {error && (
               <p className="alert" role="alert">
                 {error}
@@ -1160,7 +1123,11 @@ function CreateForm({
           void onSubmit(event);
         }}
       >
-        <div className="segmented" role="group" aria-label="Tipo de fuente">
+        <div
+          className="segmented source-segment"
+          role="group"
+          aria-label="Tipo de fuente"
+        >
           <input type="hidden" name="sourceKind" value={kind} />
           {urlEnabled && (
             <button
@@ -1199,30 +1166,20 @@ function CreateForm({
             <textarea
               name="source"
               rows={7}
-              placeholder="Pega aquí un párrafo, escena o capítulo en inglés…"
+              placeholder="Párrafo, escena o capítulo…"
               minLength={20}
               maxLength={maxPastedCharacters}
               required
             />
-            <small>
-              Entre 20 y 60.000 caracteres. Los textos largos se procesan por
-              lotes.
-            </small>
+            <small>De 20 a 60.000 caracteres.</small>
           </label>
         ) : kind === "file" ? (
-          <label>
-            Documento en inglés
-            <input
-              type="file"
-              name="file"
-              accept=".pdf,.epub,.docx,.txt"
-              required
-            />
+          <div>
+            <ReadingFilePicker disabled={busy} />
             <small>
-              PDF con texto, EPUB, DOCX o TXT de hasta 8 MB. Se usan hasta
-              60.000 caracteres.
+              El mazo se prepara con los primeros 60.000 caracteres.
             </small>
-          </label>
+          </div>
         ) : (
           <label>
             Enlace a la lectura
@@ -1269,15 +1226,13 @@ function CreateForm({
         </div>
 
         {kind === "url" && (
-          <label className="create-review-option">
-            <input
-              type="checkbox"
-              checked={inspectSource}
-              disabled={analyzing}
-              onChange={(event) => setInspectSource(event.target.checked)}
-            />
-            Revisar la lectura y elegir vocabulario antes de generar
-          </label>
+          <LearningSwitch
+            checked={inspectSource}
+            disabled={analyzing}
+            onChange={setInspectSource}
+          >
+            Revisar y elegir vocabulario
+          </LearningSwitch>
         )}
         {kind === "url" && inspectSource && (
           <>
@@ -1361,23 +1316,14 @@ function CreateForm({
 
         {canGenerate && (
           <>
-            <label>
-              Mazo de destino
-              <select
-                name="targetDeckId"
-                value={targetDeckId}
-                onChange={(event) => onTarget(event.target.value)}
-              >
-                <option value="">Crear un mazo nuevo</option>
-                {library
-                  .filter((item) => item.stage === "completed")
-                  .map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.title}
-                    </option>
-                  ))}
-              </select>
-            </label>
+            <DeckSelect
+              decks={library}
+              label="Mazo de destino"
+              empty="Crear un mazo nuevo"
+              name="targetDeckId"
+              value={targetDeckId}
+              onChange={onTarget}
+            />
             {!targetDeckId && (
               <label>
                 Nombre del mazo
@@ -2103,22 +2049,12 @@ function DeckView({
                 );
               }}
             >
-              <label>
-                Mazo de destino
-                <select name="target" required>
-                  <option value="">Seleccionar</option>
-                  {library
-                    .filter(
-                      (item) =>
-                        item.id !== deck.id && item.stage === "completed",
-                    )
-                    .map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.title}
-                      </option>
-                    ))}
-                </select>
-              </label>
+              <DeckSelect
+                decks={library.filter((item) => item.id !== deck.id)}
+                label="Mazo de destino"
+                name="target"
+                required
+              />
               <button className="secondary" disabled={busyCardId === card.id}>
                 Confirmar movimiento
               </button>

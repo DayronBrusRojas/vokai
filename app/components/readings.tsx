@@ -24,6 +24,10 @@ import type { DeckSummary } from "../../src/domain/decks";
 import { loadAudioSettings } from "./maze-options";
 import { GRAMMAR_ES } from "../../src/domain/learning-labels";
 
+import { DeckSelect } from "./deck-select";
+import { LearningSwitch } from "./learning-controls";
+import { ReadingFilePicker } from "./reading-file-picker";
+
 type ReadingMode = "url" | "text" | "file";
 const locationKey = (location: ReadingLocation) =>
   `${location.chapter}:${location.paragraph}:${location.start}:${location.end}`;
@@ -181,6 +185,8 @@ export function ReadingWorkspace({
   decks: DeckSummary[];
   onDeck: (id: string) => void;
 }) {
+  const [duplicate, setDuplicate] = useState<string>();
+  const [url, setUrl] = useState("");
   const [importing, setImporting] = useState(Boolean(initialImport));
   const [mode, setMode] = useState<ReadingMode>(urlEnabled ? "url" : "text");
   const [busy, setBusy] = useState(false);
@@ -201,7 +207,7 @@ export function ReadingWorkspace({
         );
         if (!active) return;
         setView(detail);
-        if (detail.stage && detail.stage !== "done")
+        if (detail.stage && detail.stage !== "done" && !detail.error)
           timer = setTimeout(() => void read(), 900);
       } catch (e) {
         if (active) setError((e as Error).message);
@@ -215,6 +221,7 @@ export function ReadingWorkspace({
   }, [id, chapter]);
 
   function open(reading: string) {
+    setDuplicate(undefined);
     setPassage(undefined);
     setChapter(undefined);
     setView(undefined);
@@ -224,11 +231,22 @@ export function ReadingWorkspace({
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError("");
     const data = new FormData(event.currentTarget);
+    if (
+      (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") ===
+      "copy"
+    )
+      data.set("copy", "yes");
+    if (mode === "file" && !(data.get("file") as File | null)?.size) {
+      setBusy(false);
+      setError("Elige un archivo para importar.");
+      return;
+    }
     try {
-      const result = await api<{ id: string }>(
+      const result = await api<{ id: string; duplicate?: boolean }>(
         "/api/readings",
         mode === "file"
           ? data
@@ -239,7 +257,8 @@ export function ReadingWorkspace({
               text: data.get("text"),
             },
       );
-      open(result.id);
+      if (result.duplicate) setDuplicate(result.id);
+      else open(result.id);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -298,6 +317,21 @@ export function ReadingWorkspace({
             >
               Pegar el texto
             </button>
+            {view?.sourceUrl && urlEnabled && (
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  setUrl(view.sourceUrl!);
+                  setId("");
+                  setError("");
+                  setImporting(true);
+                  setMode("url");
+                }}
+              >
+                Revisar enlace
+              </button>
+            )}
           </>
         ) : (
           <>
@@ -315,9 +349,6 @@ export function ReadingWorkspace({
       <header className="reading-library-head">
         <div>
           <h1>Lecturas</h1>
-          <p className="muted">
-            Lee en inglés y guarda el vocabulario que quieras recordar.
-          </p>
         </div>
         {!importing && (
           <button className="primary" onClick={() => setImporting(true)}>
@@ -328,7 +359,11 @@ export function ReadingWorkspace({
       {importing && (
         <form className="panel form reader-import" onSubmit={submit}>
           <h2>Importar lectura</h2>
-          <div className="learning-actions" aria-label="Formato de importación">
+          <div
+            className="segmented source-segment"
+            role="group"
+            aria-label="Formato de importación"
+          >
             {(
               (urlEnabled
                 ? ["url", "text", "file"]
@@ -336,11 +371,13 @@ export function ReadingWorkspace({
             ).map((option) => (
               <button
                 type="button"
-                className="secondary"
+                className={mode === option ? "seg-btn active" : "seg-btn"}
+                disabled={busy}
                 aria-pressed={mode === option}
                 key={option}
                 onClick={() => {
                   setMode(option);
+                  setDuplicate(undefined);
                   setError("");
                 }}
               >
@@ -355,42 +392,52 @@ export function ReadingWorkspace({
           {mode === "url" ? (
             <label>
               Enlace a la lectura
-              <input name="url" type="url" placeholder="https://…" required />
+              <input
+                name="url"
+                type="url"
+                placeholder="https://…"
+                value={url}
+                onChange={(event) => setUrl(event.target.value)}
+                required
+              />
             </label>
-          ) : (
+          ) : mode === "text" ? (
             <>
               <label>
-                Título {mode === "file" && "(opcional)"}
-                <input
-                  name="title"
-                  maxLength={200}
-                  required={mode === "text"}
+                Título
+                <input name="title" maxLength={200} required />
+              </label>
+              <label>
+                Texto original
+                <textarea
+                  name="text"
+                  rows={7}
+                  minLength={20}
+                  maxLength={maxReadingCharacters}
+                  required
                 />
               </label>
-              {mode === "text" ? (
-                <label>
-                  Texto original
-                  <textarea
-                    name="text"
-                    rows={7}
-                    minLength={20}
-                    maxLength={maxReadingCharacters}
-                    required
-                  />
-                </label>
-              ) : (
-                <label>
-                  EPUB, PDF con texto, DOCX o TXT
-                  <input
-                    name="file"
-                    type="file"
-                    accept=".epub,.pdf,.docx,.txt"
-                    required
-                  />
-                  <small>Hasta 8 MB.</small>
-                </label>
-              )}
             </>
+          ) : (
+            <>
+              <ReadingFilePicker
+                disabled={busy}
+                onSelectionChange={() => {
+                  setDuplicate(undefined);
+                  setError("");
+                }}
+              />
+              <details className="reader-import-title">
+                <summary>Cambiar título</summary>
+                <label>
+                  Título opcional
+                  <input name="title" maxLength={200} />
+                </label>
+              </details>
+            </>
+          )}
+          {duplicate && (
+            <p role="status">Este archivo ya está en tus lecturas.</p>
           )}
           {error && (
             <p className="alert" role="alert">
@@ -398,13 +445,39 @@ export function ReadingWorkspace({
             </p>
           )}
           <div className="learning-actions">
-            <button className="primary" disabled={busy}>
-              {busy ? "Importando…" : "Abrir en el lector"}
-            </button>
+            {duplicate ? (
+              <>
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={busy}
+                  onClick={() => open(duplicate)}
+                >
+                  Abrir lectura existente
+                </button>
+                <button
+                  type="submit"
+                  className="secondary"
+                  value="copy"
+                  disabled={busy}
+                >
+                  {busy ? "Importando…" : "Importar copia"}
+                </button>
+              </>
+            ) : (
+              <button className="primary" disabled={busy}>
+                {busy ? "Importando…" : "Abrir en el lector"}
+              </button>
+            )}
+            {busy && <progress aria-label="Importando lectura" />}
             <button
               type="button"
               className="secondary"
-              onClick={() => setImporting(false)}
+              disabled={busy}
+              onClick={() => {
+                setDuplicate(undefined);
+                setImporting(false);
+              }}
             >
               Cerrar
             </button>
@@ -578,6 +651,10 @@ function ReadingPage({
     .reduce((sum, c) => sum + c.count, 0);
   const total = reading.chapters.reduce((sum, c) => sum + c.count, 0);
   const paragraphs = reading.chapter!.paragraphs;
+  const chapterProgress = Math.max(
+    0,
+    Math.min(1, (progress * total - before) / Math.max(1, paragraphs.length)),
+  );
   const savedCount = saved.length;
   const linkedDeck = reading.linkedDecks.find((deck) => deck.id === target);
   const targetName =
@@ -754,6 +831,11 @@ function ReadingPage({
       `[data-paragraph="${initial}"]`,
     );
     const raf = requestAnimationFrame(() => {
+      if (reading.position.chapter !== chapter) {
+        const fraction = (before + initial) / Math.max(1, total);
+        setProgress(fraction);
+        savePosition(initial, initialOffset, fraction);
+      }
       if (!initial && !initialOffset && !passage) return;
       const token = initialOffset
         ? [
@@ -806,6 +888,9 @@ function ReadingPage({
           Math.abs(current - number) >= 5 ? number : current,
         );
       }
+      savePosition(number, offset, fraction);
+    }
+    function savePosition(number: number, offset: number, fraction: number) {
       const key = `${number}:${offset}:${fraction}`;
       if (previous === key) return;
       previous = key;
@@ -1194,8 +1279,22 @@ function ReadingPage({
           </button>
         </div>
         <div className="reader-progress">
-          <progress max={1} value={progress} aria-label="Progreso de lectura" />
-          <span>{Math.round(progress * 100)} %</span>
+          <progress
+            max={1}
+            value={progress}
+            aria-label={
+              reading.chapters.length > 1
+                ? "Progreso del libro"
+                : "Progreso de lectura"
+            }
+          />
+          <span>
+            {Math.round(progress * 100)} %
+            {reading.chapters.length > 1 ? " del libro" : ""}
+          </span>
+          {reading.chapters.length > 1 && (
+            <span>{Math.round(chapterProgress * 100)} % del capítulo</span>
+          )}
         </div>
         {settings.upcomingTranslations &&
           translated &&
@@ -1236,24 +1335,18 @@ function ReadingPage({
               <option value={2}>Amplio</option>
             </select>
           </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={settings.highlights}
-              onChange={(e) => setting("highlights", e.target.checked)}
-            />{" "}
+          <LearningSwitch
+            checked={settings.highlights}
+            onChange={(enabled) => setting("highlights", enabled)}
+          >
             Resaltar vocabulario
-          </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={settings.upcomingTranslations}
-              onChange={(e) =>
-                setting("upcomingTranslations", e.target.checked)
-              }
-            />{" "}
+          </LearningSwitch>
+          <LearningSwitch
+            checked={settings.upcomingTranslations}
+            onChange={(enabled) => setting("upcomingTranslations", enabled)}
+          >
             Preparar traducciones mientras leo
-          </label>
+          </LearningSwitch>
         </section>
       )}
       <div className="reader-layout">
@@ -1332,7 +1425,7 @@ function ReadingPage({
           )}
           {reading.chapters.length > 1 && (
             <label className="reader-chapter-select">
-              Capítulo{" "}
+              Índice{" "}
               <select
                 value={chapter}
                 onChange={(e) => {
@@ -1467,37 +1560,21 @@ function ReadingPage({
               {decks.some((deck) => deck.stage === "completed") && (
                 <details>
                   <summary>Elegir otro destino</summary>
-                  <div className="word-destinations">
-                    <button
-                      type="button"
-                      className="secondary compact"
-                      onClick={() => setTarget("new")}
-                      aria-pressed={target === "new"}
-                    >
-                      Crear otro mazo
-                    </button>
-                    {[...decks.filter((deck) => deck.stage === "completed")]
-                      .sort(
-                        (a, b) =>
-                          Number(
-                            reading.linkedDecks.some((d) => d.id === b.id),
-                          ) -
-                          Number(
-                            reading.linkedDecks.some((d) => d.id === a.id),
-                          ),
-                      )
-                      .map((deck) => (
-                        <button
-                          key={deck.id}
-                          type="button"
-                          className="secondary compact"
-                          onClick={() => setTarget(deck.id)}
-                          aria-pressed={target === deck.id}
-                        >
-                          {deck.title}
-                        </button>
-                      ))}
-                  </div>
+                  <DeckSelect
+                    label="Destino"
+                    decks={[...decks].sort(
+                      (a, b) =>
+                        Number(
+                          reading.linkedDecks.some((deck) => deck.id === b.id),
+                        ) -
+                        Number(
+                          reading.linkedDecks.some((deck) => deck.id === a.id),
+                        ),
+                    )}
+                    empty="Crear otro mazo"
+                    value={target === "new" ? "" : target}
+                    onChange={(id) => setTarget(id || "new")}
+                  />
                 </details>
               )}
               {target && target !== "new" && !pendingWords.length ? (

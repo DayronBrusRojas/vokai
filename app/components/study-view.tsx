@@ -765,11 +765,6 @@ export function StudyView({
               />
             </div>
           )}
-          {!reveal && (
-            <p className="flashcard-hint">
-              Toca la tarjeta para revelar el significado
-            </p>
-          )}
 
           {reveal && (
             <div className="flashcard-context">

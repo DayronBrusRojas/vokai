@@ -141,17 +141,6 @@
     serif;
 }
 
-.create-review-option {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-}
-
-.create-review-option input {
-  width: auto;
-  accent-color: var(--brand);
-}
-
 .generation-details {
   margin-block: 1rem;
 }
