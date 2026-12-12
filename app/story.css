@@ -162,9 +162,6 @@
   letter-spacing: 0.13em;
   text-transform: uppercase;
 }
-.story-overline span {
-  color: var(--red-story);
-}
 .story-link {
   width: fit-content;
   min-height: 26px;
@@ -339,9 +336,6 @@
   background: #17403b;
   color: #fff0cf;
 }
-.cover-colophon p {
-  font: italic 500 1.4rem/1 var(--book-serif);
-}
 .cover-colophon a {
   color: inherit;
   font: 500 0.67rem/1.3 var(--book-mono);
@@ -443,11 +437,6 @@
 .lookup-note blockquote {
   font-size: clamp(2.45rem, 4.5vw, 5.65rem);
 }
-.lookup-guide {
-  margin-top: 11px !important;
-  max-width: 44ch;
-  font-size: 0.81rem;
-}
 .story-word {
   position: relative;
   padding: 0 0.025em 0.035em;
@@ -484,9 +473,6 @@
 .story-definition strong {
   font: 600 1.6rem/1 var(--book-serif);
   color: var(--red-story);
-}
-.story-definition p {
-  font-size: 0.82rem;
 }
 
 .story-study {
@@ -630,11 +616,6 @@
   font: 500 italic 1em/0.9 var(--book-serif);
   letter-spacing: -0.08em;
 }
-.deck-note > p:not(.story-overline) {
-  max-width: 43ch;
-  margin-block: 11px 15px;
-  font-size: 0.88rem;
-}
 .deck-spread {
   --fan: 1;
   position: relative;
@@ -737,11 +718,6 @@
   font: italic 600 clamp(3.4rem, 8vw, 9rem)/0.81 var(--book-serif);
   letter-spacing: -0.075em;
   margin-block: 12px 8px;
-}
-.review-note > p:last-child {
-  font-size: 0.84rem;
-  margin: 0 auto 17px;
-  text-wrap: balance;
 }
 .review-book {
   display: grid;
@@ -1255,10 +1231,7 @@
     border: 0;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-  }
-  .cover-colophon p {
-    font-size: 1.18rem;
+    justify-content: flex-end;
   }
   .cover-colophon a {
     font-size: 0.62rem;
@@ -1352,9 +1325,6 @@
   .lookup-note blockquote {
     font-size: clamp(2.4rem, 10vw, 3.7rem);
   }
-  .lookup-guide {
-    font-size: 0.76rem;
-  }
   .story-definition {
     padding-top: 9px;
     gap: 7px;
@@ -1404,9 +1374,6 @@
   .deck-note h2 {
     font-size: clamp(3.1rem, 12vw, 6.2rem);
   }
-  .deck-note > p:not(.story-overline) {
-    font-size: 0.82rem;
-  }
   .deck-spread {
     min-height: clamp(220px, 67vw, 340px);
   }
@@ -1438,9 +1405,6 @@
   }
   .review-note h2 {
     font-size: clamp(3rem, 13vw, 5rem);
-  }
-  .review-note > p:last-child {
-    font-size: 0.78rem;
   }
   .review-book {
     width: min(100%, 475px);

@@ -307,10 +307,6 @@ export function VokaiStory({ urlEnabled }: { urlEnabled: boolean }) {
                 sizes={`calc(${fullSceneSizes} * 1.15)`}
               />
               <div className="cover-plate">
-                <p className="story-overline">
-                  <span aria-hidden="true">✷</span> Inglés a partir de tus
-                  lecturas
-                </p>
                 <h1 id="story-heading">
                   Cada historia
                   <br />
@@ -318,13 +314,11 @@ export function VokaiStory({ urlEnabled }: { urlEnabled: boolean }) {
                 </h1>
                 <p className="cover-subtitle">Cada palabra, una puerta.</p>
                 <p className="cover-lede">
-                  Convierte tus lecturas favoritas en vocabulario que puedas
-                  comprender, escuchar y recordar.
+                  Aprende inglés con tus lecturas favoritas.
                 </p>
                 <ImportOptions enabled={urlEnabled} />
               </div>
               <div className="cover-colophon">
-                <p>El pasaje inundado</p>
                 <a href="#mundos" onClick={(event) => move("mundos", event)}>
                   Leer el fragmento <span aria-hidden="true">↓</span>
                 </a>
@@ -359,11 +353,8 @@ export function VokaiStory({ urlEnabled }: { urlEnabled: boolean }) {
                 />
               </div>
               <div className="arrival-note">
-                <p className="story-overline">
-                  <span aria-hidden="true">02</span> El pasaje inundado
-                </p>
-                <h2 id="arrival-title" className="visually-hidden">
-                  Entra en la historia
+                <h2 id="arrival-title" className="story-overline">
+                  El pasaje inundado
                 </h2>
                 <blockquote lang="en">{storyAudio.passage}</blockquote>
                 <div className="arrival-actions">
@@ -397,9 +388,6 @@ export function VokaiStory({ urlEnabled }: { urlEnabled: boolean }) {
                 sizes="(max-width: 680px) 90vw, 820px"
               />
               <div className="lookup-note">
-                <p className="story-overline">
-                  <span aria-hidden="true">03</span> Lee en contexto
-                </p>
                 <h2 id="lookup-title" className="visually-hidden">
                   Descubre una palabra
                 </h2>
@@ -418,19 +406,12 @@ export function VokaiStory({ urlEnabled }: { urlEnabled: boolean }) {
                   </button>
                   {sentenceEnd}
                 </blockquote>
-                <p className="lookup-guide">
-                  Toca la palabra subrayada para ver qué significa en esta
-                  frase.
-                </p>
                 <div
                   className="story-definition"
                   id="story-definition"
                   hidden={!lookup}
                 >
-                  <div>
-                    <strong>Farol</strong>
-                    <p>Aquí, una lámpara portátil con un asa.</p>
-                  </div>
+                  <strong>Farol</strong>
                   <button
                     type="button"
                     className="story-action"
@@ -456,10 +437,7 @@ export function VokaiStory({ urlEnabled }: { urlEnabled: boolean }) {
               <div className="study-paper" aria-hidden="true" />
               <article className="story-card">
                 <header>
-                  <p className="story-overline">
-                    <span aria-hidden="true">04</span>{" "}
-                    {saved ? "Palabra guardada" : "Tarjeta de ejemplo"}
-                  </p>
+                  {saved && <p className="story-overline">Palabra guardada</p>}
                   <h2
                     className="term-title"
                     id="study-heading"
@@ -524,10 +502,6 @@ export function VokaiStory({ urlEnabled }: { urlEnabled: boolean }) {
                 </div>
               </article>
               <div className="study-note">
-                <p>
-                  El ejemplo y la pronunciación se guardan junto a la frase
-                  original.
-                </p>
                 <a
                   className="story-link"
                   href="#mazo"
@@ -546,19 +520,11 @@ export function VokaiStory({ urlEnabled }: { urlEnabled: boolean }) {
               aria-labelledby="deck-heading"
             >
               <div className="deck-note">
-                <p className="story-overline">
-                  <span aria-hidden="true">05</span> De una palabra a muchas
-                </p>
                 <h2 id="deck-heading">
                   Una lectura.
                   <br />
                   <em>Un mazo.</em>
                 </h2>
-                <p>
-                  Trae un enlace, PDF, EPUB, DOCX, TXT o pasaje. Un agente
-                  selecciona vocabulario en contexto y prepara el material de
-                  estudio.
-                </p>
                 <Link className="story-action" href="/aprender?modo=mazo">
                   Crear un mazo <span aria-hidden="true">↗</span>
                 </Link>
@@ -595,18 +561,11 @@ export function VokaiStory({ urlEnabled }: { urlEnabled: boolean }) {
               aria-labelledby="review-heading"
             >
               <div className="review-note">
-                <p className="story-overline">
-                  <span aria-hidden="true">06</span> Repetición espaciada
-                </p>
+                <p className="story-overline">Repaso de ejemplo</p>
                 <h2 id="review-heading">¿Te acuerdas?</h2>
-                <p>
-                  Califica cuánto recordaste. Vokai programa el próximo repaso
-                  según tu respuesta.
-                </p>
               </div>
               <div className="review-book">
                 <div className="review-question">
-                  <p className="story-overline">Repaso de ejemplo</p>
                   <p className="review-word" lang="en">
                     lantern
                   </p>
@@ -652,7 +611,7 @@ export function VokaiStory({ urlEnabled }: { urlEnabled: boolean }) {
                   </div>
                 </div>
                 <div className="review-calendar">
-                  <p className="story-overline">Registro de esta semana</p>
+                  <p className="story-overline">Esta semana</p>
                   <ol aria-label="Actividad del ejemplo">
                     {weekdays.map((day, i) => (
                       <li
@@ -673,7 +632,7 @@ export function VokaiStory({ urlEnabled }: { urlEnabled: boolean }) {
                   <p className="review-status" aria-live="polite">
                     {review
                       ? `Próximo repaso en ${review.interval === 0 ? "10 minutos" : review.interval === 1 ? "1 día" : `${review.interval} días`}.`
-                      : "Aún no hay repasos en este ejemplo."}
+                      : ""}
                   </p>
                   {review && (
                     <button
@@ -702,9 +661,6 @@ export function VokaiStory({ urlEnabled }: { urlEnabled: boolean }) {
                 sizes={fullSceneSizes}
               />
               <div className="story-next-copy">
-                <p className="story-overline">
-                  <span aria-hidden="true">✷</span> Abre tu próxima historia
-                </p>
                 <h2 id="next-heading">
                   ¿Qué quieres
                   <br />
