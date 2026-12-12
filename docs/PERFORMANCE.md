@@ -153,3 +153,18 @@ El worker arrancó con la misma configuración local y el piloto de Antigravity 
 Chromium comprobó 320, 390, 820, 1440 y 1920 px. La demo conservó el texto original al pasar de la consulta a la tarjeta y actualizó el calendario con el intervalo de un día para **Bien**. Se probó la URL de inicio hasta el campo precargado, el acceso al lector, la pausa y el modo de movimiento reducido. Producción sirvió la portada estática y devolvió HTTP 404 para las cubiertas privadas.
 
 En un recorrido automatizado local sobre el build de producción a 1440 × 900, el percentil 95 entre fotogramas fue de 21,1 ms en una muestra de 351 intervalos. Al tomar la muestra inicial había tres solicitudes de imagen con 172.764 bytes transferidos. El movimiento de los dos planos del hero se verificó durante el desplazamiento por sus distintas traslaciones. Estas medidas corresponden al equipo y la ejecución de validación.
+
+## Phase 7 · Validación del estudio y el lector
+
+La prueba de Chromium importó un texto original en un espacio aislado. Usó fichas lingüísticas controladas para probar el flujo con un conjunto reproducible y sin gastar cuota en cada repetición. La API, la preparación del mazo, el worker, Kokoro y las escrituras de PostgreSQL fueron los servicios locales de Vokai.
+
+| Prueba | Resultado |
+| --- | --- |
+| Audio | La primera palabra sonó al entrar. Al revelar se reprodujeron palabra, oración y ejemplo. En la última pasada las pausas observadas entre `ended` y `playing` fueron de 402 y 403 ms con el ajuste de 400 ms. Cambiar de tarjeta interrumpió la secuencia. |
+| Persistencia | PostgreSQL registró las cuatro valoraciones. Los intervalos observados fueron 10 minutos, 1 día, 1 día y 3 días. El mazo pasó de tres a cuatro tarjetas conservando los tres IDs, sus audios y sus repasos. |
+| Sentidos | `charge` y `charged` como cobrar ocuparon una sola tarjeta. Cargar una batería y acusación conservaron tarjetas independientes. Marcar un sentido como conocido dejó los demás intactos. |
+| Concurrencia | Cuatro guardados simultáneos conservaron la corrección del significado. Cuatro intentos simultáneos de añadir el sentido existente devolvieron el estado de pertenencia y dejaron las tarjetas intactas. |
+| Preferencias | Se reprodujo la muestra de Emma. Voz, velocidad de 0,8×, pausa de 500 ms y reproducción automática desactivada sobrevivieron a la recarga. |
+| Diseño | Ajustes, lector, consulta, anverso, reverso y valoraciones se comprobaron a 320, 390, 768, 1024, 1440 y 1920 px. Se comprobó el movimiento reducido y una expresión larga con ejemplo extenso y sin imagen. |
+
+La migración 017 quedó registrada en PostgreSQL. El piloto autorizado de Antigravity verificó su sesión y resolvió `bank` como orilla del río en una prueba independiente con un pasaje original. La grabación de pantalla usa la pista WAV de Kokoro sincronizada con los eventos registrados por el navegador. Las capturas y grabaciones se guardan fuera de Git.

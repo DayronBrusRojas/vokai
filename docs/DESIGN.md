@@ -114,3 +114,11 @@ Las cinco ilustraciones se generaron para Vokai con ImageGen. Los originales PNG
 | `lantern.webp` | 1024 × 1536 PNG, alfa | 520 × 780, alfa | Farol aislado para la tarjeta y el mazo. |
 
 Las indicaciones de generación pidieron novela gráfica adulta, tinta azul petróleo, líneas de grabado finas, aguadas aguamarina, piedra marfil, ocre y bermellón. Mara conserva el pelo negro corto, la piel morena, la bufanda roja y el abrigo marfil. El farol hexagonal de latón y vidrio ámbar enlaza las escenas. Cada panel se pidió como una ilustración independiente con su punto de vista y sin letras ni firmas. La lámina ancha alcanza 1536 píxeles nativos. El vídeo a 1920 × 1080 mide la interfaz completa, con la ilustración encuadrada según la escena.
+
+## Phase 7 · Estudio cotidiano
+
+Se conserva el papel editorial de Vokai. Las superficies de aprendizaje usan marfil, tinta verde y terracota para la acción principal. Los controles comparten bordes cálidos, radios discretos, foco visible, radio nativo con presentación de lista o segmento y switches con etiqueta persistente. Se conservan los controles nativos de capítulos y formularios que requieren listas largas, entrada de texto o selección de archivos. El selector de voces muestra acento, muestra reproducible y selección independiente.
+
+El anverso presenta la palabra, IPA y reproducción. La superficie de la tarjeta, **Mostrar respuesta** y Espacio revelan el contenido. La pista contextual se activa en Preferencias. El reverso reúne significado e imagen disponible, después separa la cita y el ejemplo por su origen, con traducciones visibles y metadatos lingüísticos desplegables. Las cuatro valoraciones usan el mismo peso visual y presentan el intervalo calculado del planificador. La sesión conserva una indicación de avance y vuelve al mazo o a la lectura vinculada.
+
+En el lector, la consulta es un panel situado al lado del texto ancho y un panel inferior en móvil. Se cierra con Escape o un clic fuera. El vocabulario ofrece filtros de estado, cita, corrección y acceso a la aparición. El estado de lectura se deriva de sus selecciones, los mazos vinculados y los repasos guardados. Los créditos textuales se agrupan en los datos de la lectura y los detalles del mazo. Los créditos de una imagen conservan su vínculo en la tarjeta.
