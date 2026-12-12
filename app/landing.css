@@ -305,7 +305,13 @@
   animation: drift-right 21s ease-in-out infinite alternate;
 }
 .hero-rooftops [data-private] img {
-  --focus: 30% 60%;
+  --focus: 30% 91%;
+}
+.hero-rooftops [data-private] {
+  mask-image: linear-gradient(180deg, transparent 0%, #000 30%);
+}
+.hero-depths [data-private] {
+  mask-image: linear-gradient(180deg, #000 82%, transparent 100%);
 }
 .hero-depths [data-private] img {
   --focus: 63% 47%;
@@ -672,6 +678,10 @@
   color: var(--world-accent);
   font: 500 italic clamp(1.8rem, 3vw, 3.2rem)/1 var(--serif);
   margin-block: 10px 3px;
+  overflow-wrap: anywhere;
+}
+.landing-worlds[data-world="historia"] .world-ticket strong {
+  font-size: clamp(1.6rem, 2.3vw, 2.05rem);
 }
 .world-ticket > span,
 .world-ticket q {
@@ -1296,7 +1306,7 @@
     --focus: 47% 50%;
   }
   .hero-rooftops [data-private] img {
-    --focus: 42% 58%;
+    --focus: 42% 80%;
   }
   .hero-depths [data-private] img {
     --focus: 62% 43%;
