@@ -6,12 +6,12 @@ export const storyBeats = [
   { id: "descubre", label: "Descubre", at: 0.29, land: 0.375 },
   { id: "aprende", label: "La tarjeta", at: 0.47, land: 0.55 },
   { id: "mazo", label: "El mazo", at: 0.635, land: 0.71 },
-  { id: "recuerda", label: "Recuerda", at: 0.784, land: 0.851 },
+  { id: "recuerda", label: "Recuerda", at: 0.784, land: 0.866 },
   { id: "siguiente", label: "Tu lectura", at: 0.916, land: 0.997 },
 ] as const;
 
 export type BeatId = (typeof storyBeats)[number]["id"];
-type FocusRequest = { id: BeatId; form?: boolean };
+export type FocusRequest = { id: BeatId; form?: boolean; instant?: boolean };
 
 const edges = {
   open: [0.075, 0.17],
@@ -21,6 +21,7 @@ const edges = {
   enlarge: [0.257, 0.355],
   followWord: [0.417, 0.525],
   deal: [0.596, 0.736],
+  passCard: [0.599, 0.696],
   turn: [0.747, 0.866],
   enterLight: [0.873, 0.974],
 } as const;
@@ -76,8 +77,8 @@ export function useStoryMotion(
   root: RefObject<HTMLDivElement | null>,
   stage: RefObject<HTMLDivElement | null>,
   paused: boolean,
-  copy: string,
   focusRequest: RefObject<FocusRequest | null>,
+  onChapterChange: () => void,
 ) {
   const setMode = useRef<((paused: boolean) => void) | null>(null);
 
@@ -94,13 +95,13 @@ export function useStoryMotion(
         .closest(".vokai-story")
         ?.querySelectorAll<HTMLAnchorElement>("[data-index]") ?? [],
     );
+    const bar = indexLinks[0]?.closest<HTMLElement>(".story-bar");
     const source = scene.querySelector<HTMLElement>("[data-source-word]");
     const target = scene.querySelector<HTMLElement>("[data-card-word]");
-    const targetArt = scene.querySelector<HTMLElement>(
-      ".story-card .card-object",
-    );
-    const typing = scene.querySelector<HTMLElement>("[data-typed]");
-    if (!source || !target || !targetArt || !typing) return;
+    const card = scene.querySelector<HTMLElement>(".story-card");
+    const spread = scene.querySelector<HTMLElement>(".deck-spread");
+    const deckCard = scene.querySelector<HTMLElement>(".deck-leaf-main");
+    if (!source || !target || !card || !spread || !deckCard) return;
     const viewport = matchMedia("(max-width: 680px)");
     let isVisible = true;
     let isPaused = false;
@@ -111,18 +112,20 @@ export function useStoryMotion(
     let destination = 0;
     let frame = 0;
     let lastTime = 0;
-    let letters = -1;
     let track = { start: 0, length: 1 };
     let from = [0, 0];
     let to = [0, 0];
-    let fromArt = [0, 0];
-    let toArt = [0, 0];
+    let wordFromSize = 0;
+    let wordToSize = 0;
+    let cardFrom = [0, 0, 0, 0];
+    let cardTo = [0, 0, 0, 0];
     const lastShow: number[] = [];
     const lastArrival: number[] = [];
 
     function active(index: number) {
       if (index === current) return;
       const previous = panels[current];
+      if (previous) onChapterChange();
       const shiftFocus = live && previous?.contains(document.activeElement);
       current = index;
       for (const [i, panel] of panels.entries())
@@ -132,18 +135,27 @@ export function useStoryMotion(
         else link.removeAttribute("aria-current");
       }
       if (scene) scene.dataset.current = storyBeats[index]?.id ?? "inicio";
+      if (!live)
+        bar?.style.setProperty(
+          "--progress",
+          String(index / (panels.length - 1)),
+        );
       if (shiftFocus && !focusRequest.current)
         indexLinks[index]?.focus({ preventScroll: true });
     }
 
     function paint(p: number) {
-      if (!scene || !typing) return;
+      if (!scene) return;
       const swim = ease(edges.swim, p);
       const morph = ease(edges.enlarge, p);
       const word = ease(edges.followWord, p);
       const portal = ease(edges.enterLight, p);
-      const followMidpoint = Math.sin(word * Math.PI);
+      const handoff = ease(edges.passCard, p);
+      const wordLift = Math.sin(word * Math.PI);
+      const cardLift = Math.sin(handoff * Math.PI);
       const mobile = viewport.matches;
+      if (p > 0.045) scene.setAttribute("data-load-details", "");
+      if (p > 0.74) scene.setAttribute("data-load-exit", "");
       const values = {
         progress: p,
         open: ease(edges.open, p),
@@ -152,23 +164,33 @@ export function useStoryMotion(
         object: ease(edges.object, p),
         morph,
         word,
+        handoff,
+        "word-flight": word > 0 && word < 1 ? 1 : 0,
+        "card-flight": handoff > 0 && handoff < 1 ? 1 : 0,
         deal: ease(edges.deal, p),
         turn: ease(edges.turn, p),
         portal,
         "city-x": mix(0, mobile ? -7 : -4, swim) + "%",
-        "city-y": mix(0, -9, swim) + "%",
+        "city-y": mix(0, -6, swim) + "%",
         "city-s": mix(1, 1.15, swim),
         "word-x": mix(from[0], to[0], word) + "px",
         "word-y":
-          mix(from[1], to[1], word) -
-          followMidpoint * (mobile ? 30 : 80) +
+          mix(from[1], to[1], word) - wordLift * (mobile ? 24 : 56) + "px",
+        "word-lift": wordLift,
+        "word-size": mix(wordFromSize, wordToSize, word) + "px",
+        "card-x": mix(cardFrom[0], cardTo[0], handoff) + "px",
+        "card-y":
+          mix(cardFrom[1], cardTo[1], handoff) -
+          cardLift * (mobile ? 16 : 40) +
           "px",
-        "word-mid": followMidpoint,
-        "word-s": mix(0.74, 1.18, word),
-        "object-x": mix(fromArt[0], toArt[0], word) + "px",
-        "object-y": mix(fromArt[1], toArt[1], word) + "px",
-        "object-s": mix(1.7, 0.85, word),
+        "card-w": mix(cardFrom[2], cardTo[2], handoff) + "px",
+        "card-h": mix(cardFrom[3], cardTo[3], handoff) + "px",
+        "card-turn": handoff * 5 + "deg",
+        "art-exit": ease([0.436, 0.565], p),
       };
+      bar?.style.setProperty("--progress", String(p));
+      scene.toggleAttribute("data-word-flight", values["word-flight"] === 1);
+      scene.toggleAttribute("data-card-flight", values["card-flight"] === 1);
       for (const [key, value] of Object.entries(values)) {
         scene.style.setProperty(
           "--" + key,
@@ -178,10 +200,19 @@ export function useStoryMotion(
       for (const [index, panel] of panels.entries()) {
         if (index === storyBeats.length - 1) continue;
         const entrance = storyBeats[index].at;
-        const exit = storyBeats[index + 1].at;
+        const next = storyBeats[index + 1];
+        const exit = next.id === "recuerda" ? edges.turn[1] : next.at;
+        // Close the cover before the first caption enters the same space.
         const enter =
-          index === 0 ? 1 : ease([entrance - 0.034, entrance + 0.032], p);
-        const show = enter * (1 - ease([exit - 0.035, exit + 0.036], p));
+          index === 0
+            ? 1
+            : ease(
+                [index === 1 ? entrance : entrance - 0.034, entrance + 0.032],
+                p,
+              );
+        const show =
+          enter *
+          (1 - ease([exit - 0.035, index === 0 ? exit : exit + 0.036], p));
         if (lastShow[index] !== show) {
           lastShow[index] = show;
           panel.toggleAttribute("data-visible", show > 0.001);
@@ -191,11 +222,6 @@ export function useStoryMotion(
           lastArrival[index] = enter;
           panel.style.setProperty("--arrive", String(enter));
         }
-      }
-      const count = Math.round(copy.length * ease([0.145, 0.247], p));
-      if (count !== letters) {
-        typing.textContent = copy.slice(0, count);
-        letters = count;
       }
       const index = beatAt(p);
       active(index);
@@ -226,7 +252,9 @@ export function useStoryMotion(
       }
       const dt = Math.min(48, time - (lastTime || time - 16.7));
       lastTime = time;
-      position = mix(position, destination, 1 - Math.exp(-dt / 57));
+      position = focusRequest.current?.instant
+        ? destination
+        : mix(position, destination, 1 - Math.exp(-dt / 57));
       if (Math.abs(position - destination) < 0.00036) position = destination;
       paint(position);
       if (position !== destination) schedule();
@@ -244,7 +272,9 @@ export function useStoryMotion(
         !scene ||
         !source ||
         !target ||
-        !targetArt ||
+        !card ||
+        !spread ||
+        !deckCard ||
         !live ||
         disposed
       )
@@ -252,17 +282,24 @@ export function useStoryMotion(
       track = tracks(shell, scene);
       from = point(source, scene);
       to = point(target, scene);
-      fromArt = viewport.matches
-        ? [scene.clientWidth * 0.52, scene.clientHeight * 0.45]
-        : [scene.clientWidth * 0.53, scene.clientHeight * 0.61];
-      toArt = point(targetArt, scene);
+      wordFromSize = parseFloat(getComputedStyle(source).fontSize);
+      wordToSize = parseFloat(getComputedStyle(target).fontSize);
+      cardFrom = [...point(card, scene), card.offsetWidth, card.offsetHeight];
+      const [spreadX, spreadY] = point(spread, scene);
+      const deckStyle = getComputedStyle(deckCard);
+      cardTo = [
+        spreadX + parseFloat(deckStyle.getPropertyValue("--dx")),
+        spreadY + parseFloat(deckStyle.getPropertyValue("--dy")),
+        deckCard.offsetWidth,
+        deckCard.offsetHeight,
+      ];
       readPosition();
       schedule();
     }
 
     function mode() {
-      if (!scene || !shell || !typing) return;
-      const enoughRoom = innerHeight >= (viewport.matches ? 650 : 590);
+      if (!scene || !shell) return;
+      const enoughRoom = innerHeight >= (viewport.matches ? 750 : 640);
       const next = !isPaused && !reduced.matches && enoughRoom;
       if (next === live) {
         measure();
@@ -277,9 +314,6 @@ export function useStoryMotion(
       shell.toggleAttribute("data-live", live);
       if (live) {
         measure();
-      } else {
-        typing.textContent = copy;
-        letters = -1;
       }
       if (was) jumpToBeat(was.id, shell, scene, false);
       readPosition();
@@ -329,7 +363,9 @@ export function useStoryMotion(
     }
 
     function syncHash() {
-      const beat = storyBeats.find((b) => "#" + b.id === location.hash);
+      const beat = storyBeats.find(
+        (b) => "#" + b.id === (location.hash || "#inicio"),
+      );
       if (beat && shell && scene) jumpToBeat(beat.id, shell, scene, false);
     }
 
@@ -338,12 +374,13 @@ export function useStoryMotion(
       mode();
     };
     mode();
-    syncHash();
+    if (location.hash) syncHash();
     window.addEventListener("scroll", scroll, { passive: true });
     window.addEventListener("wheel", cancelFocus, { passive: true });
     window.addEventListener("touchstart", cancelFocus, { passive: true });
     window.addEventListener("resize", mode);
     window.addEventListener("hashchange", syncHash);
+    window.addEventListener("popstate", syncHash);
     reduced.addEventListener("change", mode);
     document.addEventListener("visibilitychange", visibility);
     void document.fonts.ready.then(measure);
@@ -358,10 +395,11 @@ export function useStoryMotion(
       window.removeEventListener("touchstart", cancelFocus);
       window.removeEventListener("resize", mode);
       window.removeEventListener("hashchange", syncHash);
+      window.removeEventListener("popstate", syncHash);
       reduced.removeEventListener("change", mode);
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, [root, stage, copy, focusRequest]);
+  }, [root, stage, focusRequest, onChapterChange]);
   useEffect(() => setMode.current?.(paused), [paused]);
 }
 

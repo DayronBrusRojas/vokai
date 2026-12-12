@@ -36,6 +36,8 @@ Phase 6 adds a public landing page and a personal learning home. Learners can su
 
 Phase 6.1 uses overlapping covers, illustrated reading genres and a self-contained passage-to-review demonstration. Founder-provided covers remain in the loopback development preview. The public edition uses credited, redistributable material. The study image pipeline remains independent of the landing and prefers licensed retrieval for strongly confirmed physical senses. [Editorial design](docs/DESIGN.md#phase-61--biblioteca-de-mundos) · [Visual routing check](docs/MULTIMEDIA.md#phase-61--comprobación-de-rutas-visuales)
 
+Phase 6.3 refines the public landing using the existing illustrations. The demo connects reading, word lookup, active recall and review. It serves static Kokoro clips. Replacement illustrations are deferred.
+
 Phase 7 makes the reading, vocabulary and deck relationship explicit. A reading retains a primary deck and may link to other decks. A learner can compile saved senses into a new deck or add pending senses to an existing one. Lookup identity follows lemma, grammar and contextual gloss. Review history stays attached to each card and deck. Study defaults to active recall and plays available clips in sequence when the answer is revealed. [Reader](docs/READER.md) · [Study experience](docs/DESIGN.md#phase-7--estudio-cotidiano)
 
 Phase 7.1 refines the internal workspace controls and reading import. File imports from this version offer existing-workspace deduplication or an explicit copy. The chapter index restores the chosen chapter, and the supported Project Gutenberg HTML structure can be extracted without a language-model call. [Compatibility and verification](docs/READER.md#fase-71--compatibilidad-de-importación)

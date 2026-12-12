@@ -42,6 +42,7 @@ temp/
 /data/local/
 /uploads/
 /generated-media/
+/public/vokai/story/audio/
 /exports/
 
 # Private workspace state
