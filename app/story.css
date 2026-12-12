@@ -915,6 +915,7 @@
 [data-live] .arrival-note {
   width: min(44%, 650px);
   min-width: 330px;
+  opacity: clamp(0, (0.29 - var(--progress, 0)) * 35, 1);
   translate: 0 calc((1 - var(--arrive, 0)) * 44px);
 }
 [data-live] .story-lookup {
@@ -928,6 +929,7 @@
 [data-live] .lookup-note {
   margin: 0;
   width: min(52%, 710px);
+  opacity: clamp(0, (var(--progress, 0) - 0.29) * 35, 1);
 }
 [data-live] [data-source-word]:not(:focus-visible),
 [data-live] [data-card-word],
