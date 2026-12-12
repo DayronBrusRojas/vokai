@@ -54,7 +54,10 @@ export interface RecoveredDocument {
   recoveredWords?: number;
 }
 
-export function parseWebDocument(html: string): RecoveredDocument {
+export function parseWebDocument(
+  html: string,
+  sourceUrl?: string,
+): RecoveredDocument {
   const started = performance.now();
   const { document } = parseHTML(html);
   const mainTitle = normalized(
@@ -65,12 +68,21 @@ export function parseWebDocument(html: string): RecoveredDocument {
       .querySelector(`meta[name="${key}"],meta[property="${key}"]`)
       ?.getAttribute("content")
       ?.trim() || undefined;
+  const gutenberg = Boolean(
+    sourceUrl &&
+    /^https:\/\/(?:www\.)?gutenberg\.org\/cache\/epub\/\d+\//i.test(
+      sourceUrl,
+    ) &&
+    document.querySelector("#pg-header #pg-start-separator") &&
+    document.querySelector("#pg-footer #pg-end-separator"),
+  );
   const result: RecoveredDocument = {
     state: "SUCCESS",
     title: (mainTitle || meta("og:title") || document.title)?.slice(0, 240),
     author: (
       meta("author") ||
       meta("article:author") ||
+      (gutenberg ? meta("dc.creator") : undefined) ||
       document.querySelector("[rel=author]")?.textContent?.trim()
     )?.slice(0, 200),
     translator: meta("translator")?.slice(0, 200),
@@ -130,6 +142,23 @@ export function parseWebDocument(html: string): RecoveredDocument {
   for (const breakNode of document.querySelectorAll("br")) {
     breakNode.replaceWith(document.createTextNode(" "));
   }
+  const bookChapters = gutenberg
+    ? [...document.querySelectorAll("body > .chapter")].filter(
+        (chapter) => chapter.querySelector("h2") && chapter.querySelector("p"),
+      )
+    : [];
+  const bookBlocks =
+    bookChapters.length >= 2
+      ? bookChapters.flatMap((chapter) =>
+          [...chapter.querySelectorAll(prose)].filter(
+            (node) =>
+              !node.parentElement?.closest("p,pre,h1,h2,h3,h4") &&
+              (!node.matches("blockquote") ||
+                !node.querySelector("p,blockquote")),
+          ),
+        )
+      : undefined;
+  if (bookBlocks) result.attributions.push("Edición de Project Gutenberg.");
   const semantic = [
     ...document.querySelectorAll(
       "[itemprop=articleBody],article,main,[role=main]",
@@ -197,8 +226,10 @@ export function parseWebDocument(html: string): RecoveredDocument {
     ? candidates.filter((node) => concentrated.contains(node))
     : candidates;
   const nodes =
-    readerBlocks ?? (selected.length >= 2 ? selected : [...fallback]);
-  result.markupNarration = markedReader;
+    readerBlocks ??
+    bookBlocks ??
+    (selected.length >= 2 ? selected : [...fallback]);
+  result.markupNarration = markedReader || Boolean(bookBlocks);
   result.timing.extractionMs = Math.round(performance.now() - started);
   const cleaning = performance.now();
   const seen = new Set<string>();
@@ -358,7 +389,7 @@ export async function recoverWebDocument(
             attributions: [],
             timing: {},
           }
-        : parseWebDocument(text);
+        : parseWebDocument(text, response.url);
     return {
       ...recovered,
       sourceUrl: response.url,

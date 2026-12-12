@@ -6,14 +6,20 @@ import {
   serviceFailure,
 } from "../../../src/http/session";
 import { queueAnalysis } from "../../../src/storage/analysis";
-import { createReading, listReadings } from "../../../src/storage/readings";
+import {
+  createReading,
+  readingExists,
+  listReadings,
+} from "../../../src/storage/readings";
 import {
   maxReadingCharacters,
   maxReadingFileBytes,
+  readingFileFormat,
   readingMetadata,
 } from "../../../src/domain/reading";
 import {
   importReadingFile,
+  readingFileId,
   textChapter,
 } from "../../../src/workflow/reading-files";
 
@@ -56,13 +62,25 @@ export async function POST(request: Request) {
       if (!length) return fail("El archivo debe incluir su tamaño.", 411);
       const data = await request.formData().catch(() => null);
       const file = data?.get("file");
-      if (!(file instanceof File) || file.size > maxReadingFileBytes)
+      if (
+        !(file instanceof File) ||
+        !file.size ||
+        file.size > maxReadingFileBytes
+      )
         return fail("Selecciona un archivo de hasta 8 MB.");
+      const format = readingFileFormat(file.name);
+      if (!format)
+        return fail("Importa un archivo EPUB, PDF, DOCX o TXT.", 422);
+      const bytes = Buffer.from(await file.arrayBuffer());
+      const id =
+        data?.get("copy") === "yes" ? undefined : readingFileId(format, bytes);
+      if (id && (await readingExists(owner, id)))
+        return Response.json({ id, duplicate: true });
       let reading;
       try {
         reading = await importReadingFile(
           file.name,
-          Buffer.from(await file.arrayBuffer()),
+          bytes,
           AbortSignal.any([request.signal, AbortSignal.timeout(30_000)]),
         );
       } catch (error) {
@@ -80,15 +98,15 @@ export async function POST(request: Request) {
         .min(1)
         .max(200)
         .safeParse(data?.get("title"));
+      const saved = await createReading(owner, {
+        ...reading,
+        id,
+        importStartedAt,
+        title: title.success ? title.data : reading.title,
+      });
       return Response.json(
-        {
-          id: await createReading(owner, {
-            ...reading,
-            importStartedAt,
-            title: title.success ? title.data : reading.title,
-          }),
-        },
-        { status: 201 },
+        { id: saved.id, duplicate: !saved.created },
+        { status: saved.created ? 201 : 200 },
       );
     }
     const parsed = source.safeParse(await request.json().catch(() => null));
@@ -101,13 +119,15 @@ export async function POST(request: Request) {
       const chapters = [textChapter(title, text)];
       return Response.json(
         {
-          id: await createReading(owner, {
-            title,
-            importStartedAt,
-            chapters,
-            format: "text",
-            metadata: readingMetadata(chapters),
-          }),
+          id: (
+            await createReading(owner, {
+              title,
+              importStartedAt,
+              chapters,
+              format: "text",
+              metadata: readingMetadata(chapters),
+            })
+          ).id,
         },
         { status: 201 },
       );
@@ -132,13 +152,15 @@ export async function POST(request: Request) {
       return fail("Ya tienes otra importación o un análisis en curso.", 409);
     return Response.json(
       {
-        id: await createReading(owner, {
-          title: url.hostname,
-          importStartedAt,
-          format: "url",
-          sourceUrl: url.href,
-          analysisId,
-        }),
+        id: (
+          await createReading(owner, {
+            title: url.hostname,
+            importStartedAt,
+            format: "url",
+            sourceUrl: url.href,
+            analysisId,
+          })
+        ).id,
       },
       { status: 202 },
     );

@@ -1,9 +1,12 @@
+import { createHash } from "node:crypto";
+import type { Readable } from "node:stream";
 import { extname, posix } from "node:path";
 import { parseHTML, DOMParser } from "linkedom";
 import { fromBuffer, type Entry } from "yauzl";
 import {
   maxReadingCharacters,
   maxReadingFileBytes,
+  readingFileFormat,
   readingMetadata,
   type ReadingChapter,
 } from "../domain/reading.ts";
@@ -27,7 +30,9 @@ const invalidArchive =
 function archiveEntries(
   buffer: Buffer,
   allow: (name: string) => boolean,
+  signal: AbortSignal,
 ): Promise<Map<string, Buffer>> {
+  signal.throwIfAborted();
   return new Promise((resolve, reject) =>
     fromBuffer(
       buffer,
@@ -40,10 +45,15 @@ function archiveEntries(
         }
         const result = new Map<string, Buffer>();
         let total = 0;
+        let active: Readable | undefined;
         function fail() {
+          signal.removeEventListener("abort", fail);
+          active?.destroy();
           zip.close();
           reject(new Error(invalidArchive));
         }
+        if (signal.aborted) return fail();
+        signal.addEventListener("abort", fail, { once: true });
         zip.once("error", fail);
         zip.on("entry", (entry: Entry) => {
           if (!allow(entry.fileName)) {
@@ -64,16 +74,25 @@ function archiveEntries(
               fail();
               return;
             }
+            if (signal.aborted) {
+              stream.destroy();
+              return;
+            }
+            active = stream;
             const chunks: Buffer[] = [];
             stream.on("data", (chunk) => chunks.push(chunk));
             stream.once("error", fail);
             stream.once("end", () => {
+              active = undefined;
               result.set(entry.fileName, Buffer.concat(chunks));
               zip.readEntry();
             });
           });
         });
-        zip.once("end", () => resolve(result));
+        zip.once("end", () => {
+          signal.removeEventListener("abort", fail);
+          resolve(result);
+        });
         zip.readEntry();
       },
     ),
@@ -95,6 +114,17 @@ function epubPath(root: string, href: string) {
   return name;
 }
 
+export function readingFileId(format: string, bytes: Buffer) {
+  const hex = createHash("sha256")
+    .update("vokai:reading-file:v1\0")
+    .update(format)
+    .update("\0")
+    .update(bytes)
+    .digest("hex");
+  const variant = ((parseInt(hex[16], 16) & 3) | 8).toString(16);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
 export async function importReadingFile(
   name: string,
   bytes: Buffer,
@@ -102,23 +132,35 @@ export async function importReadingFile(
 ) {
   if (bytes.length > maxReadingFileBytes)
     throw new Error("El archivo debe pesar como máximo 8 MB.");
-  const ext = extname(name).toLowerCase();
+  const format = readingFileFormat(name);
+  if (!format) throw new Error("Importa un archivo EPUB, PDF, DOCX o TXT.");
+  const ext = extname(name);
   let title =
     posix.basename(name.replaceAll("\\", "/"), ext).slice(0, 200) || "Lectura";
   let author: string | undefined;
   let chapters: ReadingChapter[] = [];
   let incomplete = false;
-  if (ext === ".txt")
-    chapters = [
-      textChapter(
-        title,
-        new TextDecoder("utf-8", { fatal: true }).decode(bytes),
-      ),
-    ];
-  else if (ext === ".docx") {
+  if (format === "txt") {
+    const encoding =
+      bytes[0] === 0xff && bytes[1] === 0xfe
+        ? "utf-16le"
+        : bytes[0] === 0xfe && bytes[1] === 0xff
+          ? "utf-16be"
+          : "utf-8";
+    try {
+      const text = new TextDecoder(encoding, { fatal: true }).decode(bytes);
+      if (text.includes("\0")) throw new Error();
+      chapters = [textChapter(title, text)];
+    } catch {
+      throw new Error(
+        "El archivo TXT debe estar en UTF-8 o UTF-16 con marca de codificación.",
+      );
+    }
+  } else if (format === "docx") {
     const entries = await archiveEntries(
       bytes,
       (name) => name === "word/document.xml" || name === "docProps/core.xml",
+      signal,
     );
     const doc = xml(entries.get("word/document.xml"));
     const metadata = entries.get("docProps/core.xml");
@@ -144,26 +186,25 @@ export async function importReadingFile(
       const style =
         paragraph.getElementsByTagName("w:pStyle")[0]?.getAttribute("w:val") ??
         "";
-      if (
-        /^(Heading1|Title|Ttulo1)$/i.test(style) &&
-        chapter.paragraphs.length
-      ) {
-        chapters.push(chapter);
+      if (/^(Heading1|Title|Ttulo1)$/i.test(style)) {
+        if (chapter.paragraphs.length) chapters.push(chapter);
         chapter = { title: text.slice(0, 200), paragraphs: [] };
       } else chapter.paragraphs.push(text.replace(/\s+/gu, " "));
     }
     if (chapter.paragraphs.length) chapters.push(chapter);
-  } else if (ext === ".epub") {
+  } else if (format === "epub") {
     const entries = await archiveEntries(
       bytes,
       (name) =>
         /\.(?:xml|opf|xhtml|html|htm)$/i.test(name) || name === "mimetype",
+      signal,
     );
-    if (
-      entries.get("mimetype")?.toString() !== "application/epub+zip" ||
-      entries.has("META-INF/encryption.xml")
-    )
+    if (entries.get("mimetype")?.toString() !== "application/epub+zip")
       throw new Error(invalidArchive);
+    if (entries.has("META-INF/encryption.xml"))
+      throw new Error(
+        "El archivo EPUB está protegido. Importa una copia sin DRM.",
+      );
     const root = xml(entries.get("META-INF/container.xml"))
       .getElementsByTagName("rootfile")[0]
       ?.getAttribute("full-path");
@@ -215,7 +256,7 @@ export async function importReadingFile(
       if (paragraphs.length) chapters.push({ title: sectionTitle, paragraphs });
       else incomplete = true;
     }
-  } else if (ext === ".pdf") {
+  } else if (format === "pdf") {
     const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
     const task = getDocument({
       data: Uint8Array.from(bytes),
@@ -240,22 +281,35 @@ export async function importReadingFile(
         signal.throwIfAborted();
         const page = await pdf.getPage(index);
         const content = await page.getTextContent();
-        const text = content.items
-          .flatMap((item) =>
-            "str" in item ? [item.str, item.hasEOL ? "\n" : " "] : [],
-          )
-          .join("")
-          .trim();
+        let text = "";
+        let previous:
+          { y: number; height: number; hasEOL: boolean } | undefined;
+        for (const item of content.items) {
+          if (!("str" in item) || !item.str.trim()) continue;
+          const y = item.transform[5];
+          if (previous) {
+            const gap = Math.abs(y - previous.y);
+            const lineHeight = Math.max(previous.height, item.height, 1);
+            text +=
+              gap > lineHeight * 1.6 ? "\n\n" : previous.hasEOL ? "\n" : " ";
+          }
+          text += item.str;
+          previous = { y, height: item.height, hasEOL: item.hasEOL };
+        }
         if (text) paragraphs.push(...textChapter(title, text).paragraphs);
         else incomplete = true;
         page.cleanup();
       }
       chapters = [{ title, paragraphs }];
+      if (!paragraphs.length)
+        throw new Error(
+          "El documento PDF no contiene texto seleccionable. Aplica OCR y vuelve a importarlo.",
+        );
     } finally {
       signal.removeEventListener("abort", cancel);
       await task.destroy().catch(() => {});
     }
-  } else throw new Error("Importa un archivo EPUB, PDF, DOCX o TXT.");
+  }
   signal.throwIfAborted();
   const size = chapters.reduce(
     (sum, c) => sum + c.paragraphs.reduce((n, p) => n + p.length, 0),
@@ -269,7 +323,7 @@ export async function importReadingFile(
   return {
     title,
     author,
-    format: ext.slice(1),
+    format,
     chapters,
     metadata: readingMetadata(chapters, {
       coverage: incomplete ? "PARTIAL_CONTENT" : "SUCCESS",

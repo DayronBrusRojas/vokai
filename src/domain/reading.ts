@@ -5,6 +5,14 @@ import { citeStudyExcerpt } from "./study-evidence.ts";
 
 export const maxReadingCharacters = 500_000;
 export const maxReadingFileBytes = 8_000_000;
+export const readingFileFormats = ["epub", "pdf", "docx", "txt"] as const;
+
+export function readingFileFormat(name: string) {
+  const ext = name.split(".").at(-1)?.toLowerCase();
+  return name.includes(".")
+    ? readingFileFormats.find((format) => format === ext)
+    : undefined;
+}
 
 export type ReadingChapter = { title: string; paragraphs: string[] };
 export type ReadingMetadata = {

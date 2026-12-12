@@ -118,9 +118,18 @@ function summarize(r: ReadingRow): ReadingSummary {
   };
 }
 
+export async function readingExists(owner: string, id: string) {
+  const result = await database().query(
+    "SELECT 1 FROM vokai_reading WHERE owner_id=$1 AND id=$2",
+    [owner, id],
+  );
+  return result.rowCount === 1;
+}
+
 export async function createReading(
   owner: string,
   input: {
+    id?: string;
     title: string;
     author?: string;
     format: string;
@@ -131,11 +140,11 @@ export async function createReading(
     importStartedAt?: Date;
   },
 ) {
-  const id = input.analysisId ?? randomUUID();
-  await database().query(
+  const id = input.analysisId ?? input.id ?? randomUUID();
+  const result = await database().query(
     `INSERT INTO vokai_reading(owner_id,id,title,author,source_format,source_url,analysis_id,chapters,metadata,import_started_at,import_ready_at)
     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,CASE WHEN $10::timestamptz IS NOT NULL AND $7::uuid IS NULL THEN clock_timestamp() END)
-    ON CONFLICT (owner_id,id) DO NOTHING`,
+    ON CONFLICT (owner_id,id) DO NOTHING RETURNING id`,
     [
       owner,
       id,
@@ -149,7 +158,7 @@ export async function createReading(
       input.importStartedAt ?? null,
     ],
   );
-  return id;
+  return { id, created: result.rowCount === 1 };
 }
 
 async function materialize(owner: string, row: ReadingRow) {
