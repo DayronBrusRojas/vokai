@@ -1,10 +1,11 @@
-"use client";
+﻿"use client";
 
 import {
   useCallback,
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type FormEvent,
   type MouseEvent,
 } from "react";
@@ -21,6 +22,7 @@ import {
 import { preliminaryGloss } from "../../src/domain/reader-lexicon";
 import type { DeckSummary } from "../../src/domain/decks";
 import { loadAudioSettings } from "./maze-options";
+import { GRAMMAR_ES } from "../../src/domain/learning-labels";
 
 type ReadingMode = "url" | "text" | "file";
 const locationKey = (location: ReadingLocation) =>
@@ -45,13 +47,6 @@ function startLookupMeasurement(endpoint: string) {
     }).catch(() => {});
   };
 }
-const labels = {
-  consulted: "Consultada",
-  known: "Conocida",
-  saved: "Guardada",
-  learning: "Aprendiendo",
-  learned: "Aprendida",
-} as const;
 const readingStages = {
   ...analysisStages,
   classifying: "Limpiando elementos ajenos",
@@ -175,12 +170,14 @@ export function ReadingWorkspace({
   urlEnabled,
   initialImport,
   initialReading,
+  initialPassage,
   decks,
   onDeck,
 }: {
   urlEnabled: boolean;
   initialImport?: boolean;
   initialReading?: string;
+  initialPassage?: ReadingLocation;
   decks: DeckSummary[];
   onDeck: (id: string) => void;
 }) {
@@ -189,8 +186,9 @@ export function ReadingWorkspace({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [id, setId] = useState(initialReading ?? "");
-  const [chapter, setChapter] = useState<number>();
+  const [chapter, setChapter] = useState(initialPassage?.chapter);
   const [view, setView] = useState<ReadingView>();
+  const [passage, setPassage] = useState(initialPassage);
   const options = useReadingList(id);
   useEffect(() => {
     if (!id) return;
@@ -217,6 +215,7 @@ export function ReadingWorkspace({
   }, [id, chapter]);
 
   function open(reading: string) {
+    setPassage(undefined);
     setChapter(undefined);
     setView(undefined);
     setId(reading);
@@ -256,7 +255,9 @@ export function ReadingWorkspace({
           reading={view}
           chapter={chapter ?? view.position.chapter}
           decks={decks}
-          onChapter={(number) => {
+          passage={passage}
+          onChapter={(number, location) => {
+            setPassage(location);
             setView(undefined);
             setChapter(number);
             window.scrollTo(0, 0);
@@ -497,13 +498,15 @@ function ReadingPage({
   onChapter,
   onBack,
   onDeck,
+  passage,
 }: {
   reading: ReadingView;
   chapter: number;
   decks: DeckSummary[];
-  onChapter: (n: number) => void;
+  onChapter: (n: number, location?: ReadingLocation) => void;
   onBack: () => void;
   onDeck: (id: string) => void;
+  passage?: ReadingLocation;
 }) {
   const [settings, setSettings] = useState(() => {
     try {
@@ -520,10 +523,23 @@ function ReadingPage({
   const [showWords, setShowWords] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
   const [terms, setTerms] = useState(reading.terms);
-  const saved = terms.filter(
-    (t) => t.status === "saved" || t.status === "learning",
+  const selectedTerms = new Map<string, ReadingTerm>();
+  for (const term of terms) {
+    const key = term.senseKey ?? term.id;
+    if (!selectedTerms.has(key) || term.savedOccurrence)
+      selectedTerms.set(key, term);
+  }
+  const saved = [...selectedTerms.values()].filter(
+    (term) => term.status === "saved" || term.status === "learning",
+  );
+  const known = [...selectedTerms.values()].filter(
+    (term) => term.status === "known",
   );
   const [target, setTarget] = useState(reading.deckId ?? "");
+  const [wordSearch, setWordSearch] = useState("");
+  const [wordFilter, setWordFilter] = useState<
+    "saved" | "known" | "pending" | "deck"
+  >("saved");
   const [panel, setPanel] = useState<Panel>();
   const [notice, setNotice] = useState("");
   const [preparing, setPreparing] = useState(false);
@@ -538,6 +554,9 @@ function ReadingPage({
   }>();
   const foregroundLookup = useRef(false);
   const article = useRef<HTMLElement>(null);
+  const lookupTrigger = useRef<HTMLButtonElement>(null);
+  const lookupHeading = useRef<HTMLHeadingElement>(null);
+  const lookupCard = useRef<HTMLElement>(null);
   const lookupVersion = useRef(0);
   const lookupRequest = useRef<AbortController>(null);
   const prefetchCooldown = useRef(0);
@@ -548,7 +567,7 @@ function ReadingPage({
     prepared: number;
     model: string | null;
   }>();
-  const requestId = useRef("");
+  const requestIds = useRef(new Map<string, string>());
   const audio = useRef<HTMLAudioElement | null>(null);
   const cache = useRef(new Map<string, ReadingTerm>());
   const anchor = useRef<ReadingLocation>(null);
@@ -560,6 +579,29 @@ function ReadingPage({
   const total = reading.chapters.reduce((sum, c) => sum + c.count, 0);
   const paragraphs = reading.chapter!.paragraphs;
   const savedCount = saved.length;
+  const linkedDeck = reading.linkedDecks.find((deck) => deck.id === target);
+  const targetName =
+    linkedDeck?.title ?? decks.find((deck) => deck.id === target)?.title;
+  const pendingWords = saved.filter((term) => !term.deckIds?.includes(target));
+  const filteredWords = (
+    wordFilter === "known"
+      ? known
+      : wordFilter === "pending"
+        ? pendingWords
+        : wordFilter === "deck"
+          ? saved.filter((term) => term.deckIds?.length)
+          : saved
+  ).filter((term) =>
+    [
+      term.form,
+      term.resolution?.lemma,
+      term.meaning ?? term.resolution?.meaning,
+    ].some((value) =>
+      value
+        ?.toLocaleLowerCase()
+        .includes(wordSearch.trim().toLocaleLowerCase()),
+    ),
+  );
 
   useEffect(() => {
     if (!showDetails) return;
@@ -612,7 +654,32 @@ function ReadingPage({
     audio.current?.pause();
     foregroundLookup.current = false;
     setPanel(undefined);
+    if (
+      lookupHeading.current
+        ?.closest("[role=dialog]")
+        ?.contains(document.activeElement)
+    ) {
+      lookupTrigger.current?.focus({ preventScroll: true });
+    }
   }, []);
+  const panelLocation = panel ? locationKey(panel.where) : "";
+  useEffect(() => {
+    if (panelLocation && lookupTrigger.current?.matches(":focus-visible"))
+      lookupHeading.current?.focus({ preventScroll: true });
+  }, [panelLocation]);
+  useEffect(() => {
+    if (!panelLocation) return;
+    function outside(event: PointerEvent) {
+      if (
+        event.target instanceof Node &&
+        !lookupCard.current?.contains(event.target) &&
+        !lookupTrigger.current?.contains(event.target)
+      )
+        close();
+    }
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [panelLocation, close]);
   useEffect(() => {
     const keyboard = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
@@ -678,21 +745,27 @@ function ReadingPage({
     const root = article.current;
     if (!root) return;
     const initial =
-      reading.position.chapter === chapter ? reading.position.paragraph : 0;
+      passage?.paragraph ??
+      (reading.position.chapter === chapter ? reading.position.paragraph : 0);
     const initialOffset =
-      reading.position.chapter === chapter ? reading.position.offset : 0;
+      passage?.start ??
+      (reading.position.chapter === chapter ? reading.position.offset : 0);
     const start = root.querySelector<HTMLElement>(
       `[data-paragraph="${initial}"]`,
     );
     const raf = requestAnimationFrame(() => {
-      if (!initial && !initialOffset) return;
+      if (!initial && !initialOffset && !passage) return;
       const token = initialOffset
         ? [
             ...(start?.querySelectorAll<HTMLElement>("button[data-start]") ??
               []),
           ].findLast((node) => Number(node.dataset.start) <= initialOffset)
         : undefined;
-      (token ?? start)?.scrollIntoView({ block: "start" });
+      (token ?? start)?.scrollIntoView({ block: passage ? "center" : "start" });
+      if (passage)
+        (token ?? start?.querySelector("button"))?.focus({
+          preventScroll: true,
+        });
     });
     let timer: ReturnType<typeof setTimeout>;
     let version = Math.max(Date.now(), reading.position.version);
@@ -784,6 +857,7 @@ function ReadingPage({
     endpoint,
     reading.position.chapter,
     reading.position.offset,
+    passage,
     reading.position.paragraph,
     reading.position.version,
     total,
@@ -881,6 +955,7 @@ function ReadingPage({
     word: ReturnType<typeof readingWords>[number],
   ) {
     if (window.getSelection()?.toString().trim()) return;
+    lookupTrigger.current = event.currentTarget;
     const last = anchor.current;
     const here = { chapter, paragraph: p, start: word.start, end: word.end };
     const where =
@@ -945,22 +1020,36 @@ function ReadingPage({
         termId: term.id,
         meaning,
       });
-      cache.current.set(termKey(updated), updated);
+      const stored = { ...updated, deckIds: term.deckIds };
+      cache.current.clear();
+      cache.current.set(termKey(stored), stored);
       setTerms((current) => [
-        ...current.filter((t) => t.id !== updated.id),
-        updated,
+        ...current
+          .filter((item) => item.id !== stored.id)
+          .map((item) =>
+            item.senseKey && item.senseKey === stored.senseKey
+              ? {
+                  ...item,
+                  status: stored.status,
+                  meaning: stored.meaning ?? item.meaning,
+                }
+              : item,
+          ),
+        stored,
       ]);
       setPanel((current) =>
         current?.term?.id === updated.id
-          ? { ...current, term: updated }
+          ? { ...current, term: stored }
           : current,
       );
       setNotice(
-        action === "save"
-          ? "Guardado en Mi vocabulario."
-          : action === "known"
-            ? "Marcada como conocida."
-            : "Retirado de Mi vocabulario.",
+        panel?.term?.id === term.id && action !== "remove"
+          ? ""
+          : action === "save"
+            ? `Guardada en el vocabulario de ${reading.title}.`
+            : action === "known"
+              ? "Marcada como conocida."
+              : "Retirado de Mi vocabulario.",
       );
     } catch (e) {
       setNotice((e as Error).message);
@@ -1013,15 +1102,19 @@ function ReadingPage({
     }
   }
 
-  async function prepare() {
+  async function prepare(termId?: string) {
     setPreparing(true);
     setNotice("");
-    requestId.current ||= crypto.randomUUID();
+    const requestKey = `${target}:${termId ?? "all"}`;
+    const requestId = requestIds.current.get(requestKey) ?? crypto.randomUUID();
+    requestIds.current.set(requestKey, requestId);
     try {
       const result = await api<{ id: string }>(vocabulary, {
         action: "prepare",
-        requestId: requestId.current,
-        target: target || null,
+        requestId,
+        target: target && target !== "new" ? target : null,
+        newDeck: target === "new",
+        termId,
         voice: loadAudioSettings().voice,
       });
       onDeck(result.id);
@@ -1030,6 +1123,15 @@ function ReadingPage({
     } finally {
       setPreparing(false);
     }
+  }
+
+  function openPassage(term: ReadingTerm) {
+    if (term.chapter !== chapter) return onChapter(term.chapter, term);
+    const token = article.current?.querySelector<HTMLButtonElement>(
+      `[data-paragraph="${term.paragraph}"] [data-start="${term.start}"]`,
+    );
+    token?.scrollIntoView({ block: "center" });
+    token?.focus({ preventScroll: true });
   }
 
   function setting<K extends keyof typeof readerSettings>(
@@ -1048,6 +1150,12 @@ function ReadingPage({
     terms.filter((t) => t.chapter === chapter),
     (t) => t.paragraph,
   );
+  const activeTerm = panel?.term;
+  const matchingVocabulary =
+    activeTerm && selectedTerms.get(activeTerm.senseKey ?? activeTerm.id);
+  const includedIn = matchingVocabulary?.deckIds ?? activeTerm?.deckIds ?? [];
+  const isSaved =
+    activeTerm?.status === "saved" || activeTerm?.status === "learning";
   return (
     <div className={`reader${focus ? " reader-focus" : ""}`}>
       <header className="reader-tools">
@@ -1325,48 +1433,209 @@ function ReadingPage({
         {showWords && (
           <aside className="reader-words panel" aria-label="Mi vocabulario">
             <div className="reader-panel-head">
-              <h2>Mi vocabulario</h2>
+              <div>
+                <p className="product-eyebrow">Esta lectura</p>
+                <h2>Mi vocabulario</h2>
+              </div>
               <button
+                type="button"
                 className="secondary compact"
                 onClick={() => setShowWords(false)}
               >
                 Cerrar
               </button>
             </div>
-            {saved.length ? (
-              <>
-                <p className="reader-term-meta">
-                  {saved.length} selecciones ·{" "}
-                  {saved.filter((term) => term.prepared).length} tarjetas
-                  preparadas
-                </p>
-                <ul>
-                  {saved.map((term) => (
-                    <li key={term.id}>
-                      <strong lang="en">
-                        {term.resolution?.lemma ?? term.form}
-                      </strong>
-                      <small>
-                        {term.prepared
-                          ? "Preparada para el mazo"
-                          : labels[term.status]}
-                        {term.ipa && ` · /${term.ipa.replaceAll("/", "")}/`}
-                      </small>
+            <p className="reader-term-meta">
+              {saved.length} guardadas · {known.length} conocidas
+            </p>
+            <div className="vocabulary-destination">
+              <p className="product-eyebrow">Mazo de destino</p>
+              <strong>
+                {targetName ??
+                  (target === "new"
+                    ? "Otro mazo de esta lectura"
+                    : reading.title)}
+              </strong>
+              {target && target !== "new" && (
+                <small>
+                  {pendingWords.length} para añadir
+                  {linkedDeck
+                    ? ` · ${linkedDeck.total} tarjetas en el mazo`
+                    : ""}
+                </small>
+              )}
+              {decks.some((deck) => deck.stage === "completed") && (
+                <details>
+                  <summary>Elegir otro destino</summary>
+                  <div className="word-destinations">
+                    <button
+                      type="button"
+                      className="secondary compact"
+                      onClick={() => setTarget("new")}
+                      aria-pressed={target === "new"}
+                    >
+                      Crear otro mazo
+                    </button>
+                    {[...decks.filter((deck) => deck.stage === "completed")]
+                      .sort(
+                        (a, b) =>
+                          Number(
+                            reading.linkedDecks.some((d) => d.id === b.id),
+                          ) -
+                          Number(
+                            reading.linkedDecks.some((d) => d.id === a.id),
+                          ),
+                      )
+                      .map((deck) => (
+                        <button
+                          key={deck.id}
+                          type="button"
+                          className="secondary compact"
+                          onClick={() => setTarget(deck.id)}
+                          aria-pressed={target === deck.id}
+                        >
+                          {deck.title}
+                        </button>
+                      ))}
+                  </div>
+                </details>
+              )}
+              {target && target !== "new" && !pendingWords.length ? (
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => onDeck(target)}
+                >
+                  {linkedDeck?.stage === "completed"
+                    ? "Abrir mazo para estudiar"
+                    : "Ver mazo"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => void prepare()}
+                  disabled={preparing || !pendingWords.length}
+                >
+                  {preparing
+                    ? "Preparando…"
+                    : targetName
+                      ? "Añadir palabras nuevas"
+                      : "Crear mazo"}
+                </button>
+              )}
+              {pendingWords.length > 100 && (
+                <small>
+                  Se prepararán las primeras 100 palabras pendientes.
+                </small>
+              )}
+            </div>
+            <label className="vocabulary-search">
+              Buscar en el vocabulario
+              <input
+                type="search"
+                placeholder="Palabra o significado"
+                value={wordSearch}
+                onChange={(event) => setWordSearch(event.target.value)}
+              />
+            </label>
+            <div
+              className="vocabulary-filter"
+              role="group"
+              aria-label="Estado de vocabulario"
+            >
+              {(
+                [
+                  ["saved", "Guardadas"],
+                  ["pending", "Pendientes"],
+                  ["deck", "En el mazo"],
+                  ["known", "Conocidas"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  type="button"
+                  className="secondary compact"
+                  key={value}
+                  aria-pressed={value === wordFilter}
+                  onClick={() => setWordFilter(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {!filteredWords.length && (
+              <p className="muted">
+                {saved.length || known.length
+                  ? "No hay palabras con este filtro."
+                  : "Consulta una palabra de la lectura para guardarla aquí."}
+              </p>
+            )}
+            <ul className="vocabulary-entries">
+              {filteredWords.map((term) => (
+                <li key={term.senseKey ?? term.id}>
+                  <div className="vocabulary-entry-title">
+                    <strong lang="en">
+                      {term.resolution?.lemma ?? term.form}
+                    </strong>
+                    <span className="vocabulary-badge">
+                      {term.status === "known"
+                        ? "Conocida"
+                        : term.deckIds?.length
+                          ? "En el mazo"
+                          : term.prepared
+                            ? "Lista para añadir"
+                            : "Guardada · preparando"}
+                    </span>
+                  </div>
+                  <p>{term.meaning ?? term.resolution?.meaning}</p>
+                  <blockquote lang="en">{term.quote}</blockquote>
+                  <div className="learning-actions">
+                    <button
+                      type="button"
+                      className="secondary compact"
+                      onClick={() => openPassage(term)}
+                    >
+                      Ver aparición
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary compact"
+                      disabled={speaking}
+                      onClick={() => void pronounce(term)}
+                    >
+                      Escuchar
+                    </button>
+                    {term.deckIds?.[0] && (
+                      <button
+                        type="button"
+                        className="secondary compact"
+                        onClick={() => onDeck(term.deckIds![0])}
+                      >
+                        Abrir mazo
+                      </button>
+                    )}
+                  </div>
+                  {term.status !== "known" && (
+                    <details>
+                      <summary>Editar vocabulario</summary>
                       <form
                         onSubmit={(event) => {
                           event.preventDefault();
-                          const meaning = String(
-                            new FormData(event.currentTarget).get("meaning") ||
-                              "",
+                          void termAction(
+                            term,
+                            "save",
+                            String(
+                              new FormData(event.currentTarget).get(
+                                "meaning",
+                              ) ?? "",
+                            ),
                           );
-                          void termAction(term, "save", meaning);
                         }}
                       >
                         <label>
                           Significado
                           <input
                             name="meaning"
-                            aria-label={`Significado de ${term.form}`}
                             defaultValue={
                               term.meaning ?? term.resolution?.meaning
                             }
@@ -1383,55 +1652,15 @@ function ReadingPage({
                             className="secondary compact"
                             onClick={() => void termAction(term, "remove")}
                           >
-                            Quitar
+                            Quitar del vocabulario
                           </button>
                         </div>
                       </form>
-                      <details>
-                        <summary>Ver contexto</summary>
-                        <p lang="en">{term.quote}</p>
-                      </details>
-                    </li>
-                  ))}
-                </ul>
-                <label>
-                  Mazo de destino
-                  <select
-                    value={target}
-                    onChange={(e) => {
-                      setTarget(e.target.value);
-                      requestId.current = "";
-                    }}
-                  >
-                    <option value="">Crear un mazo</option>
-                    {decks
-                      .filter((d) => d.stage === "completed")
-                      .map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {d.title}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-                <button
-                  type="button"
-                  className="primary"
-                  onClick={() => void prepare()}
-                  disabled={preparing || saved.length > 100}
-                >
-                  {preparing
-                    ? "Preparando…"
-                    : `Preparar mi mazo (${saved.length})`}
-                </button>
-                {saved.length > 100 && (
-                  <p>Elige hasta 100 sentidos por generación.</p>
-                )}
-              </>
-            ) : (
-              <p className="muted">
-                Selecciona una palabra en la lectura y añádela a tu mazo.
-              </p>
-            )}
+                    </details>
+                  )}
+                </li>
+              ))}
+            </ul>
           </aside>
         )}
       </div>
@@ -1443,20 +1672,28 @@ function ReadingPage({
       {panel && (
         <aside
           className="reader-lookup panel"
-          aria-label="Consulta contextual"
-          style={{
-            left: Math.max(
-              14,
-              Math.min(panel.rect.left, window.innerWidth - 390),
-            ),
-            top: Math.max(
-              14,
-              Math.min(panel.rect.bottom + 12, window.innerHeight - 440),
-            ),
-          }}
+          ref={lookupCard}
+          role="dialog"
+          aria-labelledby="lookup-heading"
+          style={
+            {
+              "--lookup-left": `${panel.rect.left}px`,
+              "--lookup-top": `${panel.rect.bottom + 12}px`,
+            } as CSSProperties
+          }
         >
           <div className="reader-panel-head">
-            <h2 lang="en">{panel.term?.resolution?.lemma ?? panel.form}</h2>
+            <div>
+              <p className="product-eyebrow">En este pasaje</p>
+              <h2
+                id="lookup-heading"
+                ref={lookupHeading}
+                tabIndex={-1}
+                lang="en"
+              >
+                {panel.term?.resolution?.lemma ?? panel.form}
+              </h2>
+            </div>
             <button className="secondary compact" onClick={close}>
               Cerrar
             </button>
@@ -1518,8 +1755,10 @@ function ReadingPage({
                 {panel.term.ipa
                   ? `/${panel.term.ipa.replaceAll("/", "")}/`
                   : panel.term.form}
+                {" · "}
+                {GRAMMAR_ES[panel.term.resolution.partOfSpeech]}
               </p>
-              <details>
+              <details className="lookup-translation">
                 <summary>Traducción de la oración</summary>
                 <p>{panel.term.resolution.translation}</p>
               </details>
@@ -1547,7 +1786,7 @@ function ReadingPage({
                   <p>{panel.term.resolution.otherMeanings.join(" · ")}</p>
                 </details>
               )}
-              <div className="learning-actions">
+              <div className="lookup-actions">
                 <button
                   className="secondary compact"
                   disabled={speaking}
@@ -1555,28 +1794,62 @@ function ReadingPage({
                 >
                   {speaking ? "Preparando audio…" : "Escuchar"}
                 </button>
-                <button
-                  className="primary"
-                  disabled={
-                    panel.term.status === "saved" ||
-                    panel.term.status === "learning"
-                  }
-                  onClick={() => void termAction(panel.term!, "save")}
-                >
-                  {panel.term.status === "saved"
-                    ? "Guardada"
-                    : panel.term.status === "learning"
-                      ? "En estudio"
-                      : "Añadir al mazo"}
-                </button>
+                {includedIn.includes(target) ? (
+                  <button
+                    type="button"
+                    className="primary"
+                    onClick={() => onDeck(target)}
+                  >
+                    Abrir {targetName ?? "tu mazo"}
+                  </button>
+                ) : isSaved && targetName && target !== "new" ? (
+                  <button
+                    type="button"
+                    className="primary"
+                    disabled={preparing}
+                    onClick={() => void prepare(panel.term!.id)}
+                  >
+                    {preparing ? "Preparando…" : `Añadir al mazo ${targetName}`}
+                  </button>
+                ) : isSaved ? (
+                  <button
+                    type="button"
+                    className="primary"
+                    onClick={() => {
+                      close();
+                      setShowWords(true);
+                    }}
+                  >
+                    Ver mi vocabulario
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="primary"
+                    onClick={() => void termAction(panel.term!, "save")}
+                  >
+                    Guardar palabra
+                  </button>
+                )}
                 <button
                   className="secondary compact"
                   disabled={panel.term.status === "known"}
                   onClick={() => void termAction(panel.term!, "known")}
                 >
-                  Marcar como conocida
+                  {panel.term.status === "known"
+                    ? "Sentido conocido"
+                    : "Marcar este sentido como conocido"}
                 </button>
               </div>
+              <p className="lookup-state" role="status">
+                {includedIn.includes(target)
+                  ? "Ya está en tu mazo."
+                  : isSaved
+                    ? `Guardada en el vocabulario de ${reading.title}.`
+                    : panel.term.status === "known"
+                      ? "Este significado está marcado como conocido."
+                      : ""}
+              </p>
             </>
           )}
         </aside>

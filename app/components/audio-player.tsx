@@ -17,6 +17,7 @@ export function AudioControl(props: {
   shortcut?: string;
   compact?: boolean;
   study?: "label" | "icon";
+  preload?: boolean;
   onManual?: () => void;
 }) {
   const clip = props.card.audio?.find(
@@ -40,6 +41,7 @@ function AudioControlInner({
   shortcut,
   compact = false,
   study,
+  preload = false,
   onManual,
 }: {
   deckId: string;
@@ -53,6 +55,7 @@ function AudioControlInner({
   shortcut?: string;
   compact?: boolean;
   study?: "label" | "icon";
+  preload?: boolean;
   onManual?: () => void;
 }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -176,6 +179,7 @@ function AudioControlInner({
   return (
     <div
       data-audio-role={role}
+      data-playing={playing || undefined}
       className={
         study
           ? "study-audio"
@@ -186,11 +190,11 @@ function AudioControlInner({
     >
       <audio
         ref={audioRef}
-        preload="none"
+        preload={preload ? "auto" : "none"}
         src={`/api/decks/${deckId}/media/${clip.assetKey}`}
         onEnded={() => setPlaying(false)}
         onPause={() => setPlaying(false)}
-        onPlay={() => setPlaying(true)}
+        onPlaying={() => setPlaying(true)}
         onError={() => {
           setPlaying(false);
           setLoading(false);

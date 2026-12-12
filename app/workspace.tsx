@@ -1,5 +1,7 @@
 "use client";
 
+import { GRAMMAR_ES } from "../src/domain/learning-labels";
+
 import {
   useCallback,
   useEffect,
@@ -14,7 +16,9 @@ import {
   type DeckSummary,
   type Stage,
   type VoiceId,
+  type StudyCard,
 } from "../src/domain/decks";
+import type { ReadingLocation } from "../src/domain/reading";
 import { CardEditor } from "./components/card-editor";
 import { ActivityCalendar } from "./components/activity-calendar";
 import { maxPastedCharacters } from "../src/domain/contracts";
@@ -31,7 +35,6 @@ import {
   loadStudyOptions,
   loadAudioSettings,
   MazoOptions,
-  type StudyOptions,
 } from "./components/maze-options";
 import type { ActivityReport } from "../src/domain/activity";
 import {
@@ -168,6 +171,7 @@ export function Workspace({
   const [view, setView] = useState<View>(entry);
   const [readingImport, setReadingImport] = useState(entry === "readings");
   const [readingId, setReadingId] = useState("");
+  const [passage, setPassage] = useState<ReadingLocation>();
   const [library, setLibrary] = useState<DeckSummary[]>([]);
   const [deck, setDeck] = useState<DeckDetail>();
   const [deckId, setDeckId] = useState("");
@@ -181,7 +185,6 @@ export function Workspace({
   const [editingStudy, setEditingStudy] = useState("");
   const [studySession, setStudySession] = useState<{
     ids: string[];
-    options: StudyOptions;
     practice: boolean;
   }>();
 
@@ -318,13 +321,29 @@ export function Workspace({
         }
       }
       setEditingStudy("");
-      setStudySession({ ids, options, practice });
+      setStudySession({ ids, practice });
       navigate("study");
     } catch (failure) {
       setError(errorMessage(failure));
     } finally {
       setBusy(false);
     }
+  }
+
+  function openReading(id: string, reference?: StudyCard["readingReference"]) {
+    setReadingId(id);
+    setReadingImport(false);
+    setPassage(
+      reference
+        ? {
+            chapter: reference.chapter,
+            paragraph: reference.paragraph,
+            start: reference.offset,
+            end: reference.offset + 1,
+          }
+        : undefined,
+    );
+    navigate("readings");
   }
 
   async function createDeck(event: FormEvent<HTMLFormElement>) {
@@ -551,11 +570,7 @@ export function Workspace({
               setReadingImport(true);
               navigate("readings");
             }}
-            onRead={(id) => {
-              setReadingId(id);
-              setReadingImport(false);
-              navigate("readings");
-            }}
+            onRead={openReading}
             onDeck={openDeck}
             onLibrary={() => navigate("library")}
           />
@@ -595,6 +610,7 @@ export function Workspace({
             urlEnabled={urlEnabled}
             initialImport={readingImport}
             initialReading={readingId}
+            initialPassage={readingId ? passage : undefined}
             decks={library}
             onDeck={openDeck}
           />
@@ -855,6 +871,7 @@ export function Workspace({
                         navigate("manual");
                       }}
                       onExplore={() => explore(deck.id)}
+                      onRead={openReading}
                       onUpdate={async (title, description) => {
                         await request(`/api/decks/${deck.id}`, "PATCH", {
                           action: "details",
@@ -913,7 +930,7 @@ export function Workspace({
             deck={deck}
             ids={studySession.ids}
             practice={studySession.practice}
-            autoAudio={studySession.options.autoAudio}
+            onReadSource={openReading}
             onBack={() => {
               void refreshDeck(deck.id);
               navigate("deck");
@@ -1989,7 +2006,9 @@ function DeckView({
                 {card.originalForm}
               </button>
               <span>{card.translation}</span>
-              <small className="muted">{card.partOfSpeech}</small>
+              <small className="muted">
+                {GRAMMAR_ES[card.partOfSpeech] ?? card.partOfSpeech}
+              </small>
             </div>
             <div className="card-row-actions">
               <div

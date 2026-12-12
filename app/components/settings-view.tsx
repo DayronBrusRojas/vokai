@@ -1,13 +1,37 @@
 ﻿"use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { DeckSummary, VoiceId } from "../../src/domain/decks";
 import { AgentManager } from "./agent-manager";
+import { PauseIcon, PlayIcon } from "./icons";
+import { LearningSwitch, Segmented } from "./learning-controls";
 import { loadAudioSettings, saveAudioSettings } from "./maze-options";
+
+const voices = [
+  { id: "af_heart", name: "Heart", accent: "Estadounidense", initials: "US" },
+  {
+    id: "am_michael",
+    name: "Michael",
+    accent: "Estadounidense",
+    initials: "US",
+  },
+  { id: "bf_emma", name: "Emma", accent: "Británica", initials: "UK" },
+  { id: "bm_george", name: "George", accent: "Británica", initials: "UK" },
+] as const;
 
 export function SettingsView({ library }: { library: DeckSummary[] }) {
   const [audio, setAudio] = useState(loadAudioSettings);
   const [error, setError] = useState("");
+  const [sample, setSample] = useState<{
+    voice: VoiceId;
+    state: "loading" | "playing";
+  }>();
+  const playback = useRef<HTMLAudioElement>(null);
+  const attempt = useRef(0);
+  useEffect(() => {
+    const element = playback.current;
+    return () => element?.pause();
+  }, []);
 
   function updateAudio(next: typeof audio) {
     try {
@@ -19,101 +43,165 @@ export function SettingsView({ library }: { library: DeckSummary[] }) {
     }
   }
 
+  async function play(voice: VoiceId) {
+    const element = playback.current;
+    if (!element) return;
+    const current = ++attempt.current;
+    element.pause();
+    if (sample?.voice === voice) {
+      element.removeAttribute("src");
+      element.load();
+      setSample(undefined);
+      return;
+    }
+    setError("");
+    setSample({ voice, state: "loading" });
+    element.src = `/api/audio-sample?voice=${voice}`;
+    try {
+      await element.play();
+      if (attempt.current === current) setSample({ voice, state: "playing" });
+    } catch {
+      if (attempt.current === current) {
+        setSample(undefined);
+        setError("La muestra de voz no se pudo reproducir. Puedes reintentar.");
+      }
+    }
+  }
+
   return (
-    <div className="settings-shell">
-      <section className="heading">
+    <div className="settings-shell product-settings">
+      <header className="heading">
         <h1>
-          Ajustes<span className="dot">.</span>
+          Tu forma de estudiar<span className="dot">.</span>
         </h1>
         <p className="lead">
-          Gestiona tus agentes y personaliza cómo escuchas las tarjetas.
+          Elige cómo suenan tus tarjetas y cuándo quieres escucharlas.
         </p>
-      </section>
-      <AgentManager library={library} />
-      <section
-        className="panel agent-manager"
-        aria-labelledby="audio-settings-title"
-      >
-        <div>
-          <h2 id="audio-settings-title">Audio y pronunciación</h2>
-          <p className="muted">
-            Escucha la palabra, la oración original y el ejemplo. Kokoro usa la
-            pronunciación del contexto.
+      </header>
+      <section className="audio-studio" aria-labelledby="audio-settings-title">
+        <header className="audio-studio-title">
+          <div>
+            <p className="product-eyebrow">Preferencias de audio</p>
+            <h2 id="audio-settings-title">Voces y pronunciación</h2>
+          </div>
+          <p>
+            La voz se aplica a los mazos nuevos. La velocidad y las pausas se
+            aplican al estudiar tus mazos.
           </p>
-        </div>
-        <div className="prefs-grid">
-          <label>
-            Voz para nuevos mazos
-            <select
-              value={audio.voice}
-              onChange={(event) =>
-                updateAudio({ ...audio, voice: event.target.value as VoiceId })
-              }
+        </header>
+        <fieldset className="voice-list">
+          <legend>Voz para nuevos mazos</legend>
+          {voices.map((voice) => (
+            <div
+              className="voice-row"
+              key={voice.id}
+              data-selected={audio.voice === voice.id || undefined}
             >
-              <option value="af_heart">Estadounidense · Heart</option>
-              <option value="am_michael">Estadounidense · Michael</option>
-              <option value="bf_emma">Británica · Emma</option>
-              <option value="bm_george">Británica · George</option>
-            </select>
-          </label>
-          <label>
-            Velocidad de estudio
-            <select
-              value={audio.rate}
-              onChange={(event) =>
-                updateAudio({ ...audio, rate: Number(event.target.value) })
-              }
-            >
-              <option value={0.8}>0,8×</option>
-              <option value={1}>1×</option>
-              <option value={1.2}>1,2×</option>
-            </select>
-          </label>
+              <label>
+                <input
+                  type="radio"
+                  name="study-voice"
+                  checked={audio.voice === voice.id}
+                  onChange={() => updateAudio({ ...audio, voice: voice.id })}
+                />
+                <span className="voice-accent" aria-hidden="true">
+                  {voice.initials}
+                </span>
+                <span>
+                  <strong>{voice.name}</strong>
+                  <small>Pronunciación {voice.accent.toLowerCase()}</small>
+                </span>
+                <i className="voice-selected" aria-hidden="true" />
+              </label>
+              <button
+                className="secondary icon-btn"
+                type="button"
+                aria-label={
+                  sample?.voice === voice.id
+                    ? `Detener muestra de ${voice.name}`
+                    : `Escuchar muestra de ${voice.name}`
+                }
+                onClick={() => void play(voice.id)}
+              >
+                {sample?.voice === voice.id ? (
+                  <PauseIcon size={14} />
+                ) : (
+                  <PlayIcon size={14} />
+                )}
+                <span>
+                  {sample?.voice === voice.id
+                    ? sample.state === "loading"
+                      ? "Cargando…"
+                      : "Detener"
+                    : "Muestra"}
+                </span>
+              </button>
+            </div>
+          ))}
+        </fieldset>
+        <audio
+          ref={playback}
+          onEnded={() => setSample(undefined)}
+          preload="none"
+        />
+        <div className="audio-studio-options">
+          <Segmented
+            label="Velocidad de reproducción"
+            value={audio.rate}
+            choices={[
+              [0.8, "0,8×"],
+              [1, "1×"],
+              [1.2, "1,2×"],
+            ]}
+            onChange={(rate) => updateAudio({ ...audio, rate })}
+          />
+          <Segmented
+            label="Pausa entre audios"
+            value={audio.pauseMs}
+            choices={[
+              [300, "300 ms"],
+              [400, "400 ms"],
+              [500, "500 ms"],
+            ]}
+            onChange={(pauseMs) => updateAudio({ ...audio, pauseMs })}
+          />
         </div>
-        <label className="audio-auto">
-          <input
-            type="checkbox"
+        <div className="audio-studio-switches">
+          <LearningSwitch
             checked={audio.auto}
-            onChange={(event) =>
-              updateAudio({ ...audio, auto: event.target.checked })
-            }
-          />{" "}
-          Reproducir audios al abrir una tarjeta
-        </label>
-        <div className="prefs-grid">
-          <label className="audio-auto">
-            <input
-              type="checkbox"
-              checked={audio.autoWord}
-              onChange={(event) =>
-                updateAudio({ ...audio, autoWord: event.target.checked })
-              }
-            />{" "}
-            Escuchar la palabra
-          </label>
-          <label className="audio-auto">
-            <input
-              type="checkbox"
-              checked={audio.autoSource}
-              onChange={(event) =>
-                updateAudio({ ...audio, autoSource: event.target.checked })
-              }
-            />{" "}
+            onChange={(auto) => updateAudio({ ...audio, auto })}
+          >
+            Reproducción automática
+          </LearningSwitch>
+          <LearningSwitch
+            checked={audio.autoFront}
+            disabled={!audio.auto}
+            onChange={(autoFront) => updateAudio({ ...audio, autoFront })}
+          >
+            Escuchar al entrar en una tarjeta
+          </LearningSwitch>
+          <p className="product-eyebrow">Al mostrar la respuesta</p>
+          <LearningSwitch
+            checked={audio.autoWord}
+            disabled={!audio.auto}
+            onChange={(autoWord) => updateAudio({ ...audio, autoWord })}
+          >
+            Repetir la palabra
+          </LearningSwitch>
+          <LearningSwitch
+            checked={audio.autoSource}
+            disabled={!audio.auto}
+            onChange={(autoSource) => updateAudio({ ...audio, autoSource })}
+          >
             Escuchar la oración original
-          </label>
-          <label>
-            Pausa entre audios
-            <select
-              value={audio.pauseMs}
-              onChange={(event) =>
-                updateAudio({ ...audio, pauseMs: Number(event.target.value) })
-              }
-            >
-              <option value={300}>300 ms</option>
-              <option value={400}>400 ms</option>
-              <option value={500}>500 ms</option>
-            </select>
-          </label>
+          </LearningSwitch>
+          <LearningSwitch
+            checked={audio.autoExample}
+            disabled={!audio.auto}
+            onChange={(autoExample) => updateAudio({ ...audio, autoExample })}
+          >
+            Escuchar el ejemplo de uso
+          </LearningSwitch>
         </div>
         {error && (
           <p className="alert" role="alert">
@@ -121,19 +209,7 @@ export function SettingsView({ library }: { library: DeckSummary[] }) {
           </p>
         )}
       </section>
-      <section
-        className="panel agent-manager"
-        aria-labelledby="visual-settings-title"
-      >
-        <div>
-          <h2 id="visual-settings-title">Imágenes de estudio</h2>
-          <p className="muted">
-            Vokai busca imágenes reutilizables para conceptos concretos. El
-            piloto de Antigravity tiene capacidad de texto. Puedes añadir una
-            imagen a cualquier tarjeta desde el editor.
-          </p>
-        </div>
-      </section>
+      <AgentManager library={library} />
     </div>
   );
 }

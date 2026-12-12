@@ -1,5 +1,6 @@
 import { Workspace } from "../workspace";
 import "./learning.css";
+import "./product.css";
 
 export default async function Learn({
   searchParams,

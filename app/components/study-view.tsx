@@ -1,18 +1,22 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DeckDetail, Rating, StudyCard } from "../../src/domain/decks";
 import { targetOffset } from "../../src/domain/study-evidence";
 import { nextReview } from "../../src/domain/review";
+import { GRAMMAR_ES } from "../../src/domain/learning-labels";
 import { AudioControl } from "./audio-player";
 import { ArrowLeftIcon, SlidersIcon } from "./icons";
 import { loadAudioSettings } from "./maze-options";
+import { LearningSwitch, Segmented } from "./learning-controls";
+import { playStudyAudio } from "./study-audio";
 
 interface StudyPrefs {
   imagePosition: "front" | "back" | "hidden";
   showIpa: boolean;
   showSpanishApprox: boolean;
   showSentence: boolean;
+  contextHint: boolean;
   showExample: boolean;
   showEnglishDefinition: boolean;
   showIrregular: boolean;
@@ -20,6 +24,8 @@ interface StudyPrefs {
   autoAudio: boolean;
   autoWord: boolean;
   autoSource: boolean;
+  autoExample: boolean;
+  autoFront: boolean;
   audioPauseMs: number;
   showTranslation: boolean;
   playbackRate: number;
@@ -30,6 +36,7 @@ const DEFAULT_PREFS: StudyPrefs = {
   showIpa: true,
   showSpanishApprox: false,
   showSentence: true,
+  contextHint: false,
   showExample: true,
   showEnglishDefinition: false,
   showIrregular: true,
@@ -37,8 +44,10 @@ const DEFAULT_PREFS: StudyPrefs = {
   autoAudio: true,
   autoWord: true,
   autoSource: true,
+  autoExample: true,
+  autoFront: true,
   audioPauseMs: 400,
-  showTranslation: false,
+  showTranslation: true,
   playbackRate: 1,
 };
 
@@ -121,12 +130,14 @@ function StudySource({
   rate,
   onManual,
   translationOpen,
+  preload,
 }: {
   card: StudyCard;
   deckId: string;
   rate: number;
   onManual: () => void;
   translationOpen?: boolean;
+  preload?: boolean;
 }) {
   const { evidence } = card;
   const context = evidence.context;
@@ -142,6 +153,7 @@ function StudySource({
           label="la oración original"
           playbackRate={rate}
           study="icon"
+          preload={preload}
           onManual={onManual}
         />
       </div>
@@ -195,7 +207,7 @@ async function patchReview(
   if (!response.ok) {
     throw new Error(data.error || "No se pudo guardar el repaso.");
   }
-  return data;
+  return data as { dueAt: string; intervalDays: number };
 }
 
 export function StudyView({
@@ -206,7 +218,7 @@ export function StudyView({
   editing,
   ids,
   practice,
-  autoAudio,
+  onReadSource,
 }: {
   deck: DeckDetail;
   onBack: () => void;
@@ -215,7 +227,10 @@ export function StudyView({
   editing: boolean;
   ids: string[];
   practice: boolean;
-  autoAudio: boolean;
+  onReadSource: (
+    id: string,
+    reference?: NonNullable<StudyCard["readingReference"]>,
+  ) => void;
 }) {
   const queue = ids;
   const [index, setIndex] = useState(0);
@@ -231,12 +246,14 @@ export function StudyView({
       const audio = loadAudioSettings();
       return {
         ...DEFAULT_PREFS,
+        ...JSON.parse(saved ?? "{}"),
         playbackRate: audio.rate,
-        autoAudio: autoAudio || audio.auto,
+        autoAudio: audio.auto,
+        autoFront: audio.autoFront,
         autoWord: audio.autoWord,
         autoSource: audio.autoSource,
+        autoExample: audio.autoExample,
         audioPauseMs: audio.pauseMs,
-        ...JSON.parse(saved ?? "{}"),
       };
     } catch {
       return DEFAULT_PREFS;
@@ -249,18 +266,16 @@ export function StudyView({
   } | null>(null);
   const [retryRating, setRetryRating] = useState<Rating>();
   const studyContainerRef = useRef<HTMLDivElement | null>(null);
-  const cancelAudio = useRef<() => void>(() => {});
-  const lastAutomaticCard = useRef("");
+  const controller = useRef<AbortController | null>(null);
+  const lastAutomaticFace = useRef("");
+  const [audioBlocked, setAudioBlocked] = useState(false);
+  const [nextDue, setNextDue] = useState<string>();
   const sending = useRef(false);
   const activeTime = useRef(0);
 
   const card = deck.cards.find((value) => value.id === queue[index]);
   const cardId = card?.id;
-  const wordClip = card?.audio?.find((clip) => clip.role === "word")?.assetKey;
-  const sourceClip = card?.audio?.find(
-    (clip) => clip.role === "source",
-  )?.assetKey;
-  const waitingForAudio = card?.mediaCheckpoint?.audio === false;
+  const clipKeys = card?.audio?.map((clip) => clip.assetKey).join(",");
   const otherMeanings = card
     ? [
         ...new Set(
@@ -295,75 +310,97 @@ export function StudyView({
     activeTime.current = 0;
   }, [cardId]);
 
+  const stopAudio = useCallback(() => {
+    controller.current?.abort();
+    controller.current = null;
+    studyContainerRef.current
+      ?.querySelectorAll("audio")
+      .forEach((element) => element.pause());
+    window.speechSynthesis?.cancel();
+  }, []);
+
+  const clipsForFace = useCallback(() => {
+    const roles = reveal
+      ? [
+          ...(prefs.autoWord ? ["word"] : []),
+          ...(prefs.autoSource && prefs.showSentence ? ["source"] : []),
+          ...(prefs.autoExample && prefs.showExample ? ["example"] : []),
+        ]
+      : prefs.autoFront
+        ? ["word"]
+        : [];
+    return roles.flatMap((role) => {
+      const audio = studyContainerRef.current?.querySelector<HTMLAudioElement>(
+        `[data-audio-role="${role}"] audio`,
+      );
+      return audio ? [audio] : [];
+    });
+  }, [
+    reveal,
+    prefs.autoFront,
+    prefs.autoWord,
+    prefs.autoSource,
+    prefs.autoExample,
+    prefs.showSentence,
+    prefs.showExample,
+  ]);
+
+  const startAudio = useCallback(
+    (clips: HTMLAudioElement[]) => {
+      stopAudio();
+      setAudioBlocked(false);
+      const run = new AbortController();
+      controller.current = run;
+      void playStudyAudio(clips, {
+        rate: prefs.playbackRate,
+        pauseMs: prefs.audioPauseMs,
+        signal: run.signal,
+      }).then((outcome) => {
+        if (controller.current === run) {
+          controller.current = null;
+          if (outcome === "blocked") setAudioBlocked(true);
+        }
+      });
+    },
+    [stopAudio, prefs.playbackRate, prefs.audioPauseMs],
+  );
+
   useEffect(() => {
-    if (
-      !cardId ||
-      reveal ||
-      editing ||
-      !prefs.autoAudio ||
-      lastAutomaticCard.current === cardId
-    )
-      return;
-    if (
-      waitingForAudio &&
-      ((prefs.autoWord && !wordClip) ||
-        (prefs.autoSource && prefs.showSentence && !sourceClip))
-    )
-      return;
-    const shell = studyContainerRef.current;
-    const word = prefs.autoWord
-      ? shell?.querySelector<HTMLAudioElement>('[data-audio-role="word"] audio')
-      : null;
-    const source =
-      prefs.autoSource && prefs.showSentence
-        ? shell?.querySelector<HTMLAudioElement>(
-            '[data-audio-role="source"] audio',
-          )
-        : null;
-    if (!word && !source) return;
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const play = (audio: HTMLAudioElement) => {
-      if (cancelled) return;
-      audio.playbackRate = prefs.playbackRate;
-      audio.currentTime = 0;
-      void audio.play().catch(() => {});
-    };
-    const next = () => {
-      if (source && !cancelled)
-        timer = setTimeout(() => play(source), prefs.audioPauseMs);
-    };
-    const stop = () => {
-      cancelled = true;
-      clearTimeout(startup);
-      clearTimeout(timer);
-      word?.removeEventListener("ended", next);
-      word?.pause();
-      source?.pause();
-    };
-    cancelAudio.current = stop;
-    const startup = setTimeout(() => {
-      lastAutomaticCard.current = cardId;
-      if (word) {
-        word.addEventListener("ended", next, { once: true });
-        play(word);
-      } else if (source) play(source);
+    if (!prefs.autoAudio || editing) stopAudio();
+    return stopAudio;
+  }, [cardId, reveal, editing, prefs.autoAudio, stopAudio]);
+
+  useEffect(() => {
+    const face = `${cardId}:${reveal}`;
+    const timer = setTimeout(() => {
+      if (
+        !cardId ||
+        editing ||
+        !prefs.autoAudio ||
+        lastAutomaticFace.current === face
+      )
+        return;
+      const clips = clipsForFace();
+      if (!clips.length) return;
+      lastAutomaticFace.current = face;
+      startAudio(clips);
     }, 0);
-    return stop;
+    return () => clearTimeout(timer);
   }, [
     cardId,
     reveal,
     editing,
-    wordClip,
-    sourceClip,
-    waitingForAudio,
+    clipKeys,
     prefs.autoAudio,
-    prefs.autoWord,
-    prefs.autoSource,
-    prefs.showSentence,
-    prefs.playbackRate,
-    prefs.audioPauseMs,
+    clipsForFace,
+    startAudio,
   ]);
+
+  const revealCard = useCallback(() => {
+    stopAudio();
+    setAudioBlocked(false);
+    setReveal(true);
+  }, [stopAudio]);
 
   useEffect(() => {
     if (!card || editing || pending || showPrefs) return;
@@ -418,6 +455,7 @@ export function StudyView({
       if (!card || sending.current || !reveal || editing || practice) return;
       if (retryRating && retryRating !== rating) return;
       sending.current = true;
+      stopAudio();
       setPending(true);
       setError("");
       const action = previousRequest.current ?? {
@@ -427,7 +465,7 @@ export function StudyView({
       };
       previousRequest.current = action;
       try {
-        await patchReview(
+        const review = await patchReview(
           deck.id,
           card.id,
           action.eventId,
@@ -435,6 +473,10 @@ export function StudyView({
           action.activeMs,
           deck.reviewStates[card.id] ?? 0,
         );
+        setNextDue((previous) =>
+          !previous || review.dueAt < previous ? review.dueAt : previous,
+        );
+        setAudioBlocked(false);
         previousRequest.current = null;
         setRetryRating(undefined);
         setReveal(false);
@@ -463,6 +505,7 @@ export function StudyView({
       deck.reviewStates,
       index,
       onCompleted,
+      stopAudio,
     ],
   );
 
@@ -492,9 +535,9 @@ export function StudyView({
       if (!card) return;
 
       if (!reveal && (event.code === "Space" || event.key === "Enter")) {
-        if (target?.tagName === "BUTTON") return;
+        if (target?.closest("button, a, summary")) return;
         event.preventDefault();
-        setReveal(true);
+        revealCard();
         return;
       }
 
@@ -530,10 +573,30 @@ export function StudyView({
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [card, reveal, rate, editing, onBack, onEdit, showPrefs, practice]);
+  }, [
+    card,
+    reveal,
+    rate,
+    editing,
+    onBack,
+    onEdit,
+    showPrefs,
+    practice,
+    revealCard,
+  ]);
 
   return (
     <div ref={studyContainerRef} className="study-shell" hidden={editing}>
+      <p className="visually-hidden" role="status" aria-atomic="true">
+        {card ? (
+          <>
+            <span lang="en">{card.originalForm}</span>
+            {reveal && ` · ${card.translation}`}
+          </>
+        ) : (
+          "Sesión terminada."
+        )}
+      </p>
       <div className="study-topbar">
         <button type="button" className="back icon-btn" onClick={onBack}>
           <ArrowLeftIcon size={15} />
@@ -559,48 +622,36 @@ export function StudyView({
           aria-label="Preferencias de estudio"
         >
           <div className="prefs-grid">
-            <label>
-              Imagen conceptual
-              <select
-                value={prefs.imagePosition}
-                onChange={(e) =>
-                  updatePref(
-                    "imagePosition",
-                    e.target.value as StudyPrefs["imagePosition"],
-                  )
-                }
-              >
-                <option value="back">Solo en el reverso</option>
-                <option value="front">Mostrar desde el anverso</option>
-                <option value="hidden">Ocultar imágenes</option>
-              </select>
-            </label>
-            <label>
-              Velocidad de audio
-              <select
-                value={String(prefs.playbackRate)}
-                onChange={(e) =>
-                  updatePref("playbackRate", Number(e.target.value))
-                }
-              >
-                <option value="0.8">0,8×</option>
-                <option value="1">1×</option>
-                <option value="1.2">1,2×</option>
-              </select>
-            </label>
-            <label>
-              Pausa entre palabra y oración
-              <select
-                value={prefs.audioPauseMs}
-                onChange={(event) =>
-                  updatePref("audioPauseMs", Number(event.target.value))
-                }
-              >
-                <option value={300}>300 ms</option>
-                <option value={400}>400 ms</option>
-                <option value={500}>500 ms</option>
-              </select>
-            </label>
+            <Segmented
+              label="Imagen conceptual"
+              choices={[
+                ["back", "Reverso"],
+                ["front", "Como pista"],
+                ["hidden", "Oculta"],
+              ]}
+              value={prefs.imagePosition}
+              onChange={(position) => updatePref("imagePosition", position)}
+            />
+            <Segmented
+              label="Velocidad de audio"
+              choices={[
+                [0.8, "0,8×"],
+                [1, "1×"],
+                [1.2, "1,2×"],
+              ]}
+              value={prefs.playbackRate}
+              onChange={(rate) => updatePref("playbackRate", rate)}
+            />
+            <Segmented
+              label="Pausa entre audios"
+              choices={[
+                [300, "300 ms"],
+                [400, "400 ms"],
+                [500, "500 ms"],
+              ]}
+              value={prefs.audioPauseMs}
+              onChange={(pause) => updatePref("audioPauseMs", pause)}
+            />
           </div>
           <div className="prefs-toggles">
             {(
@@ -613,22 +664,24 @@ export function StudyView({
                 ["showTranslation", "Abrir las traducciones automáticamente"],
                 ["showEnglishDefinition", "Mostrar la definición en inglés"],
                 ["showSentence", "Mostrar la oración original"],
+                ["contextHint", "Usar la oración como pista en el anverso"],
                 ["showExample", "Mostrar el ejemplo"],
                 ["showIrregular", "Mostrar las formas irregulares"],
                 ["showAdvanced", "Abrir información adicional"],
                 ["autoAudio", "Reproducción automática"],
-                ["autoWord", "Escuchar automáticamente la palabra"],
-                ["autoSource", "Escuchar automáticamente la oración original"],
+                ["autoFront", "Escuchar al entrar en la tarjeta"],
+                ["autoWord", "Escuchar la palabra al revelar"],
+                ["autoSource", "Escuchar la oración al revelar"],
+                ["autoExample", "Escuchar el ejemplo al revelar"],
               ] as const
             ).map(([key, label]) => (
-              <label className="checkbox-label" key={key}>
-                <input
-                  type="checkbox"
-                  checked={prefs[key]}
-                  onChange={(event) => updatePref(key, event.target.checked)}
-                />
-                <span>{label}</span>
-              </label>
+              <LearningSwitch
+                key={key}
+                checked={prefs[key]}
+                onChange={(checked) => updatePref(key, checked)}
+              >
+                {label}
+              </LearningSwitch>
             ))}
           </div>
         </section>
@@ -640,6 +693,14 @@ export function StudyView({
           key={card.id}
           aria-label={reveal ? "Respuesta" : "Tarjeta de estudio"}
         >
+          {!reveal && (
+            <button
+              className="flashcard-surface"
+              type="button"
+              aria-label={`Revelar el significado de ${card.originalForm}`}
+              onClick={revealCard}
+            />
+          )}
           <header className="flashcard-word">
             <h1 lang="en">{card.originalForm}</h1>
             {prefs.showIpa && ipa && <p className="flashcard-ipa">{ipa}</p>}
@@ -651,9 +712,26 @@ export function StudyView({
               label="la palabra"
               playbackRate={prefs.playbackRate}
               study={reveal ? "icon" : "label"}
-              onManual={() => cancelAudio.current()}
+              preload={
+                prefs.autoAudio && (reveal ? prefs.autoWord : prefs.autoFront)
+              }
+              onManual={stopAudio}
             />
           </header>
+          {audioBlocked && (
+            <div className="flashcard-audio-notice">
+              <p role="status">
+                El navegador necesita un clic para reproducir el audio.
+              </p>
+              <button
+                className="secondary"
+                type="button"
+                onClick={() => startAudio(clipsForFace())}
+              >
+                Activar audio
+              </button>
+            </div>
+          )}
 
           {reveal && (
             <div className="flashcard-meaning">
@@ -663,7 +741,8 @@ export function StudyView({
           )}
 
           {prefs.imagePosition !== "hidden" &&
-            (reveal || prefs.imagePosition === "front") &&
+            (reveal ||
+              (prefs.contextHint && prefs.imagePosition === "front")) &&
             imageKey &&
             imageKey !== failedImage &&
             card.image && (
@@ -676,29 +755,20 @@ export function StudyView({
                 />
               </figure>
             )}
-          {reveal &&
-            prefs.imagePosition !== "hidden" &&
-            card.visual &&
-            !imageKey &&
-            card.imageStatus !== "omitted" && (
-              <p className="flashcard-image-status muted">
-                {card.mediaCheckpoint?.image === false
-                  ? "Imagen en cola"
-                  : card.imageStatus === "pending"
-                    ? "Ilustración pendiente"
-                    : "Sin coincidencia visual"}
-              </p>
-            )}
-
-          {!reveal && prefs.showSentence && (
+          {!reveal && prefs.contextHint && prefs.showSentence && (
             <div className="flashcard-context front-context">
               <StudySource
                 card={card}
                 deckId={deck.id}
                 rate={prefs.playbackRate}
-                onManual={() => cancelAudio.current()}
+                onManual={stopAudio}
               />
             </div>
+          )}
+          {!reveal && (
+            <p className="flashcard-hint">
+              Toca la tarjeta para revelar el significado
+            </p>
           )}
 
           {reveal && (
@@ -718,8 +788,9 @@ export function StudyView({
                   card={card}
                   deckId={deck.id}
                   rate={prefs.playbackRate}
-                  onManual={() => cancelAudio.current()}
+                  onManual={stopAudio}
                   translationOpen={prefs.showTranslation}
+                  preload={prefs.autoAudio && prefs.autoSource}
                 />
               )}
               {prefs.showExample && card.examples[0] && (
@@ -734,7 +805,8 @@ export function StudyView({
                       label="el ejemplo"
                       playbackRate={prefs.playbackRate}
                       study="icon"
-                      onManual={() => cancelAudio.current()}
+                      preload={prefs.autoAudio && prefs.autoExample}
+                      onManual={stopAudio}
                     />
                   </div>
                   <p className="flashcard-sentence" lang="en">
@@ -764,7 +836,10 @@ export function StudyView({
                     </>
                   )}
                   <dt>Categoría gramatical</dt>
-                  <dd lang="en">{card.partOfSpeech}</dd>
+                  <dd>
+                    {GRAMMAR_ES[card.partOfSpeech.toLowerCase()] ??
+                      card.partOfSpeech}
+                  </dd>
                   <dt>Dificultad estimada</dt>
                   <dd>{DIFFICULTY_ES[card.difficulty]}</dd>
                   {card.classification.cefr.origin !== "unknown" && (
@@ -857,32 +932,35 @@ export function StudyView({
                       </dd>
                     </>
                   )}
-                  {sourceUrl && (
+                  {(sourceUrl || card.readingReference) && (
                     <>
                       <dt>Pasaje</dt>
                       <dd>
-                        <a href={sourceUrl} target="_blank" rel="noreferrer">
-                          Ver fuente original
-                        </a>
+                        {card.readingReference ? (
+                          <button
+                            className="secondary compact"
+                            type="button"
+                            onClick={() =>
+                              onReadSource(
+                                card.readingReference!.id,
+                                card.readingReference,
+                              )
+                            }
+                          >
+                            Ver aparición en la lectura
+                          </button>
+                        ) : (
+                          sourceUrl && (
+                            <a
+                              href={sourceUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              Ver fuente original
+                            </a>
+                          )
+                        )}
                       </dd>
-                    </>
-                  )}
-                  {card.sourceCredits?.author && (
-                    <>
-                      <dt>Autoría del pasaje</dt>
-                      <dd>{card.sourceCredits.author}</dd>
-                    </>
-                  )}
-                  {card.sourceCredits?.translator && (
-                    <>
-                      <dt>Traducción del pasaje</dt>
-                      <dd>{card.sourceCredits.translator}</dd>
-                    </>
-                  )}
-                  {Boolean(card.sourceCredits?.attributions?.length) && (
-                    <>
-                      <dt>Créditos del pasaje</dt>
-                      <dd>{card.sourceCredits?.attributions?.join(" · ")}</dd>
                     </>
                   )}
                 </dl>
@@ -891,18 +969,38 @@ export function StudyView({
           )}
         </section>
       ) : (
-        <section className="panel empty">
+        <section className="panel empty study-completion">
           <h1>
             {practice ? "Práctica terminada" : "Repaso terminado"}
             <span className="dot">.</span>
           </h1>
           <p>
-            {index} {index === 1 ? "tarjeta vista" : "tarjetas vistas"} en esta
+            {index} de {queue.length}{" "}
+            {index === 1 ? "tarjeta estudiada" : "tarjetas estudiadas"} en esta
             sesión.
           </p>
+          {nextDue && (
+            <p>
+              Próximo repaso de esta sesión:{" "}
+              {new Intl.DateTimeFormat("es", {
+                dateStyle: "medium",
+                timeStyle: "short",
+              }).format(new Date(nextDue))}
+              .
+            </p>
+          )}
           <button type="button" className="primary" onClick={onBack}>
             Volver al mazo
           </button>
+          {deck.readingId && (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => onReadSource(deck.readingId!)}
+            >
+              Continuar leyendo
+            </button>
+          )}
         </section>
       )}
       {card && (
@@ -913,7 +1011,9 @@ export function StudyView({
             </p>
           )}
           <div className="study-controls-meta">
-            <span>{queue.length - index} restantes</span>
+            <span>
+              Tarjeta {index + 1} de {queue.length}
+            </span>
             {!practice && (
               <span className="study-counts">
                 <span className={remaining.new ? "count-new" : ""}>
@@ -937,10 +1037,17 @@ export function StudyView({
               </button>
             )}
           </div>
+          <progress
+            className="study-progress"
+            aria-label="Progreso de la sesión"
+            value={index}
+            max={queue.length}
+          />
           {reveal && practice ? (
             <button
               className="primary wide"
               onClick={() => {
+                stopAudio();
                 setReveal(false);
                 setIndex(index + 1);
               }}
@@ -948,7 +1055,11 @@ export function StudyView({
               Siguiente tarjeta
             </button>
           ) : reveal ? (
-            <div className="ratings">
+            <div
+              className="ratings"
+              role="group"
+              aria-label="Cuánto recordaste"
+            >
               {RATINGS.map(({ rating, label, key }) => {
                 const now = new Date();
                 const next = nextReview(
@@ -966,16 +1077,11 @@ export function StudyView({
                     disabled={
                       pending || Boolean(retryRating && retryRating !== rating)
                     }
-                    className={`rating-btn ${rating === "good" ? "primary" : "secondary"}`}
+                    className="rating-btn secondary"
                     onClick={() => void rate(rating)}
                   >
                     <span className="rating-label">
-                      <kbd
-                        className={`kbd ${rating === "good" ? "on-brand" : ""}`}
-                      >
-                        {key}
-                      </kbd>{" "}
-                      {label}
+                      <kbd className="kbd">{key}</kbd> {label}
                     </span>
                     <small>{hint}</small>
                   </button>
@@ -983,7 +1089,7 @@ export function StudyView({
               })}
             </div>
           ) : (
-            <button className="primary wide" onClick={() => setReveal(true)}>
+            <button className="primary wide" onClick={revealCard}>
               Mostrar respuesta <kbd className="kbd on-brand">Espacio</kbd>
             </button>
           )}

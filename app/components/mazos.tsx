@@ -82,6 +82,15 @@ export function MazoList({
                 {deck.readingTitle && deck.readingTitle !== deck.title && (
                   <small>{deck.readingTitle}</small>
                 )}
+                {deck.lastReviewedAt && (
+                  <small>
+                    Último repaso ·{" "}
+                    {new Intl.DateTimeFormat("es", {
+                      day: "numeric",
+                      month: "short",
+                    }).format(new Date(deck.lastReviewedAt))}
+                  </small>
+                )}
                 {deck.stage !== "completed" && (
                   <small>{stages[deck.stage]}</small>
                 )}
@@ -203,6 +212,7 @@ export function MazoDetail({
   onManual,
   onGenerate,
   onUpdate,
+  onRead,
   busy: starting,
 }: {
   deck: DeckDetail;
@@ -212,6 +222,7 @@ export function MazoDetail({
   onManual: () => void;
   onGenerate: () => void;
   onUpdate: (title: string, description: string) => Promise<void>;
+  onRead: (id: string) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -219,12 +230,36 @@ export function MazoDetail({
   const imagePending = deck.cards.filter(
     (card) => card.imageStatus === "pending",
   ).length;
+  const sourceCredits = [
+    ...new Set(
+      deck.cards.flatMap(({ sourceCredits }) =>
+        sourceCredits
+          ? [
+              sourceCredits.author && `Autoría: ${sourceCredits.author}`,
+              sourceCredits.translator &&
+                `Traducción: ${sourceCredits.translator}`,
+              ...(sourceCredits.attributions ?? []),
+            ].filter((item): item is string => Boolean(item))
+          : [],
+      ),
+    ),
+  ];
   return (
     <section className="learning-page mazo-detail">
       <h1>{deck.title}</h1>
       {(deck.readingTitle || deck.sourceUrl) && (
         <p className="muted">
-          {deck.sourceUrl ? (
+          {deck.readingId ? (
+            <button
+              className="secondary compact"
+              type="button"
+              onClick={() => onRead(deck.readingId!)}
+            >
+              {deck.readingTitle
+                ? `Leer «${deck.readingTitle}»`
+                : "Continuar lectura"}
+            </button>
+          ) : deck.sourceUrl ? (
             <a href={deck.sourceUrl} target="_blank" rel="noreferrer">
               {deck.readingTitle || "Abrir lectura de origen"}
             </a>
@@ -337,6 +372,16 @@ export function MazoDetail({
             Guardar cambios
           </button>
         </form>
+      )}
+      {sourceCredits.length > 0 && (
+        <details className="deck-sources">
+          <summary>Fuentes y créditos del pasaje</summary>
+          <ul>
+            {sourceCredits.map((credit) => (
+              <li key={credit}>{credit}</li>
+            ))}
+          </ul>
+        </details>
       )}
     </section>
   );

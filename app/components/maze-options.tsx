@@ -7,8 +7,10 @@ const audioDefaults = {
   voice: "af_heart" as VoiceId,
   rate: 1,
   auto: true,
+  autoFront: true,
   autoWord: true,
   autoSource: true,
+  autoExample: true,
   pauseMs: 400,
 };
 export function loadAudioSettings() {
@@ -21,8 +23,10 @@ export function loadAudioSettings() {
         ? Number(saved.rate)
         : audioDefaults.rate,
       auto: typeof saved.auto === "boolean" ? saved.auto : audioDefaults.auto,
+      autoFront: saved.autoFront !== false,
       autoWord: saved.autoWord !== false,
       autoSource: saved.autoSource !== false,
+      autoExample: saved.autoExample !== false,
       pauseMs: [300, 400, 500].includes(saved.pauseMs)
         ? Number(saved.pauseMs)
         : audioDefaults.pauseMs,
@@ -42,14 +46,12 @@ export interface StudyOptions {
   newLimit: number;
   reviewLimit: number;
   order: "deck" | "new" | "review";
-  autoAudio: boolean;
 }
 
 const defaults: StudyOptions = {
   newLimit: 20,
   reviewLimit: 200,
   order: "deck",
-  autoAudio: false,
 };
 
 export function loadStudyOptions(id: string): StudyOptions {
@@ -139,16 +141,6 @@ export function MazoOptions({
               <option value="new">Nuevas primero</option>
               <option value="review">Repasos primero</option>
             </select>
-          </label>
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={options.autoAudio}
-              onChange={(event) =>
-                setOptions({ ...options, autoAudio: event.target.checked })
-              }
-            />{" "}
-            Reproducir audio de la palabra al entrar en la tarjeta
           </label>
           <button className="secondary">Guardar preferencias</button>
           {saved && (
