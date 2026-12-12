@@ -6,6 +6,9 @@ FROM base AS build
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
+    && APP_DATA_DIR=/tmp/vokai-landing-audio npm run landing:audio \
+    && rm -rf /tmp/vokai-landing-audio /var/lib/apt/lists/*
 RUN npm run build && npm prune --omit=dev --no-audit --no-fund
 
 FROM base AS runtime
