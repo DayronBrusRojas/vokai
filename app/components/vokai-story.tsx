@@ -246,12 +246,8 @@ export function VokaiStory({ urlEnabled }: { urlEnabled: boolean }) {
               data-index={index}
               href={`#${beat.id}`}
               onClick={(event) => move(beat.id, event)}
-              title={beat.label}
             >
-              <span aria-hidden="true">
-                {String(index + 1).padStart(2, "0")}
-              </span>
-              <span>{beat.label}</span>
+              {beat.label}
             </a>
           ))}
         </nav>
