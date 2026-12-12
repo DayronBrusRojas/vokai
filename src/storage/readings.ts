@@ -8,13 +8,15 @@ import {
   type AnalysisStage,
 } from "../domain/document.ts";
 import {
+  cardMatchesReadingSense,
+  contextualSenseKey,
   lemmaKey,
   readingCitation,
-  readerSense,
   readingMetadata,
   readingWords,
   type ReaderResolution,
   type ReadingChapter,
+  type ReadingDeck,
   type ReadingLocation,
   type ReadingMetadata,
   type ReadingPosition,
@@ -24,8 +26,10 @@ import {
 } from "../domain/reading.ts";
 import {
   createDeckSchema,
+  hasPreparedReadingPlan,
   type DeckInput,
   type GenerationPlan,
+  type StudyCard,
 } from "../domain/decks.ts";
 import { normalizePassage } from "../domain/stages.ts";
 import { database } from "./decks.ts";
@@ -240,6 +244,7 @@ type LookupRow = {
   prepared_entry?: Record<string, unknown>;
   status?: ReadingTerm["status"];
   meaning?: string;
+  saved_occurrence?: boolean;
   lease_token?: string;
   lease_until?: Date;
 };
@@ -260,6 +265,8 @@ function termRow(row: LookupRow): ReadingTerm {
     meaning: row.meaning,
     audio: Boolean(row.audio_key),
     prepared: row.prepared,
+    senseKey: row.resolution?.senseKey,
+    savedOccurrence: row.saved_occurrence,
   };
 }
 
@@ -278,20 +285,29 @@ export async function getReading(
   await materialize(owner, row);
   const number = chapter ?? row.position_chapter;
   const { rows: terms } = await database().query<LookupRow>(
-    `SELECT l.*,s.meaning,s.prepared_entry IS NOT NULL AS prepared, CASE
+    `SELECT l.*,s.meaning,s.lookup_id=l.id AS saved_occurrence,s.prepared_entry IS NOT NULL AS prepared, CASE
        WHEN v.status='known' THEN 'known' WHEN d.card_id IS NOT NULL THEN 'learning'
        WHEN s.lookup_id IS NOT NULL THEN 'saved' ELSE 'consulted' END AS status
     FROM vokai_reader_lookup l
-    LEFT JOIN vokai_reading_selection s ON s.owner_id=l.owner_id AND s.reading_id=l.reading_id AND s.lookup_id=l.id
+    LEFT JOIN vokai_reading_selection s ON s.owner_id=l.owner_id AND s.reading_id=l.reading_id AND s.sense_key=l.resolution->>'senseKey'
     LEFT JOIN vokai_personal_vocabulary v ON v.owner_id=l.owner_id AND v.sense_key=l.resolution->>'senseKey'
     LEFT JOIN LATERAL (SELECT c->>'id' AS card_id FROM vokai_deck deck CROSS JOIN LATERAL jsonb_array_elements(deck.cards) c
       WHERE deck.owner_id=l.owner_id AND deck.id=$4 AND c->'readingReference'->>'id'=l.reading_id::text
         AND EXISTS (SELECT 1 FROM vokai_review_state review WHERE review.owner_id=deck.owner_id AND review.deck_id=deck.id AND review.card_id::text=c->>'id')
         AND (c->'readingReference'->>'chapter')::int=l.chapter AND (c->'readingReference'->>'paragraph')::int=l.paragraph
         AND (c->'readingReference'->>'offset')::int=l.start_offset LIMIT 1) d ON true
-    WHERE l.owner_id=$1 AND l.reading_id=$2 AND (l.chapter=$3 OR s.lookup_id IS NOT NULL) AND l.resolution IS NOT NULL
+    WHERE l.owner_id=$1 AND l.reading_id=$2 AND (l.chapter=$3 OR s.lookup_id=l.id OR v.status='known') AND l.resolution IS NOT NULL
     ORDER BY l.chapter,l.paragraph,l.start_offset`,
     [owner, id, number, row.deck_id],
+  );
+  const { rows: linked } = await database().query<
+    ReadingDeck & { cards: StudyCard[] }
+  >(
+    `SELECT d.id,d.input->>'title' AS title,d.stage,jsonb_array_length(d.cards) AS total,d.cards
+       FROM vokai_reading_deck_link link
+       JOIN vokai_deck d ON d.owner_id=link.owner_id AND d.id=link.deck_id
+       WHERE link.owner_id=$1 AND link.reading_id=$2 ORDER BY (d.id=$3) DESC, link.created_at`,
+    [owner, id, row.deck_id],
   );
   return {
     ...summarize(row),
@@ -300,7 +316,20 @@ export async function getReading(
       count: c.paragraphs.length,
     })),
     chapter: row.chapters[number],
-    terms: terms.map(termRow),
+    terms: terms.map((row) => ({
+      ...termRow(row),
+      deckIds: linked
+        .filter((deck) =>
+          deck.cards.some((card) => matchesLookup(card, row, id)),
+        )
+        .map((deck) => deck.id),
+    })),
+    linkedDecks: linked.map(({ id, title, total, stage }) => ({
+      id,
+      title,
+      total,
+      stage,
+    })),
   };
 }
 
@@ -376,8 +405,8 @@ export async function claimReadingLookup(
   const {
     rows: [cached],
   } = await database().query<LookupRow>(
-    `SELECT l.*,s.meaning,s.prepared_entry IS NOT NULL AS prepared,CASE WHEN s.lookup_id IS NOT NULL THEN 'saved' WHEN v.status='known' THEN 'known' ELSE 'consulted' END AS status
-    FROM vokai_reader_lookup l LEFT JOIN vokai_reading_selection s ON s.owner_id=l.owner_id AND s.reading_id=l.reading_id AND s.lookup_id=l.id
+    `SELECT l.*,s.meaning,s.lookup_id=l.id AS saved_occurrence,s.prepared_entry IS NOT NULL AS prepared,CASE WHEN v.status='known' THEN 'known' WHEN s.lookup_id IS NOT NULL THEN 'saved' ELSE 'consulted' END AS status
+    FROM vokai_reader_lookup l LEFT JOIN vokai_reading_selection s ON s.owner_id=l.owner_id AND s.reading_id=l.reading_id AND s.sense_key=l.resolution->>'senseKey'
     LEFT JOIN vokai_personal_vocabulary v ON v.owner_id=l.owner_id AND v.sense_key=l.resolution->>'senseKey'
     WHERE l.owner_id=$1 AND l.reading_id=$2 AND l.chapter=$3 AND l.paragraph=$4 AND l.start_offset=$5 AND l.end_offset=$6`,
     [owner, id, where.chapter, where.paragraph, where.start, where.end],
@@ -396,6 +425,19 @@ export async function finishReadingLookup(
   resolution?: ReaderResolution,
   ipa?: string,
 ) {
+  let senseKey: string | undefined;
+  if (resolution) {
+    const {
+      rows: [compatible],
+    } = await database().query<{ key: string }>(
+      `SELECT resolution->>'senseKey' AS key FROM vokai_reader_lookup
+       WHERE owner_id=$1 AND lower(resolution->>'lemma')=lower($2) AND resolution->>'partOfSpeech'=$3
+         AND lower(trim(resolution->>'gloss'))=lower(trim($4)) AND resolution ? 'senseKey'
+       ORDER BY created_at,id LIMIT 1`,
+      [owner, resolution.lemma, resolution.partOfSpeech, resolution.gloss],
+    );
+    senseKey = compatible?.key ?? contextualSenseKey(resolution);
+  }
   const {
     rows: [row],
   } = await database().query<LookupRow>(
@@ -407,7 +449,7 @@ export async function finishReadingLookup(
       resolution
         ? JSON.stringify({
             ...resolution,
-            senseKey: readerSense(resolution),
+            senseKey,
             ipa,
           })
         : null,
@@ -452,32 +494,29 @@ export async function updateReadingTerm(
     }
     const resolution = row.resolution;
     const key = resolution.senseKey;
-    let savedMeaning: string | undefined;
+    type Selection = {
+      meaning: string;
+      prepared: boolean;
+      saved_occurrence: boolean;
+    };
+    let selection: Selection | undefined;
     if (action === "save") {
-      const {
-        rows: [selection],
-      } = await client.query<{ meaning: string }>(
+      const result = await client.query<Selection>(
         `INSERT INTO vokai_reading_selection(owner_id,reading_id,sense_key,lookup_id,meaning,prep_after)
       VALUES($1,$2,$3,$4,coalesce($5,$6),now()+interval '12 seconds')
       ON CONFLICT(owner_id,reading_id,sense_key) DO UPDATE SET
-        lookup_id=excluded.lookup_id,meaning=coalesce($5,vokai_reading_selection.meaning),
-        prep_after=CASE WHEN vokai_reading_selection.lookup_id=excluded.lookup_id
-          AND ($5 IS NULL OR $5=vokai_reading_selection.meaning) AND vokai_reading_selection.prepared_entry IS NOT NULL
-          THEN NULL ELSE excluded.prep_after END,
-        prep_token=NULL,
-        prepared_entry=CASE WHEN vokai_reading_selection.lookup_id=excluded.lookup_id
-          AND ($5 IS NULL OR $5=vokai_reading_selection.meaning) THEN vokai_reading_selection.prepared_entry END
-      RETURNING meaning`,
+        meaning=coalesce($5,vokai_reading_selection.meaning)
+      RETURNING meaning, prepared_entry IS NOT NULL AS prepared, lookup_id=$4 AS saved_occurrence`,
         [owner, reading, key, id, meaning ?? null, resolution.meaning],
       );
-      savedMeaning = selection.meaning;
+      selection = result.rows[0];
       await client.query(
         `UPDATE vokai_reader_lookup
          SET audio_requested_at=coalesce(audio_requested_at,now()),audio_failed=false
          WHERE owner_id=$1 AND id=$2 AND audio_key IS NULL`,
         [owner, id],
       );
-    } else
+    } else if (action === "remove")
       await client.query(
         "DELETE FROM vokai_reading_selection WHERE owner_id=$1 AND reading_id=$2 AND sense_key=$3",
         [owner, reading, key],
@@ -508,7 +547,9 @@ export async function updateReadingTerm(
           : action === "save"
             ? "saved"
             : "known",
-      meaning: savedMeaning,
+      meaning: selection?.meaning,
+      prepared: selection?.prepared,
+      savedOccurrence: selection?.saved_occurrence,
     };
   } catch (error) {
     await client.query("ROLLBACK");
@@ -518,12 +559,35 @@ export async function updateReadingTerm(
   }
 }
 
+function matchesLookup(card: StudyCard, lookup: LookupRow, readingId: string) {
+  return Boolean(
+    lookup.resolution &&
+    cardMatchesReadingSense(card, {
+      resolution: lookup.resolution,
+      senseKey: lookup.resolution.senseKey,
+      readingId,
+      chapter: lookup.chapter,
+      paragraph: lookup.paragraph,
+      offset: lookup.start_offset,
+    }),
+  );
+}
+
 export async function prepareReadingDeck(
   owner: string,
   reading: string,
   requestId: string,
   target: string | null,
   voice: DeckInput["voice"],
+  {
+    termId,
+    newDeck = false,
+    authorize,
+  }: {
+    termId?: string;
+    newDeck?: boolean;
+    authorize?: () => Promise<unknown>;
+  } = {},
 ) {
   const client = await database().connect();
   try {
@@ -546,26 +610,65 @@ export async function prepareReadingDeck(
     );
     if (duplicate) {
       await client.query("COMMIT");
-      return requestId;
+      return { id: requestId };
     }
-    if (
-      target &&
-      !(
-        await client.query(
-          "SELECT 1 FROM vokai_deck WHERE owner_id=$1 AND id=$2 AND stage='completed' AND target_deck_id IS NULL",
-          [owner, target],
-        )
-      ).rowCount
-    ) {
+    const {
+      rows: [primary],
+    } = await client.query<{ id: string }>(
+      "SELECT id FROM vokai_deck WHERE owner_id=$1 AND id=$2 AND target_deck_id IS NULL",
+      [owner, r.deck_id],
+    );
+    target ??= newDeck ? null : (primary?.id ?? null);
+    const {
+      rows: [existing],
+    } = await client.query<{ id: string; includes_term: boolean }>(
+      `SELECT job.id, $4::uuid IS NULL OR EXISTS (
+        SELECT 1 FROM vokai_reader_lookup lookup,
+          jsonb_each(job.generation_plan->'reading'->'entries') entry
+        WHERE lookup.owner_id=$1 AND lookup.reading_id=$2 AND lookup.id=$4
+          AND entry.value->>'senseKey'=lookup.resolution->>'senseKey'
+      ) AS includes_term
+      FROM vokai_deck job
+      WHERE job.owner_id=$1 AND job.generation_plan->'reading'->>'id'=$2::uuid::text
+        AND job.stage NOT IN ('completed','cancelled','error')
+        AND (job.target_deck_id IS NOT DISTINCT FROM $3::uuid OR job.id=$3)
+      ORDER BY job.created_at LIMIT 1`,
+      [owner, reading, target, termId ?? null],
+    );
+    if (existing) {
+      await client.query("COMMIT");
+      return { id: existing.id, destinationBusy: !existing.includes_term };
+    }
+    const {
+      rows: [destination],
+    } = await client.query<{ cards: StudyCard[]; input: DeckInput }>(
+      "SELECT cards,input FROM vokai_deck WHERE owner_id=$1 AND id=$2 AND stage='completed' AND target_deck_id IS NULL",
+      [owner, target],
+    );
+    if (target && !destination) {
       await client.query("ROLLBACK");
       return;
     }
-    const { rows: entries } = await client.query<LookupRow>(
+    const { rows: selected } = await client.query<LookupRow>(
       `SELECT l.*,s.meaning,s.prepared_entry FROM vokai_reading_selection s JOIN vokai_reader_lookup l ON l.owner_id=s.owner_id AND l.id=s.lookup_id
-      WHERE s.owner_id=$1 AND s.reading_id=$2 ORDER BY s.created_at,s.sense_key LIMIT 101`,
-      [owner, reading],
+      LEFT JOIN vokai_personal_vocabulary v ON v.owner_id=s.owner_id AND v.sense_key=s.sense_key
+      WHERE s.owner_id=$1 AND s.reading_id=$2 AND v.status IS DISTINCT FROM 'known'
+        AND ($3::uuid IS NULL OR s.sense_key=(SELECT resolution->>'senseKey' FROM vokai_reader_lookup WHERE owner_id=$1 AND reading_id=$2 AND id=$3)) ORDER BY s.created_at,s.sense_key`,
+      [owner, reading, termId ?? null],
     );
-    if (!entries.length || entries.length > 100) {
+    const entries = selected
+      .filter(
+        (entry) =>
+          !destination?.cards.some((card) =>
+            matchesLookup(card, entry, reading),
+          ),
+      )
+      .slice(0, 100);
+    if (!entries.length && selected.length && target) {
+      await client.query("COMMIT");
+      return { id: target, alreadyIncluded: true };
+    }
+    if (!entries.length) {
       await client.query("ROLLBACK");
       return;
     }
@@ -610,6 +713,7 @@ export async function prepareReadingDeck(
       };
       plan.candidates.push(candidate);
       plan.reading!.entries[candidateKey(candidate)] = {
+        senseKey: entry.resolution.senseKey,
         resolution: {
           ...entry.resolution,
           meaning: entry.meaning ?? entry.resolution.meaning,
@@ -620,7 +724,8 @@ export async function prepareReadingDeck(
         sentenceOffset: start - s.start,
         preparedEntry: entry.prepared_entry ?? undefined,
         preparedWordAudio:
-          voice === "af_heart" && entry.audio_requested_at
+          (destination?.input.voice ?? voice) === "af_heart" &&
+          entry.audio_requested_at
             ? (entry.audio_key ?? undefined)
             : undefined,
       };
@@ -636,11 +741,11 @@ export async function prepareReadingDeck(
           text);
     const parsed = createDeckSchema.safeParse({
       requestId,
-      title: r.title.slice(0, 100),
+      title: destination?.input.title ?? r.title.slice(0, 100),
       level: "B2",
       maxCards: entries.length,
       source: { kind: "text", text: sourceText },
-      voice,
+      voice: destination?.input.voice ?? voice,
       speed: 1,
     });
     if (!parsed.success) {
@@ -648,6 +753,7 @@ export async function prepareReadingDeck(
       return;
     }
     const input = parsed.data;
+    if (!hasPreparedReadingPlan(plan)) await authorize?.();
     await client.query(
       "INSERT INTO vokai_deck(owner_id,id,input,target_deck_id,generation_plan) VALUES($1,$2,$3,$4,$5)",
       [owner, requestId, JSON.stringify(input), target, JSON.stringify(plan)],
@@ -657,11 +763,15 @@ export async function prepareReadingDeck(
       [owner, requestId, reading],
     );
     await client.query(
-      "UPDATE vokai_reading SET deck_id=$3 WHERE owner_id=$1 AND id=$2",
+      "INSERT INTO vokai_reading_deck_link(owner_id,reading_id,deck_id) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
+      [owner, reading, target ?? requestId],
+    );
+    await client.query(
+      "UPDATE vokai_reading SET deck_id=$3 WHERE owner_id=$1 AND id=$2 AND NOT EXISTS (SELECT 1 FROM vokai_deck WHERE owner_id=$1 AND id=vokai_reading.deck_id)",
       [owner, reading, target ?? requestId],
     );
     await client.query("COMMIT");
-    return requestId;
+    return { id: requestId };
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;

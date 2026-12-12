@@ -72,6 +72,8 @@ type Row = {
   cards: StudyCard[];
   source_url: string | null;
   reading_title?: string;
+  reading_id?: string;
+  last_reviewed_at?: Date;
   error: string | null;
   due_ids: string[];
   new_ids: string[];
@@ -112,8 +114,13 @@ const reviewStates = `LATERAL (
   WHERE r.owner_id=d.owner_id AND r.deck_id=d.id
 ) review`;
 
-const readingTitle = `(SELECT title FROM vokai_reading
-  WHERE owner_id=d.owner_id AND deck_id=d.id ORDER BY created_at DESC LIMIT 1) AS reading_title`;
+const readingOrigin = `LEFT JOIN LATERAL (
+  SELECT r.id AS reading_id,r.title AS reading_title FROM vokai_reading_deck_link link
+  JOIN vokai_reading r ON r.owner_id=link.owner_id AND r.id=link.reading_id
+  WHERE link.owner_id=d.owner_id AND link.deck_id=d.id
+  ORDER BY (r.deck_id=d.id) DESC,link.created_at,r.id LIMIT 1
+) origin ON true`;
+const lastReviewed = `(SELECT max(e.created_at) FROM vokai_review_event e WHERE e.owner_id=d.owner_id AND e.deck_id=d.id) AS last_reviewed_at`;
 
 function summarize(row: Row): DeckSummary {
   return {
@@ -133,14 +140,16 @@ function summarize(row: Row): DeckSummary {
     cardsRequested: row.input.maxCards,
     sourceUrl: row.source_url,
     readingTitle: row.reading_title ?? undefined,
+    readingId: row.reading_id ?? undefined,
+    lastReviewedAt: row.last_reviewed_at?.toISOString(),
     error: row.error,
   };
 }
 
 export async function listDecks(owner: string) {
   const { rows } = await database().query<Row>(
-    `SELECT d.*, ${dueIds}, ${newIds}, review.*, ${readingTitle}
-      FROM vokai_deck d CROSS JOIN ${reviewStates}
+    `SELECT d.*, ${dueIds}, ${newIds}, review.*, origin.*, ${lastReviewed}
+      FROM vokai_deck d CROSS JOIN ${reviewStates} ${readingOrigin}
       WHERE d.owner_id=$1 AND (d.target_deck_id IS NULL OR d.stage<>'completed') ORDER BY d.created_at DESC LIMIT 100`,
     [owner],
   );
@@ -154,7 +163,7 @@ export async function getDeck(
   const {
     rows: [row],
   } = await database().query<Row>(
-    `SELECT d.*, ${dueIds}, ${newIds}, review.*, ${readingTitle} FROM vokai_deck d CROSS JOIN ${reviewStates} WHERE owner_id=$1 AND id=$2`,
+    `SELECT d.*, ${dueIds}, ${newIds}, review.*, origin.*, ${lastReviewed} FROM vokai_deck d CROSS JOIN ${reviewStates} ${readingOrigin} WHERE d.owner_id=$1 AND d.id=$2`,
     [owner, id],
   );
   return (
@@ -243,6 +252,13 @@ export async function deleteDeck(owner: string, id: string) {
     );
     const deleted = await client.query(
       "DELETE FROM vokai_deck WHERE owner_id=$1 AND id=$2",
+      [owner, id],
+    );
+    await client.query(
+      `UPDATE vokai_reading r SET deck_id=(
+        SELECT link.deck_id FROM vokai_reading_deck_link link
+        WHERE link.owner_id=r.owner_id AND link.reading_id=r.id ORDER BY link.created_at,link.deck_id LIMIT 1
+      ) WHERE r.owner_id=$1 AND r.deck_id=$2`,
       [owner, id],
     );
     await client.query("COMMIT");
@@ -418,7 +434,9 @@ export async function finishJob(
          FROM jsonb_array_elements($6::jsonb) WITH ORDINALITY AS batch(card, ordinal)
          WHERE NOT EXISTS (
            SELECT 1 FROM jsonb_array_elements(d.cards) existing
-           WHERE existing->>'senseId'=card->>'senseId'
+           WHERE CASE WHEN existing->'readingReference' ? 'senseKey' AND card->'readingReference' ? 'senseKey'
+             THEN existing->'readingReference'->>'senseKey'=card->'readingReference'->>'senseKey'
+             ELSE existing->>'senseId'=card->>'senseId' END
          )
        ), '[]'::jsonb)
        FROM job WHERE $4='completed' AND d.owner_id=$1 AND d.id=job.target_deck_id AND d.stage='completed'

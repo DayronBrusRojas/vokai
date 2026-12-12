@@ -49,6 +49,8 @@ const action = z.discriminatedUnion("action", [
     action: z.literal("prepare"),
     requestId: z.uuid(),
     target: z.uuid().nullable(),
+    termId: z.uuid().optional(),
+    newDeck: z.boolean().optional(),
     voice: voiceIdSchema.default("af_heart"),
   }),
   z.object({ action: z.literal("audio"), termId: z.uuid() }),
@@ -87,16 +89,25 @@ export async function POST(request: Request, { params }: Context) {
       return new Response(null, { status: 204 });
     }
     if (body.action === "prepare") {
-      await pilotLanguageModel(owner);
       const deck = await prepareReadingDeck(
         owner,
         id,
         body.requestId,
         body.target,
         body.voice,
+        {
+          termId: body.termId,
+          newDeck: body.newDeck,
+          authorize: () => pilotLanguageModel(owner),
+        },
       );
+      if (deck?.destinationBusy)
+        return fail(
+          "El mazo ya está preparando otras tarjetas. Puedes añadir este sentido cuando termine.",
+          409,
+        );
       return deck
-        ? Response.json({ id: deck }, { status: 202 })
+        ? Response.json(deck, { status: deck.alreadyIncluded ? 200 : 202 })
         : fail(
             "Guarda de 1 a 100 sentidos distintos y elige un mazo disponible.",
             409,

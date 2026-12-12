@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { cardSchema, requestSchema } from "./contracts.ts";
-import type { DocumentCandidate } from "./document.ts";
+import { candidateKey, type DocumentCandidate } from "./document.ts";
 import type { ReaderResolution } from "./reading.ts";
 
 export const maxGeneratedCards = 100;
@@ -22,6 +22,7 @@ export interface GenerationPlan {
       string,
       {
         resolution: ReaderResolution;
+        senseKey?: string;
         chapter: number;
         paragraph: number;
         offset: number;
@@ -31,6 +32,17 @@ export interface GenerationPlan {
       }
     >;
   };
+}
+
+export function hasPreparedReadingPlan(plan?: GenerationPlan) {
+  return Boolean(
+    plan?.reading &&
+    plan.candidates.length &&
+    plan.candidates.every(
+      (candidate) =>
+        plan.reading?.entries[candidateKey(candidate)]?.preparedEntry,
+    ),
+  );
 }
 
 export const voiceIdSchema = z.enum([
@@ -173,6 +185,7 @@ export const studyCardSchema = cardSchema.and(
         chapter: z.number().int().nonnegative(),
         paragraph: z.number().int().nonnegative(),
         offset: z.number().int().nonnegative(),
+        senseKey: z.string().max(360).optional(),
       })
       .optional(),
     sourceUrl: z.url().nullable().optional(),
@@ -282,6 +295,8 @@ export interface DeckSummary {
   cardsRequested?: number;
   sourceUrl?: string | null;
   readingTitle?: string;
+  readingId?: string;
+  lastReviewedAt?: string;
   error: string | null;
 }
 

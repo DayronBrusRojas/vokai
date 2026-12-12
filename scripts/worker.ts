@@ -19,6 +19,7 @@ import {
   safeGenerationMessage,
 } from "../src/workflow/generate.ts";
 import { AgentFailure } from "../src/domain/agent-runtime.ts";
+import { hasPreparedReadingPlan } from "../src/domain/decks.ts";
 import { pilotLanguageModel } from "../src/agents/pilot.ts";
 import {
   claimAnalysis,
@@ -133,6 +134,14 @@ try {
       const languageModel = await pilotLanguageModel(job.ownerId, {
         jobId: job.id,
         operation: job.plan?.reading ? "reader_deck" : "automatic_deck",
+      }).catch((error) => {
+        if (
+          error instanceof AgentFailure &&
+          error.kind === "session" &&
+          hasPreparedReadingPlan(job.plan)
+        )
+          return undefined;
+        throw error;
       });
       let analysis = job.input.analysisId
         ? (await getAnalysis(job.ownerId, job.input.analysisId))?.result
@@ -144,6 +153,7 @@ try {
         job.input.source.kind === "url" &&
         !job.input.analysisId
       ) {
+        if (!languageModel) throw new AgentFailure("session");
         const analysisStarted = performance.now();
         analysis = await analyzeUrl(
           job.input.source.url,

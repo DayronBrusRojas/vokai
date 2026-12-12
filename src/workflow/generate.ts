@@ -10,6 +10,7 @@ import {
   type ImageAsset,
 } from "../domain/contracts.ts";
 import {
+  hasPreparedReadingPlan,
   studyCardSchema,
   type DeckInput,
   type DeckMetrics,
@@ -32,7 +33,11 @@ import type {
   VisionProvider,
 } from "../domain/providers.ts";
 import { normalizePassage, vocabularySentences } from "../domain/stages.ts";
-import { readerSense } from "../domain/reading.ts";
+import {
+  cardMatchesReadingSense,
+  contextualSenseKey,
+  readerSense,
+} from "../domain/reading.ts";
 import { citeStudyExcerpt, targetOffset } from "../domain/study-evidence.ts";
 import { classifyVisualStrategy, resolveVisual } from "../domain/visuals.ts";
 import {
@@ -372,7 +377,20 @@ export async function generateDeck(
   const destination = hooks?.destinationCards ?? [];
   let knownSenses = 0;
   let skippedKnown = 0;
-  const provider = hooks?.languageModel;
+  const provider: LanguageModelProvider | undefined =
+    hooks?.languageModel ??
+    (hasPreparedReadingPlan(hooks?.plan)
+      ? ({
+          id: "reader-cache",
+          capabilities: [],
+          requiresApiKey: false,
+          billingMode: "local" as const,
+          combinedLearning: true,
+          async generate() {
+            throw new AgentFailure("session");
+          },
+        } satisfies LanguageModelProvider)
+      : undefined);
   if (!provider) throw new AgentFailure("session");
   const combinedLearning = provider.combinedLearning;
   const activeProviders = {
@@ -1265,13 +1283,20 @@ export async function generateDeck(
         }
         if (
           !candidate.readingEntry &&
-          hooks?.knownReadingSenses?.has(
-            readerSense({
+          (hooks?.knownReadingSenses?.has(
+            contextualSenseKey({
               lemma: candidate.lemma,
               partOfSpeech: entry.partOfSpeech,
-              meaning: localized.spanishMeaning,
+              gloss: entry.gloss,
             }),
-          )
+          ) ||
+            hooks?.knownReadingSenses?.has(
+              readerSense({
+                lemma: candidate.lemma,
+                partOfSpeech: entry.partOfSpeech,
+                meaning: localized.spanishMeaning,
+              }),
+            ))
         ) {
           skippedKnown++;
           resolvedCandidates.add(candidateKey(candidate));
@@ -1305,16 +1330,26 @@ export async function generateDeck(
             .replace(/[^\p{L}\p{N}]+/gu, " ")
             .trim();
         const sameSense = (card: StudyCard) =>
-          card.senseId === senseId ||
-          (card.lemma.toLowerCase() === candidate.lemma &&
-            card.partOfSpeech === entry.partOfSpeech &&
-            meaningKey(card.translation) ===
-              meaningKey(localized.spanishMeaning));
+          candidate.readingEntry?.senseKey && hooks?.plan?.reading
+            ? cardMatchesReadingSense(card, {
+                resolution: candidate.readingEntry.resolution,
+                senseKey: candidate.readingEntry.senseKey,
+                readingId: hooks.plan.reading.id,
+                chapter: candidate.readingEntry.chapter,
+                paragraph: candidate.readingEntry.paragraph,
+                offset: candidate.readingEntry.offset,
+              })
+            : card.senseId === senseId ||
+              (card.lemma.toLowerCase() === candidate.lemma &&
+                card.partOfSpeech === entry.partOfSpeech &&
+                meaningKey(card.translation) ===
+                  meaningKey(localized.spanishMeaning));
         if (
           destination.some(
             (card) =>
               sameSense(card) ||
-              (card.lemma.toLowerCase() === candidate.lemma &&
+              (!candidate.readingEntry?.senseKey &&
+                card.lemma.toLowerCase() === candidate.lemma &&
                 card.partOfSpeech === entry.partOfSpeech &&
                 (card.evidence.originalQuote ?? card.evidence.text) ===
                   candidate.sentence.text),
@@ -1442,6 +1477,7 @@ export async function generateDeck(
                 chapter: candidate.readingEntry.chapter,
                 paragraph: candidate.readingEntry.paragraph,
                 offset: candidate.readingEntry.offset,
+                senseKey: candidate.readingEntry.senseKey,
               },
               sourceUrl: source.sourceUrl,
               sourceCredits: {

@@ -52,6 +52,13 @@ export type ReadingView = ReadingSummary & {
   chapters: { title: string; count: number }[];
   chapter?: ReadingChapter;
   terms: ReadingTerm[];
+  linkedDecks: ReadingDeck[];
+};
+export type ReadingDeck = {
+  id: string;
+  title: string;
+  total: number;
+  stage: string;
 };
 
 export const resolutionSchema = z.object({
@@ -92,6 +99,9 @@ export type ReadingTerm = {
   resolution?: ReaderResolution;
   ipa?: string;
   status: "consulted" | "known" | "saved" | "learning" | "learned";
+  senseKey?: string;
+  savedOccurrence?: boolean;
+  deckIds?: string[];
   meaning?: string;
   audio?: boolean;
   prepared?: boolean;
@@ -163,6 +173,67 @@ export function readerSense(
       .replace(/[^\p{L}\p{N}]+/gu, " ")
       .trim(),
   ].join(":");
+}
+
+function senseText(text: string) {
+  return lemmaKey(text)
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+export function contextualSenseKey(
+  resolution: Pick<ReaderResolution, "lemma" | "partOfSpeech" | "gloss">,
+) {
+  return [
+    "v2",
+    lemmaKey(resolution.lemma),
+    resolution.partOfSpeech,
+    senseText(resolution.gloss),
+  ].join(":");
+}
+
+export function cardMatchesReadingSense(
+  card: {
+    lemma: string;
+    partOfSpeech: string;
+    gloss: string;
+    translation: string;
+    readingReference?: {
+      senseKey?: string;
+      id: string;
+      chapter: number;
+      paragraph: number;
+      offset: number;
+    };
+  },
+  term: {
+    resolution: ReaderResolution;
+    senseKey: string;
+    readingId: string;
+    chapter: number;
+    paragraph: number;
+    offset: number;
+  },
+) {
+  const reference = card.readingReference;
+  if (reference?.senseKey) return reference.senseKey === term.senseKey;
+  if (
+    lemmaKey(card.lemma) !== lemmaKey(term.resolution.lemma) ||
+    card.partOfSpeech !== term.resolution.partOfSpeech
+  )
+    return false;
+  if (
+    reference?.id === term.readingId &&
+    reference.chapter === term.chapter &&
+    reference.paragraph === term.paragraph &&
+    reference.offset === term.offset
+  )
+    return true;
+  return (
+    senseText(card.gloss) === senseText(term.resolution.gloss) ||
+    (reference?.id === term.readingId &&
+      senseText(card.translation) === senseText(term.resolution.meaning))
+  );
 }
 
 export function readingMetadata(
