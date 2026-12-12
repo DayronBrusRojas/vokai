@@ -64,3 +64,53 @@ La grabación de Vokai conserva la misma jerarquía lateral en 0–7 s, y los ca
 | Epílogo | Una abertura en papel enmarca los tejados y deja ambos caminos de importación a mano. | Los créditos conservan la procedencia de cada imagen. |
 
 Las cubiertas privadas entran como fragmentos en el panorama y en los cinco encuadres de género. El gato y los tejados admiten una máscara lateral, las figuras de historia y aventura se leen mejor separadas de sus títulos, el reloj sostiene el círculo de la escena de invención y la luz turquesa define el encuadre del abismo. Los recortes se aplican en CSS y la cubierta íntegra sigue disponible en los créditos locales. La edición pública utiliza el conjunto acreditado del apartado anterior con la misma composición.
+
+## Phase 6.3 · El pasaje inundado
+
+La grabación del 11 de diciembre ilustra tres problemas. En los primeros 12 s, los textos de las cubiertas compiten con Vokai y los géneros comparten el mismo encuadre. Entre 15–29 s, Descubre y Aprende repiten la distribución lateral. Cerca de 32 s, la tarjeta y el calendario dejan de compartir la composición. La ruta nueva sigue un solo pasaje con Mara, una ciudad inundada y la luz de un farol.
+
+| Progreso | Encuadre y acción |
+| --- | --- |
+| 0–12 % | El canal y la biblioteca aparecen en una lámina panorámica. El formulario y el acceso al lector están disponibles desde la entrada. |
+| 12–28 % | La cámara se acerca al agua y dos viñetas presentan a Mara y su farol. La cita aparece una sola vez como narración progresiva. |
+| 28–43 % | La viñeta de la mano expande sus bordes hasta ocupar el encuadre. La palabra subrayada conserva su posición en la frase y abre la consulta contextual. |
+| 43–63 % | La palabra y la luz pasan del pasaje a una tarjeta. El frente permite escuchar o revelar su significado, la frase fuente y otro ejemplo. |
+| 63–78 % | El plano se ensancha y muestra palabras del mismo pasaje en un mazo de ejemplo junto a la acción de crear uno propio. |
+| 78–90 % | El repaso continúa en un calendario de cuaderno con el intervalo real del planificador. |
+| 90–100 % | La luz del portal se extiende sobre la página. El formulario vuelve a aparecer para empezar otra lectura. |
+
+La tipografía usa Newsreader para la portada y la frase en inglés, Plus Jakarta Sans para el producto y JetBrains Mono para el índice y las anotaciones. Son familias distribuidas con SIL OFL 1.1. El papel marfil, el agua turquesa, la tinta petróleo y el acento terracota proceden del mismo pasaje. El titular, los diálogos, los márgenes y las máscaras se componen en HTML y CSS. Las ilustraciones son originales preparadas para esta edición.
+
+### Auditoría previa
+
+| Recurso anterior | Píxeles y formato de la copia usada | Límite visual y decisión |
+| --- | --- | --- |
+| Cubierta privada de fantasía | 600 × 800 WebP | Gato y tejados útiles como referencia. El título ocupa el tercio superior. Mantener como cubierta vertical privada. |
+| Cubierta privada de historia | 600 × 800 WebP | Personaje y lluvia arriba, rotulación debajo. Revisar al tamaño de cubierta, cerca de 600 px. |
+| Cubierta privada de aventura | 300 × 400 WebP | Silueta y luces legibles a 300 px. El grano y la falta de detalle son evidentes en panorama. |
+| Cubierta privada de invención | 650 × 867 WebP | El reloj permite un recorte vertical. Tipografía y crédito forman parte de su composición. |
+| Cubierta privada de ciencia ficción | 960 × 1280 WebP local, original adjunto de 1800 × 2400 | Figura, luz y tensión atmosférica como referencia. La relación 3:4 y los derechos sin verificar mantienen la cubierta en local. |
+| Tejados, medusa, historia y aventura públicos | 800 × 600, 850 × 478, 850 × 667 y 820 × 601 WebP | Créditos en la fase anterior. Fotografías de épocas y perspectivas diferentes, aptas para encuadres de 800–850 px. |
+| Reloj y farol públicos | 720 × 1259 y 420 × 716 WebP | Detalles verticales. El farol fotográfico de la versión anterior se sustituye por una ilustración del pasaje. |
+
+### Referencia de movimiento
+
+La ficha pública de **Inkwell Scroll Comic**, de Kedhareswer Naidu, indica licencia MIT. La descarga de la fuente independiente se ofrece desde una cuenta. El paquete público de previsualización sí contiene la implementación ejecutable y conserva los nombres de sus funciones auxiliares. Se leyó ese paquete y se probó aislado mediante un servidor local. [Ficha de 21st](https://21st.dev/@kedhareswer/components/inkwell-scroll-comic)
+
+El original calcula un recorte de cobertura centrado en coordenadas focales con `iscCover`. Ajusta el avance en ventanas con `iscSpan`, interpola valores con `iscLerp` y suaviza la llegada mediante curvas cúbicas y amortiguación exponencial. Un primer panel se aleja y abre viñetas de mano y rostro. La del rostro crece hasta ocupar el segundo panel. El tercero acerca las escaleras a un disco rojo que crece hasta cubrir la esquina más lejana. Los subtítulos revelan letras en intervalos distintos de la cámara. Las capturas de escritorio y móvil incluyen una vuelta hacia un encuadre intermedio. En ambas ventanas, el original recorrió 3960 px dentro de su propio contenedor de desplazamiento.
+
+Vokai conserva la continuidad entre capas y el protagonismo del objeto. La entrada al farol tiene su propio encuadre y el traslado de `lantern` conecta dos posiciones medidas en pantalla. El progreso usa el desplazamiento principal de la página. El motor pausa su programación de fotogramas al alcanzar la posición o salir del área visible. La lectura estática mantiene las acciones y el orden de las escenas. La implementación y sus recursos son propios de Vokai.
+
+### Ilustraciones y procedencia
+
+Las cinco ilustraciones se generaron para Vokai con ImageGen. Los originales PNG se conservan en `data/local/phase63/originales/`. El repositorio incluye únicamente las copias WebP destinadas a la web. El farol usa transparencia y su versión publicada se redujo a la resolución indicada. Las otras cuatro conservan los píxeles nativos. Los términos de OpenAI describen la titularidad de la salida entre OpenAI y la persona usuaria, en la medida que permita la ley aplicable. [Términos de OpenAI](https://openai.com/policies/terms-of-use/)
+
+| Archivo | Original | WebP público | Encuadre |
+| --- | --- | --- | --- |
+| `panorama.webp` | 1536 × 1024 PNG | 1536 × 1024 | Vista baja sobre una biblioteca inundada. Los arcos y los reflejos dan profundidad; Mara aparece hacia el puente. |
+| `mara.webp` | 1086 × 1448 PNG | 1086 × 1448 | Retrato vertical de Mara de tres cuartos, con bufanda roja y muro turquesa. |
+| `hand.webp` | 1536 × 1024 PNG | 1536 × 1024 | Primer plano de la mano, el asa y la luz del farol. El motivo central sobrevive al paso de viñeta a panel. |
+| `passage.webp` | 1536 × 1024 PNG | 1536 × 1024 | Canal, escalinata y arco iluminado que anticipa el siguiente relato. |
+| `lantern.webp` | 1024 × 1536 PNG, alfa | 520 × 780, alfa | Farol aislado para la tarjeta y el mazo. |
+
+Las indicaciones de generación pidieron novela gráfica adulta, tinta azul petróleo, líneas de grabado finas, aguadas aguamarina, piedra marfil, ocre y bermellón. Mara conserva el pelo negro corto, la piel morena, la bufanda roja y el abrigo marfil. El farol hexagonal de latón y vidrio ámbar enlaza las escenas. Cada panel se pidió como una ilustración independiente con su punto de vista y sin letras ni firmas. La lámina ancha alcanza 1536 píxeles nativos. El vídeo a 1920 × 1080 mide la interfaz completa, con la ilustración encuadrada según la escena.
