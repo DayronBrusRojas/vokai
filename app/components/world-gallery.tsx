@@ -1,47 +1,84 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
-import { WorldCover, worlds, type WorldId } from "./world-covers";
+import { WorldArtwork, worlds } from "./world-covers";
 
 export function WorldGallery({ privateEdition }: { privateEdition: boolean }) {
-  const [selected, setSelected] = useState<WorldId>("engranajes");
-  const active = worlds.find(({ id }) => id === selected) ?? worlds[0];
+  const [{ selected, previous }, setSelection] = useState({
+    selected: 0,
+    previous: 0,
+  });
+  const world = worlds[selected];
 
   return (
-    <div className="world-gallery">
-      <div
-        className="world-shelf"
-        role="group"
-        aria-label="Elige un género para ver su ejemplo"
-      >
-        {worlds.map((world) => (
-          <button
-            type="button"
-            className="world-pick"
-            key={world.id}
-            data-world={world.id}
-            aria-controls="world-example"
-            aria-pressed={selected === world.id}
-            onClick={() => setSelected(world.id)}
-          >
-            <WorldCover
-              world={world}
+    <section
+      className="landing-worlds"
+      id="mundos"
+      data-track
+      data-tone="ink"
+      data-world={world.id}
+      aria-labelledby="worlds-title"
+    >
+      <div className="worlds-stage">
+        <div className="worlds-images" aria-hidden="true">
+          <div className="world-scene world-scene-previous">
+            <WorldArtwork
+              world={worlds[previous]}
               privateEdition={privateEdition}
-              sizes="(max-width: 600px) 25vw, (max-width: 1020px) 18vw, 190px"
             />
-            <span className="world-pick-name">{world.name}</span>
-          </button>
-        ))}
+          </div>
+          <div className="world-scene world-scene-current" key={world.id}>
+            <WorldArtwork world={world} privateEdition={privateEdition} />
+          </div>
+        </div>
+        <div className="worlds-wash" aria-hidden="true" />
+        <div className="worlds-inner landing-wrap">
+          <header className="worlds-header">
+            <p className="landing-kicker">
+              <span>01</span> Explora por género
+            </p>
+            <h2 className="scene-title" id="worlds-title">
+              Mundos<span>.</span>
+            </h2>
+            <p>
+              Fantasía, historia, aventuras y ciencia ficción: mira qué palabras
+              puedes aprender en cada género.
+            </p>
+          </header>
+          <div
+            className="world-ticket"
+            id="world-example"
+            aria-live="polite"
+            key={world.id}
+          >
+            <p className="landing-kicker">
+              {world.name} <span aria-hidden="true">✦</span>
+            </p>
+            <strong lang="en">{world.term}</strong>
+            <span>{world.meaning}</span>
+            <q lang="en">{world.quote}</q>
+          </div>
+          <div
+            className="world-index"
+            role="group"
+            aria-label="Género de lectura"
+          >
+            {worlds.map((item, index) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={selected === index}
+                aria-controls="world-example"
+                onClick={() =>
+                  setSelection({ selected: index, previous: selected })
+                }
+              >
+                {item.name}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
-      <div className="world-ticket" id="world-example" aria-live="polite">
-        <p className="landing-kicker">
-          Ejemplo de {active.name.toLocaleLowerCase("es")}
-        </p>
-        <p className="world-ticket-term">
-          <strong lang="en">{active.term}</strong> <span>{active.meaning}</span>
-        </p>
-        <q lang="en">{active.quote}</q>
-      </div>
-    </div>
+    </section>
   );
 }

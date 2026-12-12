@@ -1,9 +1,9 @@
-import { headers } from "next/headers";
+﻿import { headers } from "next/headers";
 import Link from "next/link";
-import { EditorialMotion } from "./components/editorial-motion";
+import { EditorialNavigation } from "./components/editorial-motion";
 import { LandingDemo } from "./components/landing-demo";
 import { StartWithUrl } from "./components/start-with-url";
-import { WorldCover, worlds } from "./components/world-covers";
+import { WorldArtwork, worlds } from "./components/world-covers";
 import { WorldGallery } from "./components/world-gallery";
 import { hasPrivateCoverSet, localEditorialHost } from "./editorial-media";
 import "./landing.css";
@@ -62,43 +62,54 @@ export default async function Home({
       <a className="landing-skip" href="#contenido">
         Saltar al contenido
       </a>
-      <header className="landing-header landing-wrap">
-        <Link href="/" className="landing-wordmark" aria-label="Vokai, inicio">
-          <span className="landing-bookmark" aria-hidden="true">
-            V
-          </span>
-          vokai<span className="landing-brand-period">.</span>
-        </Link>
-        <nav aria-label="Portada">
-          <a href="#mundos">Mundos</a>
-          <a href="#como-funciona">Cómo funciona</a>
-          <a href="#aprendizaje">Aprendizaje</a>
-        </nav>
-        <Link href="/aprender" className="landing-enter">
-          Entrar <span aria-hidden="true">↗</span>
-        </Link>
-      </header>
-
-      <main className="landing-main" id="contenido" tabIndex={-1}>
+      <EditorialNavigation />
+      <main className="landing-content" id="contenido" tabIndex={-1}>
         <section
-          className="landing-hero landing-wrap"
+          className="landing-hero"
+          id="prologo"
+          data-track
+          data-chapter="inicio"
+          data-tone="ink"
           aria-labelledby="landing-title"
         >
-          <div className="landing-intro">
-            <p className="landing-kicker landing-eyebrow">
-              Inglés a partir de tus lecturas
+          <div className="hero-panorama" aria-hidden="true">
+            <div className="hero-fragment hero-rooftops">
+              <WorldArtwork
+                world={worlds[0]}
+                privateEdition={privateEdition}
+                priority
+                sizes="(max-width: 600px) 100vw, 66vw"
+              />
+            </div>
+            <div className="hero-fragment hero-depths">
+              <WorldArtwork
+                world={worlds[4]}
+                privateEdition={privateEdition}
+                priority
+                sizes="(max-width: 600px) 85vw, 61vw"
+              />
+            </div>
+          </div>
+          <div className="hero-wash" aria-hidden="true" />
+          <div className="hero-frame" aria-hidden="true">
+            <i />
+            <i />
+          </div>
+          <div className="landing-intro landing-wrap">
+            <p className="landing-kicker hero-kicker">
+              <span aria-hidden="true">✦</span> Inglés a partir de tus lecturas
             </p>
             <h1 id="landing-title">
-              <span>
-                Lee lo que <em>amas.</em>
-              </span>
-              <span>Aprende lo que aún no sabes.</span>
+              Cada historia
+              <br />
+              es un <em>mundo.</em>
             </h1>
+            <p className="hero-subtitle">Cada palabra, una puerta.</p>
+            <p className="landing-lede">
+              Convierte tus lecturas en tarjetas de inglés con significado en
+              contexto, ejemplos y pronunciación.
+            </p>
             <div className="landing-intro-actions">
-              <p className="landing-lede">
-                Pega el enlace de tu próxima lectura. Vokai prepara un mazo con
-                palabras, ejemplos y pronunciaciones de esa historia.
-              </p>
               {urlEnabled ? (
                 <StartWithUrl />
               ) : (
@@ -109,125 +120,93 @@ export default async function Home({
                   Crear mi mazo <span aria-hidden="true">↗</span>
                 </Link>
               )}
-              <Link className="landing-alt" href="/aprender?modo=lectura">
-                Importar un libro, archivo o texto{" "}
-                <span aria-hidden="true">↗</span>
-              </Link>
+              <div className="hero-links">
+                <Link className="landing-alt" href="/aprender?modo=lectura">
+                  Importar y elegir palabras <span aria-hidden="true">↗</span>
+                </Link>
+                <a className="landing-alt" href="#descubre">
+                  Probar con un fragmento <span aria-hidden="true">↓</span>
+                </a>
+              </div>
             </div>
           </div>
-
-          <figure className="landing-frontispiece">
-            <div className="frontispiece-stack">
-              <div className="frontispiece-cover frontispiece-left">
-                <WorldCover
-                  world={worlds[0]}
-                  privateEdition={privateEdition}
-                  sizes="(max-width: 720px) 42vw, 250px"
-                />
-              </div>
-              <div className="frontispiece-cover frontispiece-right">
-                <WorldCover
-                  world={worlds[1]}
-                  privateEdition={privateEdition}
-                  sizes="(max-width: 720px) 40vw, 240px"
-                />
-              </div>
-              <div className="frontispiece-cover frontispiece-main">
-                <WorldCover
-                  world={worlds[4]}
-                  privateEdition={privateEdition}
-                  priority
-                  sizes="(max-width: 430px) 45vw, (max-width: 720px) 44vw, (max-width: 1100px) 28vw, 310px"
-                />
-              </div>
-            </div>
-            <a className="frontispiece-note" href="#mundos">
-              <span className="landing-kicker">Elige tu mundo</span>
-              <span aria-hidden="true">↘</span>
-            </a>
-            <figcaption>Historias que puedes convertir en lecciones</figcaption>
-          </figure>
-        </section>
-
-        <div className="landing-below-hero landing-wrap">
-          <a href="#como-funciona" className="landing-alt">
-            Probar con un fragmento <span aria-hidden="true">↓</span>
+          <a className="hero-next" href="#mundos">
+            <span aria-hidden="true">↓</span>
+            <span>Explorar mundos</span>
           </a>
-          <EditorialMotion />
-        </div>
-
-        <section
-          className="landing-worlds"
-          id="mundos"
-          aria-labelledby="worlds-title"
-        >
-          <div className="landing-wrap worlds-inner">
-            <header className="worlds-header">
-              <p className="landing-kicker">La biblioteca</p>
-              <h2 id="worlds-title">
-                Cada historia es un mundo. <em>Cada palabra, una puerta.</em>
-              </h2>
-              <p>
-                Novelas ligeras, aventuras, artículos y libros técnicos. Elige
-                algo que ya te interesa y descubre el inglés que vive ahí.
-              </p>
-            </header>
-            <WorldGallery privateEdition={privateEdition} />
-          </div>
         </section>
 
+        <WorldGallery privateEdition={privateEdition} />
         <LandingDemo />
 
         <section
-          className="landing-close landing-wrap"
+          className="landing-close"
+          id="epilogo"
+          data-track
+          data-chapter="recuerda"
+          data-tone="paper"
           aria-labelledby="landing-close"
         >
-          <figure className="close-illustrations" aria-hidden="true">
-            <WorldCover
-              world={worlds[3]}
-              privateEdition={privateEdition}
-              sizes="(max-width: 720px) 30vw, 190px"
-            />
-            <WorldCover
-              world={worlds[2]}
-              privateEdition={privateEdition}
-              sizes="(max-width: 720px) 27vw, 170px"
-            />
-          </figure>
-          <div className="close-copy">
-            <h2 id="landing-close">
-              ¿Qué quieres <em>leer hoy?</em>
-            </h2>
-            <p>
-              Trae la historia. Vokai prepara las tarjetas que te ayudarán a
-              seguir leyéndola.
-            </p>
-            <div className="landing-actions">
-              <Link
-                href="/aprender?modo=mazo"
-                className="primary landing-primary"
-              >
-                Crear un mazo <span aria-hidden="true">↗</span>
-              </Link>
-              <Link href="/aprender?modo=lectura" className="landing-alt">
-                Leer y guardar palabras
-              </Link>
+          <div className="close-book landing-wrap">
+            <div className="close-copy">
+              <p className="landing-kicker">
+                <span aria-hidden="true">✦</span> Tu próxima historia
+              </p>
+              <h2 id="landing-close">
+                ¿Qué quieres <em>leer hoy?</em>
+              </h2>
+              <p>
+                Trae un enlace, PDF, EPUB, DOCX, TXT o un texto pegado. Vokai
+                puede preparar un mazo o puedes elegir las palabras mientras
+                lees.
+              </p>
+              <div className="landing-actions">
+                <Link
+                  href="/aprender?modo=mazo"
+                  className="primary landing-primary"
+                >
+                  Crear un mazo <span aria-hidden="true">↗</span>
+                </Link>
+                <Link href="/aprender?modo=lectura" className="landing-alt">
+                  Leer y guardar palabras <span aria-hidden="true">↗</span>
+                </Link>
+              </div>
+            </div>
+            <div className="close-window" aria-hidden="true">
+              <WorldArtwork
+                world={worlds[0]}
+                privateEdition={privateEdition}
+                sizes="(max-width: 690px) 90vw, 46vw"
+              />
             </div>
           </div>
         </section>
       </main>
 
       <footer className="landing-footer landing-wrap">
-        <Link href="/" className="landing-wordmark" aria-label="Vokai, inicio">
+        <a
+          href="#inicio"
+          className="landing-wordmark"
+          aria-label="Vokai, inicio"
+        >
           vokai<span className="landing-brand-period">.</span>
-        </Link>
+        </a>
         <details className="landing-credits">
           <summary>Créditos de arte y audio</summary>
           {privateEdition && (
-            <p>
-              Las cinco portadas adjuntas están disponibles en este equipo.{" "}
-              <Link href="/?edicion=publica">Ver la edición pública</Link>
-            </p>
+            <>
+              <p>
+                Cubiertas completas de esta edición local.{" "}
+                <Link href="/?edicion=publica">Ver la edición pública</Link>.
+              </p>
+              <ul>
+                {worlds.map(({ id, name }) => (
+                  <li key={id}>
+                    <a href={`/api/portada/${id}`}>{name}</a>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
           <ul>
             {sources.slice(privateEdition ? 5 : 0).map(([label, url]) => (
@@ -237,10 +216,7 @@ export default async function Home({
             ))}
           </ul>
           <p>
-            Las fotografías y el grabado de la edición pública se adaptaron al
-            formato de portada.
-          </p>
-          <p>
+            La edición pública utiliza recortes de fotografías y de un grabado.
             Licencias{" "}
             <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>
             ,{" "}

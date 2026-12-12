@@ -48,23 +48,23 @@ export const worlds = [
   },
 ] as const;
 
-type World = (typeof worlds)[number];
+export type World = (typeof worlds)[number];
 export type WorldId = World["id"];
 
-export function WorldCover({
+export function WorldArtwork({
   world,
   privateEdition,
   priority = false,
-  sizes,
+  sizes = "100vw",
 }: {
   world: World;
   privateEdition: boolean;
   priority?: boolean;
-  sizes: string;
+  sizes?: string;
 }) {
   return (
     <span
-      className="world-cover"
+      className="world-artwork"
       data-world={world.id}
       data-private={privateEdition || undefined}
     >
@@ -82,11 +82,6 @@ export function WorldCover({
         unoptimized={privateEdition}
         preload={priority}
       />
-      {!privateEdition && (
-        <span className="world-cover-titling" aria-hidden="true">
-          {world.title}
-        </span>
-      )}
     </span>
   );
 }

@@ -49,3 +49,18 @@ Los títulos de los libros en la edición pública son ficticios. Las fotografí
 | `abismo.webp` | NOAA Ocean Exploration & Research · CC BY-SA 2.0, incluida la adaptación visual del recurso | [Jellyfish](https://commons.wikimedia.org/wiki/File:Jellyfish_-_Flickr_-_NOAA_Ocean_Exploration_%5E_Research.jpg) |
 | `farol.webp` | Fotografía publicada en dominio público | [Kerosene lantern](https://commons.wikimedia.org/wiki/File:Kerosene_lantern.jpg) |
 | `lantern.ogg` | Neskaya · CC BY-SA 3.0 · Grabación sin modificaciones | [Pronunciación](https://commons.wikimedia.org/wiki/File:En-us-lantern.ogg) |
+
+## Phase 6.2 · Mundos entre palabras
+
+La grabación de Vokai conserva la misma jerarquía lateral en 0–7 s, y los cambios de género en 9–15 s solo reemplazan la nota. En 15–25 s la consulta y la tarjeta funcionan dentro de un pliego estático. A los 27–33 s el calendario cambia de fondo sin recoger visualmente la palabra. En 35–40 s reaparecen las portadas y después la biblioteca devuelve un aviso de servicio. La grabación de Deskathon alterna la escala de la pintura, la entrada del título y el cambio de contraste durante 4–12 s, y repite la regla con composiciones distintas para Premios y Pláticas alrededor de 14–20 s. El nombre de la sección permanece accesible mientras cambia la escena. [Referencia](https://deskathon.deska.dev/#inicio)
+
+| Escena | Composición | Paso a la siguiente |
+| --- | --- | --- |
+| Prólogo | Los tejados iluminados y las profundidades convergen en una sola escena. El formulario se puede usar desde el primer encuadre. | Los planos se separan a velocidades distintas y un borde de página cierra la imagen. |
+| Mundos | Una imagen llena el encuadre y sostiene un título sans de gran escala. El índice de géneros cambia imagen, tinta y cita. | La tinta queda atrás mientras un pliego claro entra desde el margen. |
+| Descubre | Un folio con capitular presenta la cita original. El subrayado lleva a la consulta y a la ficha de vocabulario. | Al guardar, la palabra cruza el margen antes de que la navegación lleve a la tarjeta. |
+| Aprende | La tarjeta se recoge en una página numerada con pronunciación, frase y respuesta. | El marcador y la línea de repaso conducen al registro. |
+| Recuerda | El calendario se compone dentro de hojas de un cuaderno. El siguiente intervalo proviene del planificador existente. | Las hojas dan paso a un corte de luz y al formulario de la próxima lectura. |
+| Epílogo | Una abertura en papel enmarca los tejados y deja ambos caminos de importación a mano. | Los créditos conservan la procedencia de cada imagen. |
+
+Las cubiertas privadas entran como fragmentos en el panorama y en los cinco encuadres de género. El gato y los tejados admiten una máscara lateral, las figuras de historia y aventura se leen mejor separadas de sus títulos, el reloj sostiene el círculo de la escena de invención y la luz turquesa define el encuadre del abismo. Los recortes se aplican en CSS y la cubierta íntegra sigue disponible en los créditos locales. La edición pública utiliza el conjunto acreditado del apartado anterior con la misma composición.
