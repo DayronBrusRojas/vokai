@@ -143,3 +143,9 @@ Se capturaron e inspeccionaron las ediciones local y pública en Chromium a 1440
 En una medición local del build de producción, el LCP fue de 1,06 s a 1440 px y 0,32 s a 390 px. La imagen principal optimizada transfirió 3.664 y 2.134 bytes, respectivamente. La portada cargó sus propios recursos sin solicitudes a terceros. Las portadas de secciones inferiores se cargan de forma diferida.
 
 La prueba del navegador abrió un género, consultó y guardó *lantern*, reprodujo el audio, reveló la tarjeta, programó el repaso y actualizó el calendario del ejemplo. La demo hizo cero llamadas al agente y cero escrituras. Se comprobó la pausa, la conservación de la URL del formulario y la navegación interna a 1440, 390 y 320 px. Los originales PNG están en `data/local/phase61-evidence/` en el equipo de validación.
+
+## Phase 6.2 · Recuperación de la biblioteca
+
+La solicitud a `/api/decks` devolvía HTTP 503 y una conexión directa con la configuración de la aplicación devolvía `ECONNREFUSED` en `127.0.0.1:55471`. El clúster persistente existía en disco. Al arrancar ese clúster, la API respondió HTTP 200 y PostgreSQL confirmó 16 migraciones registradas hasta `016_reader_resource_measurements.sql`. Se encontraron los 23 mazos y las 9 lecturas existentes antes de probar dos importaciones en un espacio separado.
+
+El worker arrancó con la misma configuración local y el piloto de Antigravity verificó la sesión existente con su comprobación de estado. La prueba HTTP importó un texto pegado y un TXT, volvió a abrir la lista de lecturas y comprobó el texto original por su identificador. Se reutilizó la base sin aplicar nuevas migraciones. El aviso de biblioteca muestra una indicación breve y deja el código técnico de almacenamiento en el servidor.

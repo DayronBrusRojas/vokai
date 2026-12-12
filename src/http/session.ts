@@ -28,13 +28,20 @@ export function fail(error: string, status = 400) {
 }
 
 export function serviceFailure(error: unknown) {
-  if ((error as { code?: string }).code === "23505")
+  const code = (error as { code?: string } | null)?.code;
+  if (code === "23505")
     return fail(
-      "Ya hay un deck en generación. Puedes seguir su progreso en la biblioteca.",
+      "Ya hay un mazo en generación. Puedes seguir su progreso en la biblioteca.",
       409,
     );
+  console.error("[biblioteca] Fallo de almacenamiento", {
+    code:
+      typeof code === "string" && /^[A-Z0-9_]{3,24}$/.test(code)
+        ? code
+        : "UNKNOWN",
+  });
   return fail(
-    "No pudimos acceder a la biblioteca. Comprueba PostgreSQL y aplica las migraciones.",
+    "La biblioteca no está disponible en este momento. Vuelve a intentarlo en unos segundos.",
     503,
   );
 }
