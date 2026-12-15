@@ -22,6 +22,7 @@ import {
   readingFileId,
   textChapter,
 } from "../../../src/workflow/reading-files";
+import { importWebSeries } from "../../../src/workflow/web-series";
 
 const source = z.union([
   z.object({
@@ -141,29 +142,56 @@ export async function POST(request: Request) {
     if (url.username || url.password || url.port)
       return fail("Usa una URL HTTPS sin credenciales ni puerto adicional.");
     url.hash = "";
-    const analysisId = await queueAnalysis(
-      owner,
-      url.href,
-      "B2",
-      true,
-      "reader",
-    );
-    if (!analysisId)
-      return fail("Ya tienes otra importación o un análisis en curso.", 409);
-    return Response.json(
-      {
-        id: (
-          await createReading(owner, {
-            title: url.hostname,
-            importStartedAt,
-            format: "url",
-            sourceUrl: url.href,
-            analysisId,
-          })
-        ).id,
-      },
-      { status: 202 },
-    );
+    try {
+      const series = await importWebSeries(
+        url.href,
+        AbortSignal.any([request.signal, AbortSignal.timeout(25_000)]),
+      );
+      const saved = await createReading(owner, {
+        title: series.title,
+        author: series.author,
+        importStartedAt,
+        format: "url",
+        sourceUrl: series.sourceUrl,
+        chapters: series.chapters,
+        metadata: series.metadata,
+        initialChapter: series.initialChapter,
+      });
+      return Response.json(
+        {
+          id: saved.id,
+          chapters: series.chapters.length,
+          initialChapter: series.initialChapter,
+        },
+        { status: 201 },
+      );
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : "";
+      if (msg) return fail(msg, 422);
+      const analysisId = await queueAnalysis(
+        owner,
+        url.href,
+        "B2",
+        true,
+        "reader",
+      );
+      if (!analysisId)
+        return fail("Ya tienes otra importación o un análisis en curso.", 409);
+      return Response.json(
+        {
+          id: (
+            await createReading(owner, {
+              title: url.hostname,
+              importStartedAt,
+              format: "url",
+              sourceUrl: url.href,
+              analysisId,
+            })
+          ).id,
+        },
+        { status: 202 },
+      );
+    }
   } catch (error) {
     return serviceFailure(error);
   }

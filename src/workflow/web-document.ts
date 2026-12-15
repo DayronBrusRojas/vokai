@@ -7,6 +7,10 @@ import {
   type DocumentBlock,
 } from "../domain/document.ts";
 import { fetchPublicHttps } from "../http/public-fetch.ts";
+import {
+  extractWebNavigation,
+  type WebSeriesNavigation,
+} from "./web-series.ts";
 
 const normalized = (value: string) => value.replace(/\s+/gu, " ").trim();
 const prose = "p,blockquote,pre,h1,h2,h3,h4";
@@ -52,6 +56,7 @@ export interface RecoveredDocument {
   timing: { accessMs?: number; extractionMs?: number; cleaningMs?: number };
   markupNarration?: boolean;
   recoveredWords?: number;
+  navigation?: WebSeriesNavigation;
 }
 
 export function parseWebDocument(
@@ -91,6 +96,7 @@ export function parseWebDocument(
     warnings: [],
     languageHint: document.documentElement?.getAttribute("lang") || undefined,
     timing: {},
+    navigation: extractWebNavigation(document, sourceUrl),
   };
   const initial = normalized(
     document.body?.textContent || document.textContent || "",
@@ -161,7 +167,7 @@ export function parseWebDocument(
   if (bookBlocks) result.attributions.push("Edición de Project Gutenberg.");
   const semantic = [
     ...document.querySelectorAll(
-      "[itemprop=articleBody],article,main,[role=main]",
+      ".chapter-inner,.chapter-content,#chapter-content,#chr-content,.reading-content,.cha-words,[itemprop=articleBody],article,main,[role=main]",
     ),
   ];
   const semanticRoot =
