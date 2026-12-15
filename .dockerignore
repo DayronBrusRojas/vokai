@@ -1,7 +1,7 @@
 .git
 .next
 node_modules
-data
+data/local
 public/vokai/story/audio
 .env
 .env.*

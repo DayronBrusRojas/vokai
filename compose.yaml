@@ -9,8 +9,9 @@ x-vokai: &vokai
   environment: &vokai-env
     DATABASE_URL: "postgresql://vokai:${POSTGRES_PASSWORD:?Set a URL-safe PostgreSQL password}@db:5432/vokai"
     APP_DATA_DIR: /var/lib/vokai
-    VOKAI_SECURE_COOKIE: "1"
+    VOKAI_SECURE_COOKIE: "${VOKAI_SECURE_COOKIE:-1}"
     VOKAI_MEDIA_PARALLEL: "${VOKAI_MEDIA_PARALLEL:-1}"
+    VOKAI_PERSONAL_WORKSPACE_ID: "${VOKAI_PERSONAL_WORKSPACE_ID:-}"
   networks:
     - private
   volumes:
@@ -51,7 +52,7 @@ services:
     expose:
       - "3000"
     cpus: ${VOKAI_WEB_CPUS:-1}
-    mem_limit: ${VOKAI_WEB_MEMORY:-512m}
+    mem_limit: ${VOKAI_WEB_MEMORY:-1g}
     healthcheck:
       test:
         [

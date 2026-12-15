@@ -44,6 +44,8 @@
 
 | D39 · 2026-12-12 | Accepted | Derive the default ID for new file imports from the file bytes and format. Membership remains scoped to the workspace. An explicit copy gets a fresh ID. Keep original reading records and do not retroactively match imports without their original bytes. |
 | D40 · 2026-12-12 | Accepted | Use standards-based customizable selectors in the study workspace with native fallback. Keep the shared upload picker backed by the browser file input. Preserve the current upload budget until production measurements justify changing it. |
+| D41 · 2026-12-15 | Accepted | Bundle and seed the CC BY-SA 4.0 FreeDict+WikDict English–Spanish dictionary (`vokai_dictionary_entry`, 62,409 headwords) with local morphological lemmatization, phrasal-verb detection and contextual POS/gloss disambiguation so reader lookups and manual reading decks work instantaneously at USD 0 even without an external AI agent. Keep optional AI refinement when an agent is connected. |
+| D42 · 2026-12-15 | Accepted | Support same-host HTTPS multi-chapter discovery (TOC indexing up to 500 chapters plus `nextUrl` chaining with lazy loading and prefetch) for personal web-novel reading, full reader appearance controls (themes, fonts, brightness dimming, warmth filter), and optional `VOKAI_PERSONAL_WORKSPACE_ID` for single-user personal deployments on Oracle Cloud + Dokploy. |
 
 See [design](DESIGN.md) for the naming review, [costs](COST_MODEL.md) for candidates, and [workflow](WORKFLOW.md) for implementation details.
 

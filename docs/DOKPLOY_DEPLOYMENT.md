@@ -10,7 +10,21 @@ The approved destination is the founder's existing Oracle Cloud VPS with Dokploy
 
 The base Compose definition is staging material. Keep the Antigravity pilot variables empty in Dokploy. The separate [single-user pilot](AGENT_AUTHENTICATION.md#piloto-web-privado) is an AMD64 Docker option for a loopback-only instance and keeps the provider session in its original host volume. No changes have been made to the Oracle VPS.
 
-Apply migration `011_reader.sql` through the existing migration job before enabling the reader. Include the reading and personal vocabulary tables in PostgreSQL backups along with the existing media volume. Smoke-test selectable-text PDF and EPUB uploads, private reader WAV delivery and restoration of reading position on the target platform. Record the CPU and memory footprint of the worker and the web process during Kokoro synthesis. Keep staging private while the workspace uses a browser cookie as its local identity.
+Apply migration `011_reader.sql` through `018_english_dictionary.sql` automatically via the existing `migrate` service. On first boot, `migrate` also seeds the bundled English–Spanish dictionary (`data/dictionary/eng-spa.json.gz`, 62,409 headwords) into `vokai_dictionary_entry` inside PostgreSQL so contextual lookups work immediately without requiring an external AI agent. Include the reading, dictionary, and personal vocabulary tables in PostgreSQL backups along with the existing media volume.
+
+## Uso personal en Oracle Cloud + Dokploy
+
+Para desplegar Vokai como instancia personal (con la app y PostgreSQL dentro del mismo Oracle Cloud VPS en Dokploy):
+
+1. En Dokploy crea un servicio **Docker Compose** apuntando a este repositorio (`main`), archivo `compose.yaml`.
+2. Configura las variables de entorno en Dokploy:
+   - `POSTGRES_PASSWORD`: contraseña segura URL-safe (solo letras y números, sin `@`, `/`, `#`, `%`).
+   - `VOKAI_PERSONAL_WORKSPACE_ID`: un UUID fijo (por ejemplo generado con `uuidgen` o `node -e "console.log(crypto.randomUUID())"`) para compartir tus lecturas, capítulos, progreso y vocabulario entre computadora y celular.
+   - `VOKAI_SECURE_COOKIE=1` (cuando uses HTTPS con dominio en Dokploy; usa `0` solo para pruebas temporales por HTTP).
+   - Opcional según la RAM de tu VPS Oracle (por ejemplo instancia ARM Ampere A1 con 6–24 GB RAM): `VOKAI_WEB_MEMORY=1g`, `VOKAI_WORKER_MEMORY=2g`, `VOKAI_MEDIA_PARALLEL=1`.
+3. En **Domains** de Dokploy, vincula tu dominio HTTPS al servicio `web`, puerto `3000`. Activa protección de acceso (BasicAuth en Dokploy/Traefik, Cloudflare Access o Tailscale) si configuras `VOKAI_PERSONAL_WORKSPACE_ID`.
+4. Pulsa **Deploy**: Dokploy levantará `db` (PostgreSQL 16 UTF-8 en Oracle), ejecutará `migrate` (creando tablas + cargando el diccionario inglés–español), y arrancará `web` + `worker` (audio Kokoro + tarjetas).
+5. Comprueba `https://tu-dominio/api/health` y abre `/aprender` para importar tu primera novela por enlace.
 
 - [Dokploy Compose services](https://docs.dokploy.com/docs/core/docker-compose)
 - [Dokploy backups](https://docs.dokploy.com/docs/core/backups)
