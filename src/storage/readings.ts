@@ -32,6 +32,7 @@ import {
   type StudyCard,
 } from "../domain/decks.ts";
 import { normalizePassage } from "../domain/stages.ts";
+import { buildDictionaryPreparedEntry } from "../domain/english-dictionary.ts";
 import { database } from "./decks.ts";
 import { getAnalysis } from "./analysis.ts";
 
@@ -138,12 +139,20 @@ export async function createReading(
     chapters?: ReadingChapter[];
     metadata?: ReadingMetadata;
     importStartedAt?: Date;
+    initialChapter?: number;
   },
 ) {
   const id = input.analysisId ?? input.id ?? randomUUID();
+  const initialChapter = Math.max(
+    0,
+    Math.min(
+      input.initialChapter ?? 0,
+      Math.max(0, (input.chapters?.length ?? 1) - 1),
+    ),
+  );
   const result = await database().query(
-    `INSERT INTO vokai_reading(owner_id,id,title,author,source_format,source_url,analysis_id,chapters,metadata,import_started_at,import_ready_at)
-    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,CASE WHEN $10::timestamptz IS NOT NULL AND $7::uuid IS NULL THEN clock_timestamp() END)
+    `INSERT INTO vokai_reading(owner_id,id,title,author,source_format,source_url,analysis_id,chapters,metadata,position_chapter,import_started_at,import_ready_at)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,CASE WHEN $11::timestamptz IS NOT NULL AND $7::uuid IS NULL THEN clock_timestamp() END)
     ON CONFLICT (owner_id,id) DO NOTHING RETURNING id`,
     [
       owner,
@@ -155,6 +164,7 @@ export async function createReading(
       input.analysisId ?? null,
       JSON.stringify(input.chapters ?? []),
       JSON.stringify(input.metadata ?? {}),
+      initialChapter,
       input.importStartedAt ?? null,
     ],
   );
@@ -323,6 +333,8 @@ export async function getReading(
     chapters: row.chapters.map((c) => ({
       title: c.title,
       count: c.paragraphs.length,
+      ...(c.url ? { url: c.url } : {}),
+      loaded: c.loaded !== false,
     })),
     chapter: row.chapters[number],
     terms: terms.map((row) => ({
@@ -381,6 +393,7 @@ export async function claimReadingLookup(
   owner: string,
   id: string,
   where: ReadingLocation,
+  forceRefresh = false,
 ) {
   const chapter = await getChapter(owner, id, where.chapter);
   const paragraph = chapter?.paragraphs[where.paragraph];
@@ -394,7 +407,7 @@ export async function claimReadingLookup(
     `INSERT INTO vokai_reader_lookup(owner_id,reading_id,id,chapter,paragraph,start_offset,end_offset,form,quote,quote_offset,lease_until,lease_token)
     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,now()+interval '40 seconds',$11)
     ON CONFLICT(owner_id,reading_id,chapter,paragraph,start_offset,end_offset) DO UPDATE SET lease_until=excluded.lease_until,lease_token=excluded.lease_token
-    WHERE vokai_reader_lookup.resolution IS NULL AND coalesce(vokai_reader_lookup.lease_until,'-infinity')<now()
+    WHERE ($12::boolean OR vokai_reader_lookup.resolution IS NULL) AND coalesce(vokai_reader_lookup.lease_until,'-infinity')<now()
     RETURNING *`,
     [
       owner,
@@ -408,6 +421,7 @@ export async function claimReadingLookup(
       citation.quote,
       citation.offset,
       token,
+      forceRefresh,
     ],
   );
   if (claimed) return { term: termRow(claimed), token };
@@ -762,6 +776,38 @@ export async function prepareReadingDeck(
       return;
     }
     const input = parsed.data;
+    if (!hasPreparedReadingPlan(plan)) {
+      let authorized = false;
+      if (authorize) {
+        try {
+          await authorize();
+          authorized = true;
+        } catch {
+          authorized = false;
+        }
+      }
+      if (!authorized) {
+        // Populate deterministic dictionary prepared entries so decks can be
+        // compiled locally with Kokoro audio and licensed images without an LLM agent.
+        for (const entry of entries) {
+          if (!entry.resolution) continue;
+          const matchingCandidate = plan.candidates.find(
+            (c) => c.selectionId === entry.id,
+          );
+          if (!matchingCandidate) continue;
+          const key = candidateKey(matchingCandidate);
+          const planEntry = plan.reading?.entries[key];
+          if (planEntry && !planEntry.preparedEntry) {
+            planEntry.preparedEntry = buildDictionaryPreparedEntry({
+              form: entry.form,
+              quote: entry.quote,
+              resolution: entry.resolution,
+              meaning: entry.meaning,
+            });
+          }
+        }
+      }
+    }
     if (!hasPreparedReadingPlan(plan)) await authorize?.();
     await client.query(
       "INSERT INTO vokai_deck(owner_id,id,input,target_deck_id,generation_plan) VALUES($1,$2,$3,$4,$5)",
@@ -791,4 +837,254 @@ export async function prepareReadingDeck(
 
 export function readerStage(stage: AnalysisStage) {
   return analysisStages[stage];
+}
+
+function sameChapterUrl(a?: string, b?: string) {
+  if (!a || !b) return false;
+  return a.replace(/\/+$/, "") === b.replace(/\/+$/, "");
+}
+
+export async function getReadingChaptersMeta(owner: string, id: string) {
+  const {
+    rows: [row],
+  } = await database().query<{
+    chapters: ReadingChapter[];
+    metadata: ReadingMetadata;
+    source_url: string | null;
+  }>(
+    "SELECT chapters, metadata, source_url FROM vokai_reading WHERE owner_id=$1 AND id=$2",
+    [owner, id],
+  );
+  return row;
+}
+
+export async function saveLoadedReadingChapter(
+  owner: string,
+  id: string,
+  chapterIndex: number,
+  loadedChapter: ReadingChapter,
+) {
+  const client = await database().connect();
+  try {
+    await client.query("BEGIN");
+    const {
+      rows: [row],
+    } = await client.query<{
+      chapters: ReadingChapter[];
+      metadata: ReadingMetadata;
+    }>(
+      "SELECT chapters, metadata FROM vokai_reading WHERE owner_id=$1 AND id=$2 FOR UPDATE",
+      [owner, id],
+    );
+    if (!row || chapterIndex < 0 || chapterIndex >= row.chapters.length) {
+      await client.query("ROLLBACK");
+      return;
+    }
+    const existing = row.chapters[chapterIndex];
+    const updatedChapter: ReadingChapter = {
+      ...existing,
+      ...loadedChapter,
+      title: existing.title || loadedChapter.title,
+      loaded: true,
+      tocUrl: existing.tocUrl ?? loadedChapter.tocUrl,
+    };
+    const chapters = row.chapters.map((item, idx) =>
+      idx === chapterIndex ? updatedChapter : item,
+    );
+    const metadata = readingMetadata(chapters, {
+      ...row.metadata,
+      series: {
+        ...row.metadata.series,
+        totalDiscovered: chapters.length,
+      },
+    });
+    await client.query(
+      "UPDATE vokai_reading SET chapters=$3, metadata=$4 WHERE owner_id=$1 AND id=$2",
+      [owner, id, JSON.stringify(chapters), JSON.stringify(metadata)],
+    );
+    await client.query("COMMIT");
+    return {
+      chapterIndex,
+      chapter: updatedChapter,
+      chapters: chapters.map((c) => ({
+        title: c.title,
+        count: c.paragraphs.length,
+        ...(c.url ? { url: c.url } : {}),
+        loaded: c.loaded !== false,
+      })),
+    };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function appendNextReadingChapter(
+  owner: string,
+  id: string,
+  loadedChapter: ReadingChapter,
+) {
+  const client = await database().connect();
+  try {
+    await client.query("BEGIN");
+    const {
+      rows: [row],
+    } = await client.query<{
+      chapters: ReadingChapter[];
+      metadata: ReadingMetadata;
+    }>(
+      "SELECT chapters, metadata FROM vokai_reading WHERE owner_id=$1 AND id=$2 FOR UPDATE",
+      [owner, id],
+    );
+    if (!row) {
+      await client.query("ROLLBACK");
+      return;
+    }
+    const existingIndex = row.chapters.findIndex((c) =>
+      sameChapterUrl(c.url, loadedChapter.url),
+    );
+    if (existingIndex >= 0) {
+      const merged =
+        row.chapters[existingIndex].loaded === false
+          ? {
+              ...row.chapters[existingIndex],
+              ...loadedChapter,
+              title: row.chapters[existingIndex].title || loadedChapter.title,
+              loaded: true,
+            }
+          : row.chapters[existingIndex];
+      const chapters = row.chapters.map((c, i) =>
+        i === existingIndex ? merged : c,
+      );
+      const metadata = readingMetadata(chapters, {
+        ...row.metadata,
+        series: {
+          ...row.metadata.series,
+          totalDiscovered: chapters.length,
+        },
+      });
+      await client.query(
+        "UPDATE vokai_reading SET chapters=$3, metadata=$4 WHERE owner_id=$1 AND id=$2",
+        [owner, id, JSON.stringify(chapters), JSON.stringify(metadata)],
+      );
+      await client.query("COMMIT");
+      return {
+        chapterIndex: existingIndex,
+        chapter: merged,
+        chapters: chapters.map((c) => ({
+          title: c.title,
+          count: c.paragraphs.length,
+          ...(c.url ? { url: c.url } : {}),
+          loaded: c.loaded !== false,
+        })),
+      };
+    }
+    if (row.chapters.length >= 500) {
+      await client.query("ROLLBACK");
+      return { limitReached: true as const };
+    }
+    const chapters = [...row.chapters, { ...loadedChapter, loaded: true }];
+    const metadata = readingMetadata(chapters, {
+      ...row.metadata,
+      series: {
+        ...row.metadata.series,
+        totalDiscovered: chapters.length,
+      },
+    });
+    await client.query(
+      "UPDATE vokai_reading SET chapters=$3, metadata=$4 WHERE owner_id=$1 AND id=$2",
+      [owner, id, JSON.stringify(chapters), JSON.stringify(metadata)],
+    );
+    await client.query("COMMIT");
+    const chapterIndex = chapters.length - 1;
+    return {
+      chapterIndex,
+      chapter: chapters[chapterIndex],
+      chapters: chapters.map((c) => ({
+        title: c.title,
+        count: c.paragraphs.length,
+        ...(c.url ? { url: c.url } : {}),
+        loaded: c.loaded !== false,
+      })),
+    };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function mergeReadingTocChapters(
+  owner: string,
+  id: string,
+  tocLinks: { title: string; url: string }[],
+  tocUrl: string,
+) {
+  const client = await database().connect();
+  try {
+    await client.query("BEGIN");
+    const {
+      rows: [row],
+    } = await client.query<{
+      chapters: ReadingChapter[];
+      metadata: ReadingMetadata;
+    }>(
+      "SELECT chapters, metadata FROM vokai_reading WHERE owner_id=$1 AND id=$2 FOR UPDATE",
+      [owner, id],
+    );
+    if (!row) {
+      await client.query("ROLLBACK");
+      return;
+    }
+    // Append only chapters not already present by URL so existing chapter indexes & vocabulary offsets never shift!
+    const existingUrls = new Set(
+      row.chapters
+        .map((c) => c.url?.replace(/\/+$/, ""))
+        .filter((u): u is string => Boolean(u)),
+    );
+    const additions: ReadingChapter[] = [];
+    for (const link of tocLinks) {
+      const norm = link.url.replace(/\/+$/, "");
+      if (existingUrls.has(norm)) continue;
+      if (row.chapters.length + additions.length >= 500) break;
+      existingUrls.add(norm);
+      additions.push({
+        title: link.title,
+        url: link.url,
+        paragraphs: [],
+        loaded: false,
+        tocUrl,
+      });
+    }
+    const chapters = [...row.chapters, ...additions];
+    const metadata = readingMetadata(chapters, {
+      ...row.metadata,
+      series: {
+        tocUrl,
+        totalDiscovered: chapters.length,
+      },
+    });
+    await client.query(
+      "UPDATE vokai_reading SET chapters=$3, metadata=$4 WHERE owner_id=$1 AND id=$2",
+      [owner, id, JSON.stringify(chapters), JSON.stringify(metadata)],
+    );
+    await client.query("COMMIT");
+    return {
+      added: additions.length,
+      chapters: chapters.map((c) => ({
+        title: c.title,
+        count: c.paragraphs.length,
+        ...(c.url ? { url: c.url } : {}),
+        loaded: c.loaded !== false,
+      })),
+    };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }

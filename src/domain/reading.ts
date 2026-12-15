@@ -14,7 +14,15 @@ export function readingFileFormat(name: string) {
     : undefined;
 }
 
-export type ReadingChapter = { title: string; paragraphs: string[] };
+export type ReadingChapter = {
+  title: string;
+  paragraphs: string[];
+  url?: string;
+  loaded?: boolean;
+  nextUrl?: string;
+  prevUrl?: string;
+  tocUrl?: string;
+};
 export type ReadingMetadata = {
   coverage: AccessState;
   recoveredWords: number;
@@ -26,6 +34,10 @@ export type ReadingMetadata = {
   credits: string[];
   notes?: string[];
   warnings: string[];
+  series?: {
+    tocUrl?: string;
+    totalDiscovered?: number;
+  };
 };
 
 export type ReadingPosition = {
@@ -57,7 +69,7 @@ export type ReadingSummary = {
   activeMs: number;
 };
 export type ReadingView = ReadingSummary & {
-  chapters: { title: string; count: number }[];
+  chapters: { title: string; count: number; url?: string; loaded?: boolean }[];
   chapter?: ReadingChapter;
   terms: ReadingTerm[];
   linkedDecks: ReadingDeck[];
@@ -84,11 +96,30 @@ export const resolutionSchema = z.object({
   translation: z.string().trim().min(1).max(520),
   otherMeanings: z.array(z.string().trim().min(1).max(100)).max(3),
   expression: z.string().trim().max(90).optional(),
+  source: z.enum(["dictionary", "agent", "prepared"]).optional(),
+  dictionarySenses: z
+    .array(
+      z.object({
+        partOfSpeech: z.enum([
+          "noun",
+          "verb",
+          "adjective",
+          "adverb",
+          "phrase",
+          "other",
+        ]),
+        meaning: z.string().trim().min(1).max(140),
+        gloss: z.string().trim().max(220),
+      }),
+    )
+    .max(6)
+    .optional(),
 });
 export type ReaderResolution = z.infer<typeof resolutionSchema>;
 export const readerLookupOutcomeSchema = z.enum([
   "prepared_meaning",
   "cached_meaning",
+  "dictionary_meaning",
   "sentence_only",
   "agent_meaning",
   "unavailable",

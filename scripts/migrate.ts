@@ -1,5 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { database } from "../src/storage/decks.ts";
+import { seedDictionaryIfEmpty } from "../src/storage/dictionary-seed.ts";
 
 const pool = database();
 const client = await pool.connect();
@@ -32,6 +33,11 @@ try {
     ]);
     console.log(file);
   }
+  const seeded = await seedDictionaryIfEmpty(client).catch((error) => {
+    console.warn("No se pudo precargar el diccionario en PostgreSQL:", error);
+    return 0;
+  });
+  if (seeded > 0) console.log(`dictionary:${seeded}`);
   await client.query("COMMIT");
 } catch (error) {
   await client.query("ROLLBACK");

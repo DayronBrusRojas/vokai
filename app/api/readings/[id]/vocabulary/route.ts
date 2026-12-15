@@ -1,10 +1,15 @@
 import { z } from "zod";
-import { pilotLanguageModel } from "../../../../../src/agents/pilot";
+import {
+  pilotEnabled,
+  pilotLanguageModel,
+} from "../../../../../src/agents/pilot";
 import { AgentFailure } from "../../../../../src/domain/agent-runtime";
+import { resolveWordInContext } from "../../../../../src/domain/english-dictionary";
 import {
   locationSchema,
   readerLookupOutcomeSchema,
 } from "../../../../../src/domain/reading";
+import { createPostgresDictionaryStore } from "../../../../../src/storage/dictionary";
 import { database } from "../../../../../src/storage/decks";
 import { voiceIdSchema } from "../../../../../src/domain/decks";
 import {
@@ -136,10 +141,15 @@ export async function POST(request: Request, { params }: Context) {
       );
       return term ? Response.json(term) : fail("Consulta no encontrada.", 404);
     }
-    const claimed = await claimReadingLookup(owner, id, body);
+    const claimed = await claimReadingLookup(
+      owner,
+      id,
+      body,
+      Boolean(body.specific),
+    );
     if (!claimed)
       return fail("Selecciona una palabra o una expresión de la lectura.");
-    if (claimed.term.resolution) {
+    if (claimed.term.resolution && !body.specific) {
       await recordReaderCacheEvent(owner, id).catch(() => {});
       return Response.json({
         ...claimed.term,
@@ -157,8 +167,75 @@ export async function POST(request: Request, { params }: Context) {
       if (!body.specific) {
         let sentence = await readPreparedSentence(scope, body);
         if (sentence) await recordReaderCacheEvent(owner, id).catch(() => {});
+        const alignment =
+          sentence?.text === term.quote && sentence.start === term.offset
+            ? alignedResolution(sentence, sentence.result, body)
+            : undefined;
+        if (alignment) {
+          const pronunciation = resolveWordPhonetics({
+            word: term.form,
+            lemma: alignment.lemma,
+            partOfSpeech: alignment.partOfSpeech,
+            gloss: alignment.gloss,
+            evidenceText: term.quote,
+            accent: "en-US",
+          });
+          const ready = await finishReadingLookup(
+            owner,
+            term.id,
+            token,
+            { ...alignment, source: "prepared" },
+            pronunciation.ipa !== "No disponible"
+              ? pronunciation.ipa
+              : undefined,
+          );
+          if (ready?.resolution)
+            return Response.json({
+              ...ready,
+              lookupOutcome: "prepared_meaning",
+              agentRequested,
+            });
+        }
+
+        // Instant contextual English-Spanish dictionary lookup (works offline / without external agent)
+        const dictResult = await resolveWordInContext(
+          {
+            form: term.form,
+            sentence: term.quote,
+            targetStart: term.start - term.offset,
+            targetEnd: term.end - term.offset,
+            sentenceTranslation: sentence?.result.translation ?? null,
+          },
+          createPostgresDictionaryStore(),
+        );
+        if (dictResult) {
+          const enrichedResolution = {
+            ...dictResult.resolution,
+            source: "dictionary" as const,
+            dictionarySenses: dictResult.allSenses.map((s) => ({
+              partOfSpeech: s.partOfSpeech,
+              meaning: s.meanings.slice(0, 2).join(", ").slice(0, 140),
+              gloss: s.gloss.slice(0, 220),
+            })),
+          };
+          const ready = await finishReadingLookup(
+            owner,
+            term.id,
+            token,
+            enrichedResolution,
+            dictResult.ipa,
+          );
+          if (ready?.resolution)
+            return Response.json({
+              ...ready,
+              lookupOutcome: "dictionary_meaning",
+              agentRequested: false,
+            });
+        }
+
+        // Fallback to connected agent if word wasn't found in local dictionary
         let pending = false;
-        if (!sentence) {
+        if (!sentence && pilotEnabled()) {
           const progress = await prepareReaderWindow(
             scope,
             body.paragraph,
@@ -171,16 +248,16 @@ export async function POST(request: Request, { params }: Context) {
           );
           sentence = await readPreparedSentence(scope, body);
         }
-        const alignment =
+        const fallbackAlignment =
           sentence?.text === term.quote && sentence.start === term.offset
             ? alignedResolution(sentence, sentence.result, body)
             : undefined;
-        const pronunciation = alignment
+        const pronunciation = fallbackAlignment
           ? resolveWordPhonetics({
               word: term.form,
-              lemma: alignment.lemma,
-              partOfSpeech: alignment.partOfSpeech,
-              gloss: alignment.gloss,
+              lemma: fallbackAlignment.lemma,
+              partOfSpeech: fallbackAlignment.partOfSpeech,
+              gloss: fallbackAlignment.gloss,
               evidenceText: term.quote,
               accent: "en-US",
             })
@@ -189,7 +266,9 @@ export async function POST(request: Request, { params }: Context) {
           owner,
           term.id,
           token,
-          alignment,
+          fallbackAlignment
+            ? { ...fallbackAlignment, source: "prepared" }
+            : undefined,
           pronunciation?.ipa,
         );
         if (ready?.resolution)
@@ -224,7 +303,7 @@ export async function POST(request: Request, { params }: Context) {
         owner,
         term.id,
         token,
-        lookup,
+        { ...lookup, source: "agent" },
         ipa,
       );
       return resolved
