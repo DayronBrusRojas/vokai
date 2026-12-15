@@ -195,6 +195,8 @@ export function ReadingWorkspace({
   const [chapter, setChapter] = useState(initialPassage?.chapter);
   const [view, setView] = useState<ReadingView>();
   const [passage, setPassage] = useState(initialPassage);
+  const [chapterBusy, setChapterBusy] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
   const options = useReadingList(id);
   useEffect(() => {
     if (!id) return;
@@ -206,6 +208,33 @@ export function ReadingWorkspace({
           `/api/readings/${id}${chapter === undefined ? "" : `?chapter=${chapter}`}`,
         );
         if (!active) return;
+        const targetIndex = chapter ?? detail.position.chapter;
+        const targetMeta = detail.chapters[targetIndex];
+        if (
+          targetMeta &&
+          targetMeta.loaded === false &&
+          targetMeta.url &&
+          (!detail.chapter || !detail.chapter.paragraphs.length)
+        ) {
+          setChapterBusy(true);
+          try {
+            await api(`/api/readings/${id}/chapters`, {
+              action: "load",
+              chapterIndex: targetIndex,
+            });
+            if (!active) return;
+            const refreshed = await api<ReadingView>(
+              `/api/readings/${id}?chapter=${targetIndex}`,
+            );
+            if (!active) return;
+            setView(refreshed);
+          } catch (loadErr) {
+            if (active) setError((loadErr as Error).message);
+          } finally {
+            if (active) setChapterBusy(false);
+          }
+          return;
+        }
         setView(detail);
         if (detail.stage && detail.stage !== "done" && !detail.error)
           timer = setTimeout(() => void read(), 900);
@@ -218,7 +247,7 @@ export function ReadingWorkspace({
       active = false;
       clearTimeout(timer);
     };
-  }, [id, chapter]);
+  }, [id, chapter, reloadTick]);
 
   function open(reading: string) {
     setDuplicate(undefined);
@@ -266,11 +295,11 @@ export function ReadingWorkspace({
     }
   }
   if (id) {
-    const ready = view?.chapter;
+    const ready = view?.chapter && view.chapter.loaded !== false;
     if (ready && view)
       return (
         <ReadingPage
-          key={`${id}:${chapter ?? view.position.chapter}`}
+          key={`${id}:${chapter ?? view.position.chapter}:${view.chapters.length}`}
           reading={view}
           chapter={chapter ?? view.position.chapter}
           decks={decks}
@@ -281,6 +310,7 @@ export function ReadingWorkspace({
             setChapter(number);
             window.scrollTo(0, 0);
           }}
+          onRefresh={() => setReloadTick((n) => n + 1)}
           onBack={() => {
             setId("");
             setView(undefined);
@@ -300,7 +330,11 @@ export function ReadingWorkspace({
         >
           Volver a lecturas
         </button>
-        <h1>{view?.title || "Preparando la lectura"}</h1>
+        <h1>
+          {chapterBusy
+            ? "Descargando capítulo…"
+            : view?.title || "Preparando la lectura"}
+        </h1>
         {error || view?.error ? (
           <>
             <p className="alert" role="alert">
@@ -391,15 +425,20 @@ export function ReadingWorkspace({
           </div>
           {mode === "url" ? (
             <label>
-              Enlace a la lectura
+              Enlace de la novela o capítulo
               <input
                 name="url"
                 type="url"
-                placeholder="https://…"
+                placeholder="https://… (índice de capítulos o cualquier capítulo)"
                 value={url}
                 onChange={(event) => setUrl(event.target.value)}
                 required
               />
+              <small className="muted">
+                Si pegas el índice de una novela o un capítulo con «Siguiente»,
+                Vokai detecta los capítulos automáticamente para avanzar con un
+                clic.
+              </small>
             </label>
           ) : mode === "text" ? (
             <>
@@ -557,9 +596,59 @@ type Panel = {
   sentenceTranslation?: string | null;
   specific?: boolean;
 };
+type ReaderTheme = "papel" | "claro" | "sepia" | "noche" | "oled";
+type ReaderFontFamily = "serif" | "literaria" | "sans" | "legible" | "mono";
+type ReaderWidth = "narrow" | "normal" | "wide";
+type ReaderAlign = "left" | "justify";
+
+const READER_THEMES: {
+  id: ReaderTheme;
+  label: string;
+  bg: string;
+  fg: string;
+}[] = [
+  { id: "papel", label: "Papel", bg: "#f7f2e7", fg: "#243e31" },
+  { id: "claro", label: "Claro", bg: "#ffffff", fg: "#1c1e21" },
+  { id: "sepia", label: "Sepia", bg: "#efe4ce", fg: "#3b2f21" },
+  { id: "noche", label: "Noche", bg: "#1b1d21", fg: "#dcd9d0" },
+  { id: "oled", label: "OLED", bg: "#000000", fg: "#cfccc4" },
+];
+
+const READER_FONTS: { id: ReaderFontFamily; label: string; css: string }[] = [
+  { id: "serif", label: "Editorial", css: "var(--font-serif), Georgia, serif" },
+  {
+    id: "literaria",
+    label: "Literaria",
+    css: "var(--font-literary), Georgia, serif",
+  },
+  {
+    id: "sans",
+    label: "Moderna",
+    css: "var(--font-sans), system-ui, sans-serif",
+  },
+  {
+    id: "legible",
+    label: "Legible",
+    css: "var(--font-legible), system-ui, sans-serif",
+  },
+  { id: "mono", label: "Mono", css: "var(--font-mono), monospace" },
+];
+
+const READER_WIDTHS: Record<ReaderWidth, string> = {
+  narrow: "34rem",
+  normal: "43rem",
+  wide: "54rem",
+};
+
 const readerSettings = {
+  theme: "papel" as ReaderTheme,
+  fontFamily: "serif" as ReaderFontFamily,
   font: 21,
   spacing: 1.75,
+  width: "normal" as ReaderWidth,
+  align: "left" as ReaderAlign,
+  brightness: 100,
+  warmth: 0,
   highlights: true,
   upcomingTranslations: true,
 };
@@ -569,6 +658,7 @@ function ReadingPage({
   chapter,
   decks,
   onChapter,
+  onRefresh,
   onBack,
   onDeck,
   passage,
@@ -577,6 +667,7 @@ function ReadingPage({
   chapter: number;
   decks: DeckSummary[];
   onChapter: (n: number, location?: ReadingLocation) => void;
+  onRefresh: () => void;
   onBack: () => void;
   onDeck: (id: string) => void;
   passage?: ReadingLocation;
@@ -595,6 +686,10 @@ function ReadingPage({
   const [showSettings, setShowSettings] = useState(false);
   const [showWords, setShowWords] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
+  const [loadingNext, setLoadingNext] = useState(false);
+  const [discoveringToc, setDiscoveringToc] = useState(false);
+  const readerRoot = useRef<HTMLDivElement>(null);
+  const prefetchedNext = useRef(false);
   const [terms, setTerms] = useState(reading.terms);
   const selectedTerms = new Map<string, ReadingTerm>();
   for (const term of terms) {
@@ -1223,6 +1318,14 @@ function ReadingPage({
     key: K,
     value: (typeof readerSettings)[K],
   ) {
+    if (key === "theme" && readerRoot.current) {
+      const root = readerRoot.current;
+      root.classList.add("reader-no-transition");
+      void root.offsetHeight;
+      requestAnimationFrame(() =>
+        root.classList.remove("reader-no-transition"),
+      );
+    }
     const next = { ...settings, [key]: value };
     setSettings(next);
     try {
@@ -1231,6 +1334,115 @@ function ReadingPage({
       /* optional preference */
     }
   }
+
+  function resetSettings() {
+    if (readerRoot.current) {
+      const root = readerRoot.current;
+      root.classList.add("reader-no-transition");
+      void root.offsetHeight;
+      requestAnimationFrame(() =>
+        root.classList.remove("reader-no-transition"),
+      );
+    }
+    setSettings(readerSettings);
+    try {
+      localStorage.setItem(
+        "vokai-reader-settings",
+        JSON.stringify(readerSettings),
+      );
+    } catch {
+      /* optional preference */
+    }
+  }
+
+  const hasNextInIndex = chapter + 1 < reading.chapters.length;
+  const hasRemoteNext = Boolean(reading.chapter?.nextUrl);
+  const canDiscoverToc = Boolean(
+    (reading.chapter?.tocUrl || reading.metadata?.series?.tocUrl) &&
+    reading.chapters.length <= 1,
+  );
+
+  // Silently prefetch next web chapter once the learner scrolls past 70% of current chapter
+  useEffect(() => {
+    if (prefetchedNext.current || chapterProgress < 0.7) return;
+    const nextMeta = reading.chapters[chapter + 1];
+    const shouldPrefetchUnloaded =
+      nextMeta && nextMeta.loaded === false && Boolean(nextMeta.url);
+    const shouldPrefetchRemote = !hasNextInIndex && hasRemoteNext;
+    if (!shouldPrefetchUnloaded && !shouldPrefetchRemote) return;
+    prefetchedNext.current = true;
+    void fetch(`${endpoint}/chapters`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(
+        shouldPrefetchUnloaded
+          ? { action: "load", chapterIndex: chapter + 1 }
+          : { action: "next", fromChapter: chapter },
+      ),
+    }).catch(() => {});
+  }, [
+    chapter,
+    chapterProgress,
+    endpoint,
+    hasNextInIndex,
+    hasRemoteNext,
+    reading.chapters,
+  ]);
+
+  async function goNextChapter() {
+    if (loadingNext) return;
+    close();
+    if (hasNextInIndex) {
+      onChapter(chapter + 1);
+      return;
+    }
+    if (!hasRemoteNext) return;
+    setLoadingNext(true);
+    setNotice("");
+    try {
+      const result = await api<{ chapterIndex: number }>(
+        `${endpoint}/chapters`,
+        { action: "next", fromChapter: chapter },
+      );
+      onChapter(result.chapterIndex);
+    } catch (e) {
+      setNotice((e as Error).message);
+    } finally {
+      setLoadingNext(false);
+    }
+  }
+
+  async function handleDiscoverToc() {
+    if (discoveringToc) return;
+    setDiscoveringToc(true);
+    setNotice("");
+    try {
+      const result = await api<{ added: number; chapters: unknown[] }>(
+        `${endpoint}/chapters`,
+        { action: "discover-toc" },
+      );
+      setNotice(
+        result.added > 0
+          ? `Se añadieron ${result.added} capítulos al índice.`
+          : "El índice de capítulos ya está actualizado.",
+      );
+      onRefresh();
+    } catch (e) {
+      setNotice((e as Error).message);
+    } finally {
+      setDiscoveringToc(false);
+    }
+  }
+
+  const fontCss =
+    READER_FONTS.find((item) => item.id === settings.fontFamily)?.css ??
+    READER_FONTS[0].css;
+  const dimOpacity = Math.max(
+    0,
+    Math.min(0.62, (100 - settings.brightness) / 100),
+  );
+  const warmthOpacity = Math.max(0, Math.min(0.32, settings.warmth / 120));
+
   const byParagraph = Map.groupBy(
     terms.filter((t) => t.chapter === chapter),
     (t) => t.paragraph,
@@ -1242,7 +1454,30 @@ function ReadingPage({
   const isSaved =
     activeTerm?.status === "saved" || activeTerm?.status === "learning";
   return (
-    <div className={`reader${focus ? " reader-focus" : ""}`}>
+    <div
+      ref={readerRoot}
+      className={`reader${focus ? " reader-focus" : ""}`}
+      data-reader-theme={settings.theme}
+      style={
+        {
+          "--reader-page-width": READER_WIDTHS[settings.width] ?? "43rem",
+          "--reader-font-family": fontCss,
+        } as CSSProperties
+      }
+    >
+      {(dimOpacity > 0 || warmthOpacity > 0) && (
+        <div className="reader-light-veil" aria-hidden="true">
+          {dimOpacity > 0 && (
+            <div className="reader-dim-layer" style={{ opacity: dimOpacity }} />
+          )}
+          {warmthOpacity > 0 && (
+            <div
+              className="reader-warmth-layer"
+              style={{ opacity: warmthOpacity }}
+            />
+          )}
+        </div>
+      )}
       <header className="reader-tools">
         <div className="reader-tools-row">
           <button className="secondary compact" onClick={onBack}>
@@ -1314,39 +1549,193 @@ function ReadingPage({
           className="reader-preferences panel"
           aria-label="Preferencias de lectura"
         >
-          <label>
-            Tamaño de letra{" "}
-            <input
-              type="range"
-              min={17}
-              max={29}
-              value={settings.font}
-              onChange={(e) => setting("font", Number(e.target.value))}
-            />
-          </label>
-          <label>
-            Interlineado
-            <select
-              value={settings.spacing}
-              onChange={(e) => setting("spacing", Number(e.target.value))}
+          <div className="reader-pref-header">
+            <div>
+              <p className="product-eyebrow">Interfaz de lectura</p>
+              <strong>Estilo, letra y brillo</strong>
+            </div>
+            <button
+              type="button"
+              className="secondary compact"
+              onClick={resetSettings}
             >
-              <option value={1.5}>Compacto</option>
-              <option value={1.75}>Normal</option>
-              <option value={2}>Amplio</option>
-            </select>
-          </label>
-          <LearningSwitch
-            checked={settings.highlights}
-            onChange={(enabled) => setting("highlights", enabled)}
-          >
-            Resaltar vocabulario
-          </LearningSwitch>
-          <LearningSwitch
-            checked={settings.upcomingTranslations}
-            onChange={(enabled) => setting("upcomingTranslations", enabled)}
-          >
-            Preparar traducciones mientras leo
-          </LearningSwitch>
+              Restablecer
+            </button>
+          </div>
+          <div className="reader-pref-grid">
+            <div className="reader-pref-group">
+              <span className="reader-pref-label">Estilo</span>
+              <div
+                className="reader-theme-swatches"
+                role="group"
+                aria-label="Tema de lectura"
+              >
+                {READER_THEMES.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="reader-swatch-btn"
+                    aria-pressed={settings.theme === item.id}
+                    onClick={() => setting("theme", item.id)}
+                  >
+                    <span
+                      className="reader-swatch-dot"
+                      style={{
+                        backgroundColor: item.bg,
+                        color: item.fg,
+                      }}
+                      aria-hidden="true"
+                    >
+                      Aa
+                    </span>
+                    <span>{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="reader-pref-group">
+              <span className="reader-pref-label">Tipo de letra</span>
+              <div
+                className="reader-font-choices"
+                role="group"
+                aria-label="Tipografía"
+              >
+                {READER_FONTS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="secondary compact reader-font-btn"
+                    aria-pressed={settings.fontFamily === item.id}
+                    style={{ fontFamily: item.css }}
+                    onClick={() => setting("fontFamily", item.id)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="reader-pref-group">
+              <span className="reader-pref-label">
+                Tamaño de letra · {settings.font} px
+              </span>
+              <div className="reader-stepper">
+                <button
+                  type="button"
+                  className="secondary compact"
+                  aria-label="Reducir tamaño de letra"
+                  disabled={settings.font <= 15}
+                  onClick={() =>
+                    setting("font", Math.max(15, settings.font - 1))
+                  }
+                >
+                  A−
+                </button>
+                <input
+                  type="range"
+                  aria-label="Tamaño de letra"
+                  min={15}
+                  max={34}
+                  value={settings.font}
+                  onChange={(e) => setting("font", Number(e.target.value))}
+                />
+                <button
+                  type="button"
+                  className="secondary compact"
+                  aria-label="Aumentar tamaño de letra"
+                  disabled={settings.font >= 34}
+                  onClick={() =>
+                    setting("font", Math.min(34, settings.font + 1))
+                  }
+                >
+                  A+
+                </button>
+              </div>
+            </div>
+
+            <div className="reader-pref-group">
+              <label className="reader-range-label">
+                <span>Brillo de pantalla · {settings.brightness} %</span>
+                <input
+                  type="range"
+                  min={40}
+                  max={100}
+                  step={5}
+                  value={settings.brightness}
+                  onChange={(e) =>
+                    setting("brightness", Number(e.target.value))
+                  }
+                />
+              </label>
+              <label className="reader-range-label">
+                <span>Filtro cálido nocturno · {settings.warmth} %</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={40}
+                  step={5}
+                  value={settings.warmth}
+                  onChange={(e) => setting("warmth", Number(e.target.value))}
+                />
+              </label>
+            </div>
+
+            <div className="reader-pref-group reader-pref-selects">
+              <label>
+                Interlineado
+                <select
+                  value={settings.spacing}
+                  onChange={(e) => setting("spacing", Number(e.target.value))}
+                >
+                  <option value={1.45}>Compacto</option>
+                  <option value={1.75}>Normal</option>
+                  <option value={2}>Amplio</option>
+                  <option value={2.25}>Muy amplio</option>
+                </select>
+              </label>
+              <label>
+                Ancho de columna
+                <select
+                  value={settings.width}
+                  onChange={(e) =>
+                    setting("width", e.target.value as ReaderWidth)
+                  }
+                >
+                  <option value="narrow">Estrecho</option>
+                  <option value="normal">Cómodo</option>
+                  <option value="wide">Amplio</option>
+                </select>
+              </label>
+              <label>
+                Alineación
+                <select
+                  value={settings.align}
+                  onChange={(e) =>
+                    setting("align", e.target.value as ReaderAlign)
+                  }
+                >
+                  <option value="left">Izquierda</option>
+                  <option value="justify">Justificado</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div className="reader-pref-switches">
+            <LearningSwitch
+              checked={settings.highlights}
+              onChange={(enabled) => setting("highlights", enabled)}
+            >
+              Resaltar vocabulario
+            </LearningSwitch>
+            <LearningSwitch
+              checked={settings.upcomingTranslations}
+              onChange={(enabled) => setting("upcomingTranslations", enabled)}
+            >
+              Preparar traducciones mientras leo
+            </LearningSwitch>
+          </div>
         </section>
       )}
       <div className="reader-layout">
@@ -1425,7 +1814,7 @@ function ReadingPage({
           )}
           {reading.chapters.length > 1 && (
             <label className="reader-chapter-select">
-              Índice{" "}
+              Índice ({reading.chapters.length} capítulos){" "}
               <select
                 value={chapter}
                 onChange={(e) => {
@@ -1436,15 +1825,35 @@ function ReadingPage({
                 {reading.chapters.map((c, i) => (
                   <option key={i} value={i}>
                     {c.title}
+                    {c.loaded === false ? " · online" : ""}
                   </option>
                 ))}
               </select>
             </label>
           )}
+          {canDiscoverToc && (
+            <div className="reader-series-banner">
+              <button
+                type="button"
+                className="secondary compact"
+                disabled={discoveringToc}
+                onClick={() => void handleDiscoverToc()}
+              >
+                {discoveringToc
+                  ? "Buscando capítulos…"
+                  : "Descubrir todos los capítulos del índice"}
+              </button>
+            </div>
+          )}
           <div
             className="reader-prose"
             lang="en"
-            style={{ fontSize: settings.font, lineHeight: settings.spacing }}
+            style={{
+              fontSize: settings.font,
+              lineHeight: settings.spacing,
+              fontFamily: fontCss,
+              textAlign: settings.align,
+            }}
             onPointerUp={() => window.setTimeout(selectedText, 0)}
           >
             {paragraphs.map((p, index) => {
@@ -1508,17 +1917,25 @@ function ReadingPage({
             {chapter > 0 && (
               <button
                 className="secondary"
+                disabled={loadingNext}
                 onClick={() => onChapter(chapter - 1)}
               >
                 ← Capítulo anterior
               </button>
             )}
-            {chapter + 1 < reading.chapters.length && (
+            {(hasNextInIndex || hasRemoteNext) && (
               <button
-                className="secondary"
-                onClick={() => onChapter(chapter + 1)}
+                className="primary"
+                disabled={loadingNext}
+                onClick={() => void goNextChapter()}
               >
-                Capítulo siguiente →
+                {loadingNext
+                  ? "Cargando siguiente capítulo…"
+                  : hasNextInIndex
+                    ? reading.chapters[chapter + 1]?.loaded === false
+                      ? "Descargar y leer siguiente capítulo →"
+                      : "Capítulo siguiente →"
+                    : "Siguiente capítulo →"}
               </button>
             )}
           </div>
@@ -1825,9 +2242,20 @@ function ReadingPage({
           )}
           {panel.term?.resolution && (
             <>
-              <p className="reader-meaning">
-                {panel.term.meaning ?? panel.term.resolution.meaning}
-              </p>
+              <div className="reader-meaning-row">
+                <p className="reader-meaning">
+                  {panel.term.meaning ?? panel.term.resolution.meaning}
+                </p>
+                {panel.term.resolution.source && (
+                  <span className="vocabulary-badge">
+                    {panel.term.resolution.source === "dictionary"
+                      ? "Diccionario Vokai"
+                      : panel.term.resolution.source === "agent"
+                        ? "Agente IA"
+                        : "Preparado"}
+                  </span>
+                )}
+              </div>
               <p className="reader-term-meta">
                 {panel.term.ipa
                   ? `/${panel.term.ipa.replaceAll("/", "")}/`
@@ -1835,10 +2263,26 @@ function ReadingPage({
                 {" · "}
                 {GRAMMAR_ES[panel.term.resolution.partOfSpeech]}
               </p>
-              <details className="lookup-translation">
-                <summary>Traducción de la oración</summary>
-                <p>{panel.term.resolution.translation}</p>
-              </details>
+              {panel.term.resolution.gloss && (
+                <p className="reader-term-gloss" lang="en">
+                  {panel.term.resolution.gloss}
+                </p>
+              )}
+              {panel.term.resolution.source !== "dictionary" ? (
+                <details className="lookup-translation">
+                  <summary>Traducción de la oración</summary>
+                  <p>{panel.term.resolution.translation}</p>
+                </details>
+              ) : (
+                !panel.term.resolution.translation.startsWith(
+                  "Sentido en contexto:",
+                ) && (
+                  <details className="lookup-translation">
+                    <summary>Traducción de la oración</summary>
+                    <p>{panel.term.resolution.translation}</p>
+                  </details>
+                )
+              )}
               {panel.term.resolution.expression && (
                 <button
                   type="button"
@@ -1854,14 +2298,48 @@ function ReadingPage({
                     );
                   }}
                 >
-                  Consultar «{panel.term.resolution.expression}»
+                  Consultar expresión «{panel.term.resolution.expression}»
                 </button>
               )}
-              {panel.term.resolution.otherMeanings.length > 0 && (
-                <details>
-                  <summary>Más significados</summary>
-                  <p>{panel.term.resolution.otherMeanings.join(" · ")}</p>
+              {panel.term.resolution.dictionarySenses &&
+              panel.term.resolution.dictionarySenses.length > 1 ? (
+                <details className="lookup-senses">
+                  <summary>
+                    Más significados en el diccionario (
+                    {panel.term.resolution.dictionarySenses.length})
+                  </summary>
+                  <ul className="lookup-sense-list">
+                    {panel.term.resolution.dictionarySenses.map((sense, i) => (
+                      <li key={i}>
+                        <div>
+                          <strong>{sense.meaning}</strong>{" "}
+                          <span className="reader-term-meta">
+                            · {GRAMMAR_ES[sense.partOfSpeech]}
+                          </span>
+                          {sense.gloss && (
+                            <small lang="en">{sense.gloss}</small>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          className="secondary compact"
+                          onClick={() =>
+                            void termAction(panel.term!, "save", sense.meaning)
+                          }
+                        >
+                          Usar
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
                 </details>
+              ) : (
+                panel.term.resolution.otherMeanings.length > 0 && (
+                  <details>
+                    <summary>Más significados</summary>
+                    <p>{panel.term.resolution.otherMeanings.join(" · ")}</p>
+                  </details>
+                )
               )}
               <div className="lookup-actions">
                 <button

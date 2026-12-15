@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import {
+  Atkinson_Hyperlegible,
   JetBrains_Mono,
+  Lora,
   Newsreader,
   Plus_Jakarta_Sans,
 } from "next/font/google";
@@ -15,10 +17,26 @@ const newsreader = Newsreader({
   display: "swap",
 });
 
+const lora = Lora({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  style: ["normal", "italic"],
+  variable: "--font-literary",
+  display: "swap",
+});
+
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-sans",
+  display: "swap",
+});
+
+const hyperlegible = Atkinson_Hyperlegible({
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  style: ["normal", "italic"],
+  variable: "--font-legible",
   display: "swap",
 });
 
@@ -38,7 +56,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="es"
-      className={`${jakarta.variable} ${newsreader.variable} ${jetbrainsMono.variable}`}
+      className={`${jakarta.variable} ${newsreader.variable} ${lora.variable} ${hyperlegible.variable} ${jetbrainsMono.variable}`}
       style={{ "--font-sans": jakarta.style.fontFamily } as CSSProperties}
     >
       <body>{children}</body>
