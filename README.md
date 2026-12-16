@@ -1,3 +1,5 @@
+<div align="center"><img src="https://raw.githubusercontent.com/DayronBrusRojas/DayronBrusRojas/main/vokai-cover.png" width="1200" alt="Vokai: source-checked AI vocabulary cards, audio and spaced review"></div>
+
 <div align="center">
   <h1>Vokai</h1>
   <p><strong>From English passages to vocabulary cards you can trace back to the source.</strong></p>
