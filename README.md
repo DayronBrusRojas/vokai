@@ -1,4 +1,63 @@
-# Vokai
+<div align="center">
+  <h1>Vokai</h1>
+  <p><strong>From English passages to vocabulary cards you can trace back to the source.</strong></p>
+  <p>Aprende inglés leyendo lo que te interesa. Cada tarjeta conserva su cita original.</p>
+  <p>
+    <img alt="Next.js" src="https://img.shields.io/badge/Next.js-111827?style=for-the-badge&logo=nextdotjs&logoColor=white">
+    <img alt="React" src="https://img.shields.io/badge/React-087EA4?style=for-the-badge&logo=react&logoColor=white">
+    <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white">
+    <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-336791?style=for-the-badge&logo=postgresql&logoColor=white">
+    <img alt="ONNX" src="https://img.shields.io/badge/ONNX-6D28D9?style=for-the-badge&logo=onnx&logoColor=white">
+    <img alt="Docker" src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white">
+  </p>
+  <p><a href="#pipeline-de-vokai">Pipeline</a> · <a href="#ejemplo--dos-sentidos-una-misma-forma">Ejemplo</a> · <a href="#ejecutar-localmente">Ejecutar localmente</a></p>
+</div>
+
+| Source formats | Local verification | Documented pilot run |
+| :---: | :---: | :---: |
+| **Text · URL · EPUB · PDF · DOCX · TXT** | **56/56 tests** with model fakes and in-memory PGlite | **96/96 published quotes** matched their source offsets in one run |
+
+## Pipeline de Vokai
+
+> [!TIP]
+> **El agente elige qué estudiar. El código construye la cita.** El modelo devuelve el lema, la forma y el identificador de la oración. Vokai extrae la cita del pasaje y valida los índices antes de guardar la tarjeta.
+
+```mermaid
+flowchart TD
+    Input[Texto, archivo o URL] --> Segment[Extracción y segmentación con offsets]
+    Segment --> Agent[Agente: lema, forma y oración]
+    Agent --> Evidence{Forma y cita exactas}
+    Evidence -->|Coinciden| Deck[(Tarjeta en PostgreSQL)]
+    Evidence -->|Hay diferencias| Skip[Descartar o reintentar]
+    Deck --> Voice[Kokoro: palabra, cita y ejemplo]
+    Deck --> Review[Edición y repaso espaciado]
+    classDef ingest fill:#dbeafe,stroke:#2563eb,color:#172554
+    classDef reason fill:#ede9fe,stroke:#7c3aed,color:#2e1065
+    classDef study fill:#dcfce7,stroke:#16a34a,color:#052e16
+    class Input,Segment ingest
+    class Agent,Evidence,Skip reason
+    class Deck,Voice,Review study
+```
+
+| Decisión | Implementación |
+| --- | --- |
+| **Citas con procedencia** | El código fija los offsets sobre el pasaje normalizado y verifica la cita mediante un corte exacto del texto. La edición conserva la referencia original. [Extracción](src/domain/study-evidence.ts) · [Validación](src/domain/contracts.ts) |
+| **Generación progresiva** | Un worker genera por lotes y guarda checkpoints. El mazo puede empezar a usarse mientras se prepara la multimedia. Kokoro sintetiza la voz en CPU por separado. |
+| **Dos caminos para estudiar** | La generación automática usa el piloto privado de Antigravity por ACP. El lector permite guardar sentidos y crear tarjetas con un diccionario local. [Piloto](docs/AGENT_AUTHENTICATION.md) · [Lector](docs/READER.md) |
+
+### Ejemplo · Dos sentidos, una misma forma
+
+> Mara **drew** a quick map of the harbor before dawn. When the guards appeared, she **drew** her sword and stepped onto the dock.
+
+| Selección del agente | Qué comprueba Vokai |
+| --- | --- |
+| `draw` · `drew` · primera oración, glosa ilustrativa **dibujar** | La forma aparece en esa oración y la cita apunta a la fuente. |
+| `draw` · `drew` · segunda oración, glosa ilustrativa **desenvainar** | La misma forma puede generar otra tarjeta con su propio sentido y cita. |
+| `unsheathed` · segunda oración | Se descarta porque la forma propuesta no aparece en la oración. |
+
+La comprobación es textual. La glosa sigue siendo una interpretación del agente y puede editarse. [Mediciones y contexto del piloto](docs/PERFORMANCE.md).
+
+## Cómo se usa Vokai
 
 **Lee lo que amas. Aprende lo que aún no sabes.**
 
