@@ -1,17 +1,9 @@
-<div align="center"><img src="https://raw.githubusercontent.com/DayronBrusRojas/DayronBrusRojas/main/vokai-cover.png" width="1200" alt="Vokai: source-checked AI vocabulary cards, audio and spaced review"></div>
+<div align="center"><img src="https://raw.githubusercontent.com/DayronBrusRojas/DayronBrusRojas/a54d66d62c0d508da7cc26dc1edab2e31d12b62a/vokai-cover.png" width="1200" alt="Vokai: source-checked AI vocabulary cards, audio and spaced review"></div>
 
 <div align="center">
   <h1>Vokai</h1>
   <p><strong>From English passages to vocabulary cards you can trace back to the source.</strong></p>
   <p>Aprende inglés leyendo lo que te interesa. Cada tarjeta conserva su cita original.</p>
-  <p>
-    <img alt="Next.js" src="https://img.shields.io/badge/Next.js-111827?style=for-the-badge&logo=nextdotjs&logoColor=white">
-    <img alt="React" src="https://img.shields.io/badge/React-087EA4?style=for-the-badge&logo=react&logoColor=white">
-    <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white">
-    <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-336791?style=for-the-badge&logo=postgresql&logoColor=white">
-    <img alt="ONNX" src="https://img.shields.io/badge/ONNX-6D28D9?style=for-the-badge&logo=onnx&logoColor=white">
-    <img alt="Docker" src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white">
-  </p>
   <p><a href="#pipeline-de-vokai">Pipeline</a> · <a href="#ejemplo--dos-sentidos-una-misma-forma">Ejemplo</a> · <a href="#ejecutar-localmente">Ejecutar localmente</a></p>
 </div>
 
@@ -33,9 +25,9 @@ flowchart TD
     Evidence -->|Hay diferencias| Skip[Descartar o reintentar]
     Deck --> Voice[Kokoro: palabra, cita y ejemplo]
     Deck --> Review[Edición y repaso espaciado]
-    classDef ingest fill:#dbeafe,stroke:#2563eb,color:#172554
-    classDef reason fill:#ede9fe,stroke:#7c3aed,color:#2e1065
-    classDef study fill:#dcfce7,stroke:#16a34a,color:#052e16
+    classDef ingest fill:#e8e6df,stroke:#52616b,color:#232824
+    classDef reason fill:#efe4d7,stroke:#8c674d,color:#30251d
+    classDef study fill:#e5ebdf,stroke:#536951,color:#222b23
     class Input,Segment ingest
     class Agent,Evidence,Skip reason
     class Deck,Voice,Review study
@@ -48,6 +40,8 @@ flowchart TD
 | **Dos caminos para estudiar** | La generación automática usa el piloto privado de Antigravity por ACP. El lector permite guardar sentidos y crear tarjetas con un diccionario local. [Piloto](docs/AGENT_AUTHENTICATION.md) · [Lector](docs/READER.md) |
 
 ### Ejemplo · Dos sentidos, una misma forma
+
+<p align="center"><img src="https://raw.githubusercontent.com/DayronBrusRojas/DayronBrusRojas/a54d66d62c0d508da7cc26dc1edab2e31d12b62a/vokai-source-evidence.png" width="1100" alt="Dos citas de ejemplo subrayan la misma forma drew y la asocian con dibujar o desenvainar según el contexto."><br><em>Pasaje ficticio anotado para mostrar dos sentidos de la misma forma.</em></p>
 
 > Mara **drew** a quick map of the harbor before dawn. When the guards appeared, she **drew** her sword and stepped onto the dock.
 
