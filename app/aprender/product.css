@@ -1145,3 +1145,84 @@
   background: #2e2618;
   color: #ebca88;
 }
+
+/* Floating Spanish Audiobook player & active paragraph highlight */
+.reader-prose p[data-speaking="true"] {
+  padding-inline-start: 0.75rem;
+  border-inline-start: 3px solid var(--brand);
+  border-radius: 0 6px 6px 0;
+  background: var(--soft);
+  transition-property: background-color, border-color;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+
+.reader:has(.reader-audiobook) {
+  padding-bottom: 10rem;
+}
+
+.reader-audiobook {
+  position: fixed;
+  z-index: 12;
+  inset-inline: 0.75rem;
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  max-width: 62rem;
+  margin-inline: auto;
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.75rem 0.95rem;
+  border: 1px solid var(--product-border);
+  border-radius: 14px;
+  background: var(--product-paper);
+  color: var(--ink);
+  box-shadow:
+    0 2px 6px oklch(0 0 0 / 0.1),
+    0 14px 34px -10px oklch(0 0 0 / 0.25);
+}
+
+.reader-audiobook-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.reader-audiobook-controls,
+.reader-audiobook-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.reader-audiobook-progress {
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.reader-audiobook-options select {
+  min-height: 36px;
+  padding: 0.25rem 0.55rem;
+  font-size: 0.8rem;
+}
+
+.reader-audiobook-caption {
+  margin: 0;
+  padding: 0.5rem 0.7rem;
+  border-left: 2px solid var(--brand);
+  border-radius: 0 8px 8px 0;
+  background: var(--surface-alt);
+  color: var(--ink);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  max-height: 5.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.reader-audiobook-error {
+  margin: 0;
+  font-size: 0.82rem;
+}
