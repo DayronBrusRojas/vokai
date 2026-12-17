@@ -30,9 +30,9 @@ import {
   ReaderProgressBar,
   ReaderVeil,
   readerStyle,
-} from "./page/reader-frame";
+} from "./shell/reader-frame";
 import { ReaderProse } from "./page/reader-prose";
-import { ReaderShell } from "./page/reader-shell";
+import { ReaderShell } from "./shell/reader-shell";
 import { ReadingDetails } from "./page/reading-details";
 import {
   useChapterNavigation,
@@ -40,7 +40,7 @@ import {
 } from "./page/use-chapter-navigation";
 import { useReadingPosition } from "./page/use-reading-position";
 import { useTranslationPrefetch } from "./page/use-translation-prefetch";
-import { usePrefersDark } from "./reader-controls";
+import { usePrefersDark } from "./shell/reader-hooks";
 import {
   VocabularyPanel,
   vocabularyTarget,

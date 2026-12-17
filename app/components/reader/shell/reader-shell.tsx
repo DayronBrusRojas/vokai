@@ -12,15 +12,11 @@ import {
   type ReaderSettings,
 } from "../../../../src/domain/reader-settings";
 import type { ReadingView } from "../../../../src/domain/reading";
-import {
-  ChaptersDrawer,
-  ReaderBottomBar,
-  ReaderSettingsPopover,
-  useAutoScroll,
-  useWakeLock,
-  useWakeLockSupport,
-} from "../reader-controls";
-import type { ChapterNavigation } from "./use-chapter-navigation";
+import { ChaptersDrawer } from "./chapters-drawer";
+import { ReaderBottomBar } from "./reader-bottom-bar";
+import { useAutoScroll, useWakeLock, useWakeLockSupport } from "./reader-hooks";
+import { ReaderSettingsPopover } from "./reader-settings-popover";
+import type { ChapterNavigation } from "../page/use-chapter-navigation";
 
 interface ReaderShellProps {
   reading: ReadingView;

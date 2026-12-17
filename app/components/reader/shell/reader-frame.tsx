@@ -6,7 +6,7 @@ import {
   readerWidths,
   type ReaderSettings,
 } from "../../../../src/domain/reader-settings";
-import { READER_FONTS } from "../reader-controls";
+import { READER_FONTS } from "./reader-chrome";
 
 /** CSS variables that apply the learner's typography to the reader. */
 export function readerStyle(settings: ReaderSettings): CSSProperties {
