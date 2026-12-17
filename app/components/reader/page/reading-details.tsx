@@ -3,6 +3,7 @@
 import { ArrowUpRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ReadingView } from "../../../../src/domain/reading";
+import { chapterIntroCount } from "../../../../src/modules/chapter-intro/policy";
 import { api } from "../reading-api";
 
 type TranslationUsage = {
@@ -40,14 +41,31 @@ export function ReadingDetails({
 }) {
   const usage = useTranslationUsage(endpoint);
   const metadata = reading.metadata;
-  if (!metadata) return null;
+
+  const paragraphs = reading.chapter?.paragraphs ?? [];
+  const introCount = chapterIntroCount(paragraphs);
+  const noisyHeadings = [
+    reading.chapter?.title,
+    reading.chapter?.subtitle,
+  ].flatMap((heading) =>
+    heading && chapterIntroCount([heading]) > 0 ? [heading] : [],
+  );
+  const introItems = [...noisyHeadings, ...paragraphs.slice(0, introCount)];
   const messages = [
-    ...metadata.warnings,
-    ...metadata.credits,
-    ...(metadata.notes ?? []),
+    ...(metadata?.warnings ?? []),
+    ...(metadata?.credits ?? []),
+    ...(metadata?.notes ?? []),
   ];
   return (
     <section className="panel reader-metadata">
+      {introItems.length > 0 && (
+        <details>
+          <summary>Datos editoriales iniciales</summary>
+          {introItems.map((item, index) => (
+            <p key={`${index}:${item}`}>{item}</p>
+          ))}
+        </details>
+      )}
       {usage && (
         <details>
           <summary>Traducción y consumo</summary>
@@ -64,20 +82,24 @@ export function ReadingDetails({
           </p>
         </details>
       )}
-      <strong>
-        {metadata.coverage === "SUCCESS"
-          ? "Cobertura completa del texto recuperado"
-          : "Cobertura parcial"}
-      </strong>
-      <p>
-        {metadata.recoveredWords} palabras recuperadas · {metadata.words}{" "}
-        conservadas · {metadata.uniqueWords} formas diferentes
-      </p>
-      <p>
-        {metadata.paragraphs} párrafos · {metadata.sentences} oraciones ·{" "}
-        {Math.ceil(metadata.words / 180)} min · {metadata.excludedBlocks}{" "}
-        bloques excluidos
-      </p>
+      {metadata && (
+        <>
+          <strong>
+            {metadata.coverage === "SUCCESS"
+              ? "Cobertura completa del texto recuperado"
+              : "Cobertura parcial"}
+          </strong>
+          <p>
+            {metadata.recoveredWords} palabras recuperadas · {metadata.words}{" "}
+            conservadas · {metadata.uniqueWords} formas diferentes
+          </p>
+          <p>
+            {metadata.paragraphs} párrafos · {metadata.sentences} oraciones ·{" "}
+            {Math.ceil(metadata.words / 180)} min · {metadata.excludedBlocks}{" "}
+            bloques excluidos
+          </p>
+        </>
+      )}{" "}
       {reading.sourceUrl && (
         <a href={reading.sourceUrl} target="_blank" rel="noreferrer">
           Fuente original{" "}

@@ -11,58 +11,25 @@ import {
 } from "react";
 import { useStoredState } from "../../ui/use-stored-state";
 
-export const AUDIOBOOK_VOICES_ES = [
-  { id: "ef_dora", label: "Dora · femenina" },
-  { id: "em_alex", label: "Alex · masculina" },
-  { id: "em_santa", label: "Santa · narrador" },
-] as const;
-
-export const AUDIOBOOK_VOICES_EN = [
-  { id: "af_heart", label: "Heart · EE. UU. · femenina" },
-  { id: "am_michael", label: "Michael · EE. UU. · masculina" },
-  { id: "bf_emma", label: "Emma · Reino Unido · femenina" },
-  { id: "bm_george", label: "George · Reino Unido · masculina" },
-] as const;
-
-export const AUDIOBOOK_MIN_SPEED = 0.75;
-export const AUDIOBOOK_MAX_SPEED = 1.5;
-
-export type AudiobookSettings = {
-  lang: "es" | "en";
-  voiceEs: "ef_dora" | "em_alex" | "em_santa";
-  voiceEn: "af_heart" | "am_michael" | "bf_emma" | "bm_george";
-  speed: number;
-  showCaption: boolean;
-  autoNextChapter: boolean;
-  /** Highlight the paragraph being read and scroll to follow it. */
-  follow: boolean;
-};
-
-export const defaultAudiobookSettings: AudiobookSettings = {
-  lang: "es",
-  voiceEs: "ef_dora",
-  voiceEn: "af_heart",
-  speed: 1,
-  showCaption: true,
-  autoNextChapter: true,
-  follow: true,
-};
-
-const STORAGE_KEY = "vokai-audiobook-settings";
-
-function parseSettings(raw: string | null): AudiobookSettings {
-  try {
-    return { ...defaultAudiobookSettings, ...JSON.parse(raw ?? "{}") };
-  } catch {
-    return defaultAudiobookSettings;
-  }
-}
-
-type ParagraphMeta = { audioUrl: string; spanishText: string | null };
-
+import {
+  STORAGE_KEY,
+  defaultAudiobookSettings,
+  parseSettings,
+  type AudiobookSettings,
+} from "./audiobook-options";
+export {
+  AUDIOBOOK_VOICES_EN,
+  AUDIOBOOK_VOICES_ES,
+  AUDIOBOOK_MIN_SPEED,
+  AUDIOBOOK_MAX_SPEED,
+  defaultAudiobookSettings,
+  type AudiobookSettings,
+} from "./audiobook-options";
+import { useAudiobookMeta, type ParagraphMeta } from "./use-audiobook-meta";
 export type ReaderAudiobookOptions = {
   endpoint: string;
   chapter: number;
+  firstParagraph?: number;
   paragraphCount: number;
   /** Paragraph nearest to the learner's reading position, used before audio starts. */
   visibleParagraph: number;
@@ -83,6 +50,7 @@ export function useReaderAudiobook({
   endpoint,
   chapter,
   paragraphCount,
+  firstParagraph = 0,
   visibleParagraph,
   articleRef,
   readingTitle,
@@ -107,13 +75,13 @@ export function useReaderAudiobook({
   const element = useRef<HTMLAudioElement | null>(null);
   const abort = useRef<AbortController | null>(null);
   const runId = useRef(0);
-  const metaCache = useRef(new Map<string, ParagraphMeta>());
+  const fetchMeta = useAudiobookMeta(chapter, endpoint);
   const nextChapter = useRef(onNextChapter);
   useEffect(() => {
     nextChapter.current = onNextChapter;
   }, [onNextChapter]);
 
-  const current = paragraph ?? visibleParagraph;
+  const current = paragraph ?? Math.max(firstParagraph, visibleParagraph);
 
   const stop = useCallback(() => {
     runId.current++;
@@ -128,43 +96,10 @@ export function useReaderAudiobook({
     setLoading(false);
   }, []);
 
-  const fetchMeta = useCallback(
-    async (
-      paragraphIndex: number,
-      cfg: AudiobookSettings,
-      signal?: AbortSignal,
-    ) => {
-      const voice = cfg.lang === "es" ? cfg.voiceEs : cfg.voiceEn;
-      const speed = cfg.speed.toFixed(2);
-      const cacheKey = `${chapter}:${paragraphIndex}:${cfg.lang}:${voice}:${speed}`;
-      const cached = metaCache.current.get(cacheKey);
-      if (cached) return cached;
-      const url = `${endpoint}/audiobook?chapter=${chapter}&paragraph=${paragraphIndex}&lang=${cfg.lang}&voice=${voice}&speed=${speed}&mode=meta`;
-      const response = await fetch(url, { cache: "no-store", signal });
-      const data = (await response.json().catch(() => ({}))) as Partial<
-        ParagraphMeta & { error: string }
-      >;
-      if (!response.ok) {
-        throw new Error(data.error || "La lectura no está disponible.");
-      }
-      if (!data.audioUrl) {
-        throw new Error(
-          "No pudimos generar el audio en español para este párrafo.",
-        );
-      }
-      const meta = {
-        audioUrl: data.audioUrl,
-        spanishText: data.spanishText ?? null,
-      };
-      metaCache.current.set(cacheKey, meta);
-      return meta;
-    },
-    [chapter, endpoint],
-  );
-
   const start = useCallback(
     async (startParagraph: number, override?: AudiobookSettings) => {
       const cfg = override ?? settings;
+      startParagraph = Math.max(firstParagraph, startParagraph);
       if (startParagraph < 0 || startParagraph >= paragraphCount) return;
       const id = ++runId.current;
       abort.current?.abort();
@@ -269,6 +204,7 @@ export function useReaderAudiobook({
       chapterTitle,
       fetchMeta,
       hasNextChapter,
+      firstParagraph,
       paragraphCount,
       readingTitle,
       setShowPlayer,
