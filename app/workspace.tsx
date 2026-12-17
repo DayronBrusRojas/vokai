@@ -53,7 +53,7 @@ import { SettingsView } from "./components/settings/settings-view";
 import { SelectMenu } from "./components/ui/select-menu";
 import { StudyView } from "./components/study/study-view";
 import { ReadingStatistics, ReadingWorkspace } from "./components/reader/readings";
-import { LearningHome } from "./components/learning-home";
+import { LearningHome } from "./components/home/learning-home";
 import Link from "next/link";
 
 async function request<T>(

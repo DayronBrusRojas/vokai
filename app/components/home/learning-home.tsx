@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { ActivityReport } from "../../src/domain/activity";
-import type { DeckSummary } from "../../src/domain/decks";
-import type { ReadingSummary } from "../../src/domain/reading";
+import type { ActivityReport } from "../../../src/domain/activity";
+import type { DeckSummary } from "../../../src/domain/decks";
+import type { ReadingSummary } from "../../../src/domain/reading";
 
 export function LearningHome({
   decks,
