@@ -1,0 +1,135 @@
+.select-menu {
+  display: grid;
+  gap: 7px;
+  min-inline-size: 0;
+}
+
+.select-menu-label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.select-menu-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  inline-size: 100%;
+  min-block-size: 42px;
+  padding: 8px 11px;
+  border: 1px solid var(--product-border, #8f8578);
+  border-radius: 12px;
+  background: var(--product-paper, var(--surface, #fff));
+  color: var(--ink);
+  font-weight: 400;
+  text-align: start;
+  transition:
+    border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.select-menu-trigger:hover:not(:disabled) {
+  border-color: var(--brand);
+}
+
+.select-menu-trigger:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 3px;
+}
+
+.select-menu-value {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select-menu-chevron {
+  flex-shrink: 0;
+  color: var(--brand);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.select-menu-trigger[aria-expanded="true"] .select-menu-chevron {
+  transform: rotate(180deg);
+}
+
+.select-menu-proxy {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.select-menu-layer {
+  position: fixed;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+.select-menu-list {
+  position: fixed;
+  z-index: 50;
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  border: 1px solid var(--product-border, var(--line));
+  border-radius: 14px;
+  background: var(--product-paper, var(--surface, #fff));
+  color: var(--ink);
+  box-shadow: 0 18px 40px -18px #00000059;
+  outline: none;
+  animation: select-menu-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.select-menu-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-block-size: 40px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.select-menu-list li.is-active {
+  background: var(--surface-alt);
+}
+
+.select-menu-list li[aria-selected="true"] {
+  color: var(--brand-hover);
+  font-weight: 600;
+}
+
+.select-menu-list li svg {
+  flex-shrink: 0;
+  color: var(--brand);
+}
+
+@keyframes select-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .select-menu-list,
+  .select-menu-chevron {
+    animation: none;
+    transition: none;
+  }
+}
