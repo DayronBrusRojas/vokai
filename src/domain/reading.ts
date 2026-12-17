@@ -91,6 +91,8 @@ export type ReadingSummary = {
   error?: string;
   createdAt: string;
   lastReadAt: string | null;
+  /** Title of the chapter at the saved position, for the library list. */
+  chapterTitle?: string;
   metadata?: ReadingMetadata;
   position: ReadingPosition;
   deckId: string | null;
@@ -101,8 +103,15 @@ export type ReadingSummary = {
   generated: number;
   activeMs: number;
 };
+export type ReadingChapterOutline = {
+  title: string;
+  subtitle?: string;
+  count: number;
+  url?: string;
+  loaded?: boolean;
+};
 export type ReadingView = ReadingSummary & {
-  chapters: { title: string; count: number; url?: string; loaded?: boolean }[];
+  chapters: ReadingChapterOutline[];
   chapter?: ReadingChapter;
   terms: ReadingTerm[];
   linkedDecks: ReadingDeck[];
@@ -368,3 +377,11 @@ export function replaceableTitle(
     (!/\s/u.test(title) && title.includes("."))
   );
 }
+/** URL of an illustration or cover stored for a reading. */
+export const readingMediaUrl = (readingId: string, assetKey: string) =>
+  `/api/readings/${readingId}/media/${assetKey}`;
+
+/** Novel title shown in the library and reader; falls back to the reading title. */
+export const readingNovelTitle = (
+  reading: Pick<ReadingSummary, "title" | "metadata">,
+) => reading.metadata?.novel?.title?.trim() || reading.title;

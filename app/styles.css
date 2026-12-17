@@ -2230,9 +2230,7 @@ footer {
   margin-inline: auto;
 }
 .reading-library-head,
-.reader-panel-head,
-.reader-tools-row,
-.reader-progress {
+.reader-panel-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -2288,8 +2286,7 @@ footer {
 .reader-term-meta {
   color: var(--muted);
 }
-.reader-import .secondary[aria-pressed="true"],
-.reader-tools .secondary[aria-pressed="true"] {
+.reader-import .secondary[aria-pressed="true"] {
   background: var(--soft);
   color: var(--soft-ink);
 }
@@ -2297,55 +2294,6 @@ footer {
   --reader-sticky: 0px;
   margin-inline: auto;
   max-width: 76rem;
-}
-.reader-tools {
-  position: sticky;
-  top: var(--reader-sticky);
-  z-index: 3;
-  padding: 0.55rem 0 0.45rem;
-  background: var(--background);
-  border-bottom: 1px solid var(--line);
-}
-.reader-tools-row {
-  flex-wrap: wrap;
-  justify-content: flex-start;
-}
-.reader-tools-row button:first-child {
-  margin-right: auto;
-}
-.reader-tools button,
-.reader-panel-head button {
-  min-height: 38px;
-}
-.reader-progress {
-  margin-top: 0.5rem;
-  font-size: 0.76rem;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-.reader-translation-progress {
-  margin: 0.25rem 0 0;
-  text-align: end;
-  font-variant-numeric: tabular-nums;
-}
-.reader-progress progress {
-  flex: 1;
-  height: 0.35rem;
-}
-.reader progress,
-.reading-library progress {
-  accent-color: var(--brand);
-}
-.reader-preferences {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  margin-block: 0.75rem;
-}
-.reader-preferences label {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
 }
 .reader-layout {
   display: flex;
@@ -2419,8 +2367,7 @@ footer {
     text-underline-offset: 0.16em;
   }
 }
-.reader-metadata,
-.reader-chapter-select {
+.reader-metadata {
   margin-bottom: 1rem;
 }
 .reader-chapter-actions {
@@ -2520,15 +2467,5 @@ footer {
   .reading-library-head {
     align-items: flex-start;
     flex-direction: column;
-  }
-  .reader-tools-row {
-    gap: 0.35rem;
-  }
-  .reader-tools-row button {
-    padding-inline: 0.46rem;
-    font-size: 0.77rem;
-  }
-  .reader-tools-row button:first-child {
-    margin-right: 0;
   }
 }
