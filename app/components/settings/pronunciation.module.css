@@ -1,0 +1,34 @@
+.dictionary {
+  display: grid;
+  gap: 12px;
+  max-width: none;
+}
+.dictionary h2 {
+  margin: 0;
+}
+.dictionary form,
+.row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.dictionary input {
+  flex: 1 1 160px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 16px;
+}
+.row {
+  justify-content: space-between;
+  padding-block: 10px;
+  border-top: 1px solid var(--line);
+}
+.dictionary small {
+  color: var(--muted);
+}
+.dictionary [role="status"]:empty {
+  display: none;
+}

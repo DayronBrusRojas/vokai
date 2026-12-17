@@ -31,6 +31,7 @@ export async function api<T>(
         }
       : {}),
   });
+  if (response.status === 401) window.location.replace("/login");
   const data = await response.json();
   if (!response.ok) {
     throw Object.assign(

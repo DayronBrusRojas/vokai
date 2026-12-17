@@ -82,11 +82,17 @@ export function useVocabularyActions({
     }
   }
 
-  async function pronounce(term: ReadingTerm) {
+  async function pronounce(term: ReadingTerm, variant?: number) {
     const version = panel.versionRef.current;
     panel.pauseAudio();
     setSpeaking(true);
     try {
+      const clip =
+        variant === undefined
+          ? term.pronunciations?.find((item) => item.ipa === term.ipa)
+          : term.pronunciations?.[variant];
+      if (clip && (variant !== undefined || !term.audio))
+        return await panel.playAudio(clip.audioUrl);
       if (term.audio)
         return await panel.playAudio(`${vocabulary}?audio=${term.id}`);
       for (let attempt = 0; attempt < AUDIO_ATTEMPTS; attempt++) {

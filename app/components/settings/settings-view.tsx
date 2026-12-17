@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { DeckSummary, VoiceId } from "../../../src/domain/decks";
+import { PronunciationDictionary } from "./pronunciation-dictionary";
 import { AgentManager } from "../agents/agent-manager";
 import { ContextEngineSettings } from "./context-engine-settings";
 import { Pause, Play } from "lucide-react";
@@ -210,6 +211,7 @@ export function SettingsView({ library }: { library: DeckSummary[] }) {
           </p>
         )}
       </section>
+      <PronunciationDictionary />
       <ContextEngineSettings />
       <AgentManager library={library} />
       <form method="post" action="/api/session">

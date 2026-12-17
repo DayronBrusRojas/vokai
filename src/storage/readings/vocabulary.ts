@@ -1,3 +1,4 @@
+import { pronunciationList } from "../../domain/pronunciation.ts";
 import { randomUUID } from "node:crypto";
 import type { StudyCard } from "../../domain/decks.ts";
 import {
@@ -72,6 +73,7 @@ export function termRow(row: LookupRow): ReadingTerm {
     offset: row.quote_offset,
     resolution: row.resolution ?? undefined,
     ipa: row.resolution?.ipa,
+    pronunciations: row.resolution ? pronunciationList(row.form) : undefined,
     status: row.status ?? "consulted",
     meaning: row.meaning,
     audio: Boolean(row.audio_key),

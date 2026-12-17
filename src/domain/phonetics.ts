@@ -497,6 +497,7 @@ export function lookupCmuVariants(
     `${normalized}(4)`,
   ];
   for (const key of keys) {
+    if (!Object.hasOwn(cmuDict, key)) continue;
     const arpabet = cmuDict[key];
     if (arpabet && !seen.has(arpabet)) {
       seen.add(arpabet);
@@ -559,9 +560,9 @@ export function resolveWordPhonetics(params: {
     .toLowerCase()
     .replace(/^[^a-z']+|[^a-z']+$/g, "");
 
-  const heteronymKey = HETERONYM_RULES[baseKey]
+  const heteronymKey = Object.hasOwn(HETERONYM_RULES, baseKey)
     ? baseKey
-    : HETERONYM_RULES[lemmaKey]
+    : Object.hasOwn(HETERONYM_RULES, lemmaKey)
       ? lemmaKey
       : undefined;
   const rules = heteronymKey ? HETERONYM_RULES[heteronymKey] : undefined;
@@ -771,7 +772,7 @@ export function resolveWordPhonetics(params: {
 
 export function isHeteronymWord(word: string) {
   const key = word.toLowerCase().replace(/^[^a-z']+|[^a-z']+$/g, "");
-  return key in HETERONYM_RULES;
+  return Object.hasOwn(HETERONYM_RULES, key);
 }
 
 export function normalizeKokoroPhonemes(ipa: string) {

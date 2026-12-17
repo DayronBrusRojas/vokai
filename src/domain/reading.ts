@@ -170,6 +170,7 @@ export const readerLookupOutcomeSchema = z.enum([
 ]);
 export type ReaderLookupOutcome = z.infer<typeof readerLookupOutcomeSchema>;
 export type ReadingTerm = {
+  pronunciations?: import("./pronunciation.ts").Pronunciation[];
   id: string;
   chapter: number;
   paragraph: number;

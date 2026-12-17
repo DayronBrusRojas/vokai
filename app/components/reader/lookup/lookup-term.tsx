@@ -136,10 +136,37 @@ export function LookupTerm({
         )}
       </div>
       <p className="reader-term-meta">
+        {term.ipa &&
+          term.form.toLowerCase() !== resolution.lemma.toLowerCase() && (
+            <strong lang="en">{term.form} </strong>
+          )}
         {term.ipa ? `/${term.ipa.replaceAll("/", "")}/` : term.form}
         {" · "}
         {GRAMMAR_ES[resolution.partOfSpeech]}
       </p>
+      {term.pronunciations?.length ? (
+        <details className="lookup-translation">
+          <summary>
+            Pronunciación · Inglés de EE. UU. ({term.pronunciations.length})
+          </summary>
+          {term.pronunciations.map((item, i) => (
+            <p key={item.audioUrl}>
+              <button
+                type="button"
+                className="secondary compact"
+                disabled={actions.speaking}
+                onClick={() => void actions.pronounce(term, i)}
+              >
+                Escuchar {item.ipa}
+              </button>{" "}
+              {item.senseHint}
+              <br />
+              <small>Aprox. en español · {item.spanishApprox}</small>
+            </p>
+          ))}
+          <small>Fuente · CMUdict</small>
+        </details>
+      ) : null}
       {resolution.gloss && (
         <p className="reader-term-gloss" lang="en">
           {resolution.gloss}
