@@ -46,7 +46,7 @@ import {
   resolveReaderTheme,
   type ReaderSettings,
 } from "../../../src/domain/reader-settings";
-import { DeckSelect } from "../deck-select";
+import { DeckSelect } from "../decks/deck-select";
 import { NovelCover } from "./library/novel-cover";
 import {
   ChaptersDrawer,

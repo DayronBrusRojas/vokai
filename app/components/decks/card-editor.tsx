@@ -1,11 +1,11 @@
 "use client";
 
 import { useState, type ChangeEvent, type FormEvent } from "react";
-import type { ImageAsset } from "../../src/domain/contracts";
-import type { DeckDetail, StudyCard, VoiceId } from "../../src/domain/decks";
-import { AudioControl } from "./study/audio-player";
+import type { ImageAsset } from "../../../src/domain/contracts";
+import type { DeckDetail, StudyCard, VoiceId } from "../../../src/domain/decks";
+import { AudioControl } from "../study/audio-player";
 import { Check, ImagePlus, RefreshCw, Search, Trash2 } from "lucide-react";
-import { SelectMenu, type SelectMenuOption } from "./ui/select-menu";
+import { SelectMenu, type SelectMenuOption } from "../ui/select-menu";
 
 const DIFFICULTIES: SelectMenuOption<"low" | "medium" | "high">[] = [
   { value: "low", label: "Baja" },

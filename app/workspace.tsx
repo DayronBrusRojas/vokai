@@ -1,6 +1,6 @@
 "use client";
 
-import { DeckSelect } from "./components/deck-select";
+import { DeckSelect } from "./components/decks/deck-select";
 import { LearningSwitch } from "./components/ui/learning-controls";
 import { ReadingFilePicker } from "./components/reader/library/reading-file-picker";
 import { GRAMMAR_ES } from "../src/domain/learning-labels";
@@ -22,10 +22,10 @@ import {
   type StudyCard,
 } from "../src/domain/decks";
 import type { ReadingLocation } from "../src/domain/reading";
-import { CardEditor } from "./components/card-editor";
+import { CardEditor } from "./components/decks/card-editor";
 import { ActivityCalendar } from "./components/study/activity-calendar";
 import { maxPastedCharacters } from "../src/domain/contracts";
-import { DocumentPreview } from "./components/document-preview";
+import { DocumentPreview } from "./components/decks/document-preview";
 import { DeckGenerationDetails } from "./components/generation-usage";
 import {
   analysisStages,
@@ -33,7 +33,7 @@ import {
   isUsable,
   type AnalysisView,
 } from "../src/domain/document";
-import { MazoDetail, MazoList } from "./components/mazos";
+import { MazoDetail, MazoList } from "./components/decks/mazos";
 import {
   loadStudyOptions,
   loadAudioSettings,

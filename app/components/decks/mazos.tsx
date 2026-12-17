@@ -5,7 +5,7 @@ import {
   stages,
   type DeckDetail,
   type DeckSummary,
-} from "../../src/domain/decks";
+} from "../../../src/domain/decks";
 
 const counts = [
   { key: "newCount", label: "Nuevas", color: "new" },

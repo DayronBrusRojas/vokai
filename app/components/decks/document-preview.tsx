@@ -6,9 +6,9 @@ import {
   candidateKey,
   isUsable,
   type AnalyzedDocument,
-} from "../../src/domain/document";
-import { normalizePassage, vocabularySentences } from "../../src/domain/stages";
-import { SelectMenu } from "./ui/select-menu";
+} from "../../../src/domain/document";
+import { normalizePassage, vocabularySentences } from "../../../src/domain/stages";
+import { SelectMenu } from "../ui/select-menu";
 import { ArrowUpRight } from "lucide-react";
 
 const levels = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;

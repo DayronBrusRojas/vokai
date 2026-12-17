@@ -1,9 +1,9 @@
 "use client";
 
 import { useId, useState } from "react";
-import type { DeckSummary } from "../../src/domain/decks";
-import { deckOptionLabel } from "../../src/domain/deck-option";
-import { SelectMenu } from "./ui/select-menu";
+import type { DeckSummary } from "../../../src/domain/decks";
+import { deckOptionLabel } from "../../../src/domain/deck-option";
+import { SelectMenu } from "../ui/select-menu";
 
 export function DeckSelect({
   decks,
