@@ -1,6 +1,6 @@
 ﻿import test from "node:test";
 import assert from "node:assert/strict";
-import { playStudyAudio } from "../app/components/study-audio.ts";
+import { playStudyAudio } from "../app/components/study/study-audio.ts";
 import {
   cardMatchesReadingSense,
   contextualSenseKey,

@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { voiceIdSchema, type VoiceId } from "../../src/domain/decks";
-import { SelectMenu, type SelectMenuOption } from "./ui/select-menu";
+import { voiceIdSchema, type VoiceId } from "../../../src/domain/decks";
+import { SelectMenu, type SelectMenuOption } from "../ui/select-menu";
 
 const audioDefaults = {
   voice: "af_heart" as VoiceId,

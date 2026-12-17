@@ -6,7 +6,7 @@ import { AgentManager } from "./agent-manager";
 import { ContextEngineSettings } from "./context-engine-settings";
 import { Pause, Play } from "lucide-react";
 import { LearningSwitch, Segmented } from "./ui/learning-controls";
-import { loadAudioSettings, saveAudioSettings } from "./maze-options";
+import { loadAudioSettings, saveAudioSettings } from "./study/maze-options";
 
 const voices = [
   { id: "af_heart", name: "Heart", accent: "Estadounidense", initials: "US" },

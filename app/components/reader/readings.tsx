@@ -36,7 +36,7 @@ import {
   type SelectionChip,
 } from "./lookup/reader-selection";
 
-import { loadAudioSettings } from "../maze-options";
+import { loadAudioSettings } from "../study/maze-options";
 import {
   defaultReaderSettings,
   lineHeightCss,

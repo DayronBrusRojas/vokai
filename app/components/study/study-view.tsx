@@ -1,14 +1,14 @@
 ﻿"use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { DeckDetail, Rating, StudyCard } from "../../src/domain/decks";
-import { targetOffset } from "../../src/domain/study-evidence";
-import { nextReview } from "../../src/domain/review";
-import { GRAMMAR_ES } from "../../src/domain/learning-labels";
+import type { DeckDetail, Rating, StudyCard } from "../../../src/domain/decks";
+import { targetOffset } from "../../../src/domain/study-evidence";
+import { nextReview } from "../../../src/domain/review";
+import { GRAMMAR_ES } from "../../../src/domain/learning-labels";
 import { AudioControl } from "./audio-player";
 import { ArrowLeft, ArrowRight, SlidersHorizontal } from "lucide-react";
 import { loadAudioSettings } from "./maze-options";
-import { LearningSwitch, Segmented } from "./ui/learning-controls";
+import { LearningSwitch, Segmented } from "../ui/learning-controls";
 import { playStudyAudio } from "./study-audio";
 
 interface StudyPrefs {

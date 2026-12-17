@@ -5,7 +5,7 @@ import {
   activityDate,
   establishedReviewDays,
   type ActivityReport,
-} from "../../src/domain/activity";
+} from "../../../src/domain/activity";
 
 const daysOfWeek = ["L", "M", "X", "J", "V", "S", "D"];
 const month = new Intl.DateTimeFormat("es", {

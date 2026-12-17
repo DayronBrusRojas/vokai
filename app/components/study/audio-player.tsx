@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { StudyCard } from "../../src/domain/decks";
+import type { StudyCard } from "../../../src/domain/decks";
 import { Pause, Play, Volume2 } from "lucide-react";
 
 type AudioClip = NonNullable<StudyCard["audio"]>[number];

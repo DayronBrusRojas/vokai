@@ -23,7 +23,7 @@ import {
 } from "../src/domain/decks";
 import type { ReadingLocation } from "../src/domain/reading";
 import { CardEditor } from "./components/card-editor";
-import { ActivityCalendar } from "./components/activity-calendar";
+import { ActivityCalendar } from "./components/study/activity-calendar";
 import { maxPastedCharacters } from "../src/domain/contracts";
 import { DocumentPreview } from "./components/document-preview";
 import { DeckGenerationDetails } from "./components/generation-usage";
@@ -38,7 +38,7 @@ import {
   loadStudyOptions,
   loadAudioSettings,
   MazoOptions,
-} from "./components/maze-options";
+} from "./components/study/maze-options";
 import type { ActivityReport } from "../src/domain/activity";
 import {
   ArrowDown,
@@ -51,7 +51,7 @@ import {
 } from "lucide-react";
 import { SettingsView } from "./components/settings-view";
 import { SelectMenu } from "./components/ui/select-menu";
-import { StudyView } from "./components/study-view";
+import { StudyView } from "./components/study/study-view";
 import { ReadingStatistics, ReadingWorkspace } from "./components/reader/readings";
 import { LearningHome } from "./components/learning-home";
 import Link from "next/link";
