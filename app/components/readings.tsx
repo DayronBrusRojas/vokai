@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import {
+  Fragment,
   useCallback,
   useEffect,
   useRef,
@@ -12,6 +13,7 @@ import {
 import { analysisStages } from "../../src/domain/document";
 import {
   maxReadingCharacters,
+  readingNovelTitle,
   readingWords,
   type ReadingLocation,
   type ReaderLookupOutcome,
@@ -24,8 +26,28 @@ import type { DeckSummary } from "../../src/domain/decks";
 import { loadAudioSettings } from "./maze-options";
 import { GRAMMAR_ES } from "../../src/domain/learning-labels";
 
+import {
+  defaultReaderSettings,
+  lineHeightCss,
+  migrateReaderSettings,
+  readerThemeKind,
+  readerWidths,
+  resolveReaderTheme,
+  type ReaderSettings,
+} from "../../src/domain/reader-settings";
 import { DeckSelect } from "./deck-select";
-import { LearningSwitch } from "./learning-controls";
+import { NovelCover } from "./novel-cover";
+import {
+  ChaptersDrawer,
+  READER_FONTS,
+  ReaderBottomBar,
+  ReaderSettingsPopover,
+  useAutoScroll,
+  usePrefersDark,
+  useWakeLock,
+  useWakeLockSupport,
+} from "./reader-controls";
+import { ReadingFigure } from "./reader-figure";
 import { ReadingFilePicker } from "./reading-file-picker";
 
 type ReadingMode = "url" | "text" | "file";
@@ -542,15 +564,22 @@ export function ReadingWorkspace({
                 className="reading-list-button reading-book"
                 onClick={() => open(r.id)}
               >
-                <span
-                  className="reading-book-cover"
-                  data-palette={index % 3}
-                  aria-hidden="true"
-                >
-                  {r.title.trim().match(/\p{L}/u)?.[0]?.toUpperCase() || "V"}
-                </span>
+                <NovelCover
+                  readingId={r.id}
+                  novel={r.metadata?.novel}
+                  title={readingNovelTitle(r)}
+                  palette={index}
+                />
                 <span className="reading-book-info">
-                  <strong>{r.title}</strong>
+                  <strong className="reading-book-title">
+                    {readingNovelTitle(r)}
+                  </strong>
+                  {r.chapterTitle &&
+                    r.chapterTitle !== readingNovelTitle(r) && (
+                      <small className="reading-book-chapter">
+                        Continúas en {r.chapterTitle}
+                      </small>
+                    )}
                   <small>
                     {r.author ? `${r.author} · ` : ""}
                     {r.metadata
@@ -601,63 +630,6 @@ type Panel = {
   sentenceTranslation?: string | null;
   specific?: boolean;
 };
-type ReaderTheme = "papel" | "claro" | "sepia" | "noche" | "oled";
-type ReaderFontFamily = "serif" | "literaria" | "sans" | "legible" | "mono";
-type ReaderWidth = "narrow" | "normal" | "wide";
-type ReaderAlign = "left" | "justify";
-
-const READER_THEMES: {
-  id: ReaderTheme;
-  label: string;
-  bg: string;
-  fg: string;
-}[] = [
-  { id: "papel", label: "Papel", bg: "#f7f2e7", fg: "#243e31" },
-  { id: "claro", label: "Claro", bg: "#ffffff", fg: "#1c1e21" },
-  { id: "sepia", label: "Sepia", bg: "#efe4ce", fg: "#3b2f21" },
-  { id: "noche", label: "Noche", bg: "#1b1d21", fg: "#dcd9d0" },
-  { id: "oled", label: "OLED", bg: "#000000", fg: "#cfccc4" },
-];
-
-const READER_FONTS: { id: ReaderFontFamily; label: string; css: string }[] = [
-  { id: "serif", label: "Editorial", css: "var(--font-serif), Georgia, serif" },
-  {
-    id: "literaria",
-    label: "Literaria",
-    css: "var(--font-literary), Georgia, serif",
-  },
-  {
-    id: "sans",
-    label: "Moderna",
-    css: "var(--font-sans), system-ui, sans-serif",
-  },
-  {
-    id: "legible",
-    label: "Legible",
-    css: "var(--font-legible), system-ui, sans-serif",
-  },
-  { id: "mono", label: "Mono", css: "var(--font-mono), monospace" },
-];
-
-const READER_WIDTHS: Record<ReaderWidth, string> = {
-  narrow: "34rem",
-  normal: "43rem",
-  wide: "54rem",
-};
-
-const readerSettings = {
-  theme: "papel" as ReaderTheme,
-  fontFamily: "serif" as ReaderFontFamily,
-  font: 21,
-  spacing: 1.75,
-  width: "normal" as ReaderWidth,
-  align: "left" as ReaderAlign,
-  brightness: 100,
-  warmth: 0,
-  highlights: true,
-  upcomingTranslations: true,
-};
-
 const AUDIOBOOK_VOICES_ES = [
   { id: "ef_dora", label: "Dora · Español (femenina)" },
   { id: "em_alex", label: "Alex · Español (masculina)" },
@@ -716,18 +688,23 @@ function ReadingPage({
   autoPlayAudio?: boolean;
   onAutoPlayHandled?: () => void;
 }) {
-  const [settings, setSettings] = useState(() => {
+  const [settings, setSettings] = useState<ReaderSettings>(() => {
     try {
-      return {
-        ...readerSettings,
-        ...JSON.parse(localStorage.getItem("vokai-reader-settings") ?? "{}"),
-      } as typeof readerSettings;
+      const stored = localStorage.getItem("vokai-reader-settings");
+      return stored
+        ? migrateReaderSettings(JSON.parse(stored))
+        : defaultReaderSettings;
     } catch {
-      return readerSettings;
+      return defaultReaderSettings;
     }
   });
+  const prefersDark = usePrefersDark();
+  const wakeLockSupported = useWakeLockSupport();
   const [focus, setFocus] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showChapters, setShowChapters] = useState(false);
+  const [autoScroll, setAutoScroll] = useState(false);
+  const settingsButton = useRef<HTMLButtonElement>(null);
   const [showWords, setShowWords] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
   const [loadingNext, setLoadingNext] = useState(false);
@@ -1382,46 +1359,43 @@ function ReadingPage({
     token?.focus({ preventScroll: true });
   }
 
-  function setting<K extends keyof typeof readerSettings>(
+  function flashThemeChange() {
+    const root = readerRoot.current;
+    if (!root) return;
+    root.classList.add("reader-no-transition");
+    void root.offsetHeight;
+    requestAnimationFrame(() => root.classList.remove("reader-no-transition"));
+  }
+
+  function setting<K extends keyof ReaderSettings>(
     key: K,
-    value: (typeof readerSettings)[K],
+    value: ReaderSettings[K],
   ) {
-    if (key === "theme" && readerRoot.current) {
-      const root = readerRoot.current;
-      root.classList.add("reader-no-transition");
-      void root.offsetHeight;
-      requestAnimationFrame(() =>
-        root.classList.remove("reader-no-transition"),
-      );
-    }
-    const next = { ...settings, [key]: value };
-    setSettings(next);
-    try {
-      localStorage.setItem("vokai-reader-settings", JSON.stringify(next));
-    } catch {
-      /* optional preference */
-    }
+    if (key === "theme") flashThemeChange();
+    setSettings((current) => ({ ...current, [key]: value }));
   }
 
   function resetSettings() {
-    if (readerRoot.current) {
-      const root = readerRoot.current;
-      root.classList.add("reader-no-transition");
-      void root.offsetHeight;
-      requestAnimationFrame(() =>
-        root.classList.remove("reader-no-transition"),
-      );
-    }
-    setSettings(readerSettings);
+    flashThemeChange();
+    setSettings(defaultReaderSettings);
+  }
+
+  useEffect(() => {
     try {
-      localStorage.setItem(
-        "vokai-reader-settings",
-        JSON.stringify(readerSettings),
-      );
+      localStorage.setItem("vokai-reader-settings", JSON.stringify(settings));
     } catch {
       /* optional preference */
     }
-  }
+  }, [settings]);
+
+  const modalOpen = showChapters || showSettings || Boolean(panel);
+  useWakeLock(settings.wakeLock && wakeLockSupported);
+  useAutoScroll({
+    enabled: autoScroll,
+    speed: settings.autoScrollSpeed,
+    paused: modalOpen,
+    onEnd: () => setAutoScroll(false),
+  });
 
   const hasNextInIndex = chapter + 1 < reading.chapters.length;
   const hasRemoteNext = Boolean(reading.chapter?.nextUrl);
@@ -1731,6 +1705,31 @@ function ReadingPage({
   const fontCss =
     READER_FONTS.find((item) => item.id === settings.fontFamily)?.css ??
     READER_FONTS[0].css;
+  const theme = resolveReaderTheme(settings.theme, prefersDark);
+  const novel = reading.metadata?.novel;
+  const novelTitle = readingNovelTitle(reading);
+  const chapterTitle = reading.chapter?.title || reading.title;
+  const chapterSubtitle = reading.chapter?.subtitle;
+  const illustrations = new Map<
+    number,
+    NonNullable<typeof reading.chapter>["illustrations"]
+  >();
+  for (const item of reading.chapter?.illustrations ?? []) {
+    // Out-of-range anchors are clamped so a figure is never dropped silently.
+    const at = Math.min(
+      Math.max(0, Math.trunc(item.paragraph)),
+      paragraphs.length,
+    );
+    illustrations.set(at, [...(illustrations.get(at) ?? []), item]);
+  }
+  const figures = (at: number) =>
+    (illustrations.get(at) ?? []).map((item, i) => (
+      <ReadingFigure
+        key={`figure-${at}-${item.assetKey}-${i}`}
+        readingId={reading.id}
+        illustration={item}
+      />
+    ));
   const dimOpacity = Math.max(
     0,
     Math.min(0.62, (100 - settings.brightness) / 100),
@@ -1751,11 +1750,19 @@ function ReadingPage({
     <div
       ref={readerRoot}
       className={`reader${focus ? " reader-focus" : ""}`}
-      data-reader-theme={settings.theme}
+      data-reader-theme={theme}
+      data-reader-tone={readerThemeKind(theme)}
       style={
         {
-          "--reader-page-width": READER_WIDTHS[settings.width] ?? "43rem",
+          "--reader-page-width": readerWidths[settings.width],
           "--reader-font-family": fontCss,
+          "--reader-font-size": settings.font,
+          "--reader-line-height": lineHeightCss(settings),
+          "--reader-paragraph-gap": `${settings.paragraphGap}em`,
+          "--reader-letter-spacing": `${settings.letterSpacing}px`,
+          "--reader-margin": `${settings.margin}px`,
+          "--reader-weight": settings.weight,
+          "--reader-align": settings.align,
         } as CSSProperties
       }
     >
@@ -1772,286 +1779,21 @@ function ReadingPage({
           )}
         </div>
       )}
-      <header className="reader-tools">
-        <div className="reader-tools-row">
-          <button className="secondary compact" onClick={onBack}>
-            ← Lecturas
-          </button>
-          {!focus && (
-            <>
-              <button
-                type="button"
-                className="secondary compact"
-                aria-pressed={showAudioBar}
-                onClick={() => {
-                  if (audioPlaying) {
-                    stopAudiobook();
-                  } else if (!showAudioBar) {
-                    setShowAudioBar(true);
-                    void startAudiobookFrom(audioParagraph ?? visibleParagraph);
-                  } else {
-                    void startAudiobookFrom(audioParagraph ?? visibleParagraph);
-                  }
-                }}
-              >
-                {audioPlaying
-                  ? "⏸ Pausar audio"
-                  : audioSettings.lang === "es"
-                    ? "🔊 Escuchar (ES)"
-                    : "🔊 Escuchar (EN)"}
-              </button>
-              <button
-                className="secondary compact"
-                aria-expanded={showWords}
-                onClick={() => setShowWords(!showWords)}
-              >
-                Mi vocabulario{saved.length ? ` · ${saved.length}` : ""}
-              </button>
-              <button
-                className="secondary compact"
-                aria-expanded={showSettings}
-                onClick={() => setShowSettings(!showSettings)}
-              >
-                Lectura
-              </button>
-            </>
-          )}
-          <button
-            className="secondary compact"
-            aria-pressed={focus}
-            onClick={() => {
-              setFocus(!focus);
-              setShowSettings(false);
-              setShowWords(false);
-            }}
-          >
-            {focus ? "Salir de concentración" : "Concentración"}
-          </button>
-        </div>
-        <div className="reader-progress">
-          <progress
-            max={1}
-            value={progress}
-            aria-label={
-              reading.chapters.length > 1
-                ? "Progreso del libro"
-                : "Progreso de lectura"
-            }
-          />
-          <span>
-            {Math.round(progress * 100)} %
-            {reading.chapters.length > 1 ? " del libro" : ""}
-          </span>
-          {reading.chapters.length > 1 && (
-            <span>{Math.round(chapterProgress * 100)} % del capítulo</span>
-          )}
-        </div>
-        {settings.upcomingTranslations &&
-          translated &&
-          translated.total > 0 && (
-            <p className="reader-term-meta reader-translation-progress">
-              Traducción del capítulo ·{" "}
-              {Math.min(
-                100,
-                Math.round((translated.prepared / translated.total) * 100),
-              )}{" "}
-              %
-            </p>
-          )}
-      </header>
-      {showSettings && (
-        <section
-          className="reader-preferences panel"
-          aria-label="Preferencias de lectura"
+      {settings.progressBar && (
+        <div
+          className="reader-topbar"
+          role="progressbar"
+          aria-label={
+            reading.chapters.length > 1
+              ? "Progreso del capítulo"
+              : "Progreso de lectura"
+          }
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(chapterProgress * 100)}
         >
-          <div className="reader-pref-header">
-            <div>
-              <p className="product-eyebrow">Interfaz de lectura</p>
-              <strong>Estilo, letra y brillo</strong>
-            </div>
-            <button
-              type="button"
-              className="secondary compact"
-              onClick={resetSettings}
-            >
-              Restablecer
-            </button>
-          </div>
-          <div className="reader-pref-grid">
-            <div className="reader-pref-group">
-              <span className="reader-pref-label">Estilo</span>
-              <div
-                className="reader-theme-swatches"
-                role="group"
-                aria-label="Tema de lectura"
-              >
-                {READER_THEMES.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className="reader-swatch-btn"
-                    aria-pressed={settings.theme === item.id}
-                    onClick={() => setting("theme", item.id)}
-                  >
-                    <span
-                      className="reader-swatch-dot"
-                      style={{
-                        backgroundColor: item.bg,
-                        color: item.fg,
-                      }}
-                      aria-hidden="true"
-                    >
-                      Aa
-                    </span>
-                    <span>{item.label}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="reader-pref-group">
-              <span className="reader-pref-label">Tipo de letra</span>
-              <div
-                className="reader-font-choices"
-                role="group"
-                aria-label="Tipografía"
-              >
-                {READER_FONTS.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className="secondary compact reader-font-btn"
-                    aria-pressed={settings.fontFamily === item.id}
-                    style={{ fontFamily: item.css }}
-                    onClick={() => setting("fontFamily", item.id)}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="reader-pref-group">
-              <span className="reader-pref-label">
-                Tamaño de letra · {settings.font} px
-              </span>
-              <div className="reader-stepper">
-                <button
-                  type="button"
-                  className="secondary compact"
-                  aria-label="Reducir tamaño de letra"
-                  disabled={settings.font <= 15}
-                  onClick={() =>
-                    setting("font", Math.max(15, settings.font - 1))
-                  }
-                >
-                  A−
-                </button>
-                <input
-                  type="range"
-                  aria-label="Tamaño de letra"
-                  min={15}
-                  max={34}
-                  value={settings.font}
-                  onChange={(e) => setting("font", Number(e.target.value))}
-                />
-                <button
-                  type="button"
-                  className="secondary compact"
-                  aria-label="Aumentar tamaño de letra"
-                  disabled={settings.font >= 34}
-                  onClick={() =>
-                    setting("font", Math.min(34, settings.font + 1))
-                  }
-                >
-                  A+
-                </button>
-              </div>
-            </div>
-
-            <div className="reader-pref-group">
-              <label className="reader-range-label">
-                <span>Brillo de pantalla · {settings.brightness} %</span>
-                <input
-                  type="range"
-                  min={40}
-                  max={100}
-                  step={5}
-                  value={settings.brightness}
-                  onChange={(e) =>
-                    setting("brightness", Number(e.target.value))
-                  }
-                />
-              </label>
-              <label className="reader-range-label">
-                <span>Filtro cálido nocturno · {settings.warmth} %</span>
-                <input
-                  type="range"
-                  min={0}
-                  max={40}
-                  step={5}
-                  value={settings.warmth}
-                  onChange={(e) => setting("warmth", Number(e.target.value))}
-                />
-              </label>
-            </div>
-
-            <div className="reader-pref-group reader-pref-selects">
-              <label>
-                Interlineado
-                <select
-                  value={settings.spacing}
-                  onChange={(e) => setting("spacing", Number(e.target.value))}
-                >
-                  <option value={1.45}>Compacto</option>
-                  <option value={1.75}>Normal</option>
-                  <option value={2}>Amplio</option>
-                  <option value={2.25}>Muy amplio</option>
-                </select>
-              </label>
-              <label>
-                Ancho de columna
-                <select
-                  value={settings.width}
-                  onChange={(e) =>
-                    setting("width", e.target.value as ReaderWidth)
-                  }
-                >
-                  <option value="narrow">Estrecho</option>
-                  <option value="normal">Cómodo</option>
-                  <option value="wide">Amplio</option>
-                </select>
-              </label>
-              <label>
-                Alineación
-                <select
-                  value={settings.align}
-                  onChange={(e) =>
-                    setting("align", e.target.value as ReaderAlign)
-                  }
-                >
-                  <option value="left">Izquierda</option>
-                  <option value="justify">Justificado</option>
-                </select>
-              </label>
-            </div>
-          </div>
-
-          <div className="reader-pref-switches">
-            <LearningSwitch
-              checked={settings.highlights}
-              onChange={(enabled) => setting("highlights", enabled)}
-            >
-              Resaltar vocabulario
-            </LearningSwitch>
-            <LearningSwitch
-              checked={settings.upcomingTranslations}
-              onChange={(enabled) => setting("upcomingTranslations", enabled)}
-            >
-              Preparar traducciones mientras leo
-            </LearningSwitch>
-          </div>
-        </section>
+          <span style={{ transform: `scaleX(${chapterProgress})` }} />
+        </div>
       )}
       <div className="reader-layout">
         <section
@@ -2060,22 +1802,69 @@ function ReadingPage({
           ref={article}
         >
           <header className="reader-chapter-head">
-            <p className="eyebrow">
+            {novelTitle !== chapterTitle && (
+              <p className="reader-novel-line">
+                {novel?.cover && (
+                  <NovelCover
+                    readingId={reading.id}
+                    novel={novel}
+                    title={novelTitle}
+                    className="reader-head-cover"
+                  />
+                )}
+                <span>{novelTitle}</span>
+              </p>
+            )}
+            <h1>{chapterTitle}</h1>
+            {chapterSubtitle && (
+              <p className="reader-subtitle">{chapterSubtitle}</p>
+            )}
+            <p className="reader-chapter-meta">
+              {reading.author ? `${reading.author} · ` : ""}
               {reading.chapters.length > 1
-                ? `CAPÍTULO ${chapter + 1} DE ${reading.chapters.length}`
-                : "LECTURA EN INGLÉS"}
+                ? `Capítulo ${chapter + 1} de ${reading.chapters.length} · `
+                : ""}
+              {Math.round(chapterProgress * 100)} % del capítulo
+              {reading.chapters.length > 1
+                ? ` · ${Math.round(progress * 100)} % del libro`
+                : ""}
+              {settings.upcomingTranslations &&
+                translated &&
+                translated.total > 0 &&
+                ` · Traducción ${Math.min(
+                  100,
+                  Math.round((translated.prepared / translated.total) * 100),
+                )} %`}
             </p>
-            <h1>{reading.chapter?.title || reading.title}</h1>
-            {reading.author && <p className="muted">{reading.author}</p>}
             {!focus && (
-              <button
-                className="link"
-                type="button"
-                aria-expanded={showDetails}
-                onClick={() => setShowDetails(!showDetails)}
-              >
-                Datos de la lectura
-              </button>
+              <div className="reader-quick">
+                <button
+                  type="button"
+                  aria-expanded={showWords}
+                  onClick={() => setShowWords(!showWords)}
+                >
+                  Mi vocabulario{saved.length ? ` · ${saved.length}` : ""}
+                </button>
+                <button
+                  type="button"
+                  aria-expanded={showDetails}
+                  onClick={() => setShowDetails(!showDetails)}
+                >
+                  Datos de la lectura
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={focus}
+                  onClick={() => {
+                    setFocus(true);
+                    setShowSettings(false);
+                    setShowChapters(false);
+                    setShowWords(false);
+                  }}
+                >
+                  Concentración
+                </button>
+              </div>
             )}
           </header>
           {showDetails && reading.metadata && (
@@ -2127,25 +1916,6 @@ function ReadingPage({
               ))}
             </section>
           )}
-          {reading.chapters.length > 1 && (
-            <label className="reader-chapter-select">
-              Índice ({reading.chapters.length} capítulos){" "}
-              <select
-                value={chapter}
-                onChange={(e) => {
-                  close();
-                  onChapter(Number(e.target.value));
-                }}
-              >
-                {reading.chapters.map((c, i) => (
-                  <option key={i} value={i}>
-                    {c.title}
-                    {c.loaded === false ? " · online" : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
           {canDiscoverToc && (
             <div className="reader-series-banner">
               <button
@@ -2163,12 +1933,6 @@ function ReadingPage({
           <div
             className="reader-prose"
             lang="en"
-            style={{
-              fontSize: settings.font,
-              lineHeight: settings.spacing,
-              fontFamily: fontCss,
-              textAlign: settings.align,
-            }}
             onPointerUp={() => window.setTimeout(selectedText, 0)}
           >
             {paragraphs.map((p, index) => {
@@ -2177,64 +1941,67 @@ function ReadingPage({
               );
               let offset = 0;
               return (
-                <p
-                  key={index}
-                  data-paragraph={index}
-                  data-speaking={
-                    showAudioBar && audioParagraph === index
-                      ? "true"
-                      : undefined
-                  }
-                >
-                  {readingWords(p).map((word, i) => {
-                    const separator = p.slice(offset, word.start);
-                    offset = word.end;
-                    const term = marked.find(
-                      (t) => t.start <= word.start && t.end >= word.end,
-                    );
-                    const status = settings.highlights
-                      ? (term?.status ?? "")
-                      : "";
-                    const selected =
-                      panel?.where.paragraph === index &&
-                      panel.where.start <= word.start &&
-                      panel.where.end >= word.end;
-                    return (
-                      <span key={word.start}>
-                        {separator}
-                        <button
-                          type="button"
-                          tabIndex={i === 0 ? 0 : -1}
-                          className="reader-token"
-                          data-start={word.start}
-                          data-status={status || undefined}
-                          aria-pressed={selected}
-                          onClick={(event) => select(event, index, word)}
-                          onKeyDown={(event) => {
-                            if (
-                              event.key !== "ArrowLeft" &&
-                              event.key !== "ArrowRight"
-                            )
-                              return;
-                            const sibling =
-                              event.key === "ArrowLeft"
-                                ? event.currentTarget.parentElement
-                                    ?.previousElementSibling
-                                : event.currentTarget.parentElement
-                                    ?.nextElementSibling;
-                            sibling?.querySelector("button")?.focus();
-                            event.preventDefault();
-                          }}
-                        >
-                          {word.text}
-                        </button>
-                      </span>
-                    );
-                  })}
-                  {p.slice(offset)}
-                </p>
+                <Fragment key={index}>
+                  {figures(index)}
+                  <p
+                    data-paragraph={index}
+                    data-speaking={
+                      showAudioBar && audioParagraph === index
+                        ? "true"
+                        : undefined
+                    }
+                  >
+                    {readingWords(p).map((word, i) => {
+                      const separator = p.slice(offset, word.start);
+                      offset = word.end;
+                      const term = marked.find(
+                        (t) => t.start <= word.start && t.end >= word.end,
+                      );
+                      const status = settings.highlights
+                        ? (term?.status ?? "")
+                        : "";
+                      const selected =
+                        panel?.where.paragraph === index &&
+                        panel.where.start <= word.start &&
+                        panel.where.end >= word.end;
+                      return (
+                        <span key={word.start}>
+                          {separator}
+                          <button
+                            type="button"
+                            tabIndex={i === 0 ? 0 : -1}
+                            className="reader-token"
+                            data-start={word.start}
+                            data-status={status || undefined}
+                            aria-pressed={selected}
+                            onClick={(event) => select(event, index, word)}
+                            onKeyDown={(event) => {
+                              if (
+                                event.key !== "ArrowLeft" &&
+                                event.key !== "ArrowRight"
+                              )
+                                return;
+                              const sibling =
+                                event.key === "ArrowLeft"
+                                  ? event.currentTarget.parentElement
+                                      ?.previousElementSibling
+                                  : event.currentTarget.parentElement
+                                      ?.nextElementSibling;
+                              sibling?.querySelector("button")?.focus();
+                              event.preventDefault();
+                            }}
+                          >
+                            {word.text}
+                          </button>
+                        </span>
+                      );
+                    })}
+                    {p.slice(offset)}
+                  </p>
+                </Fragment>
               );
             })}
+            {figures(paragraphs.length)}
           </div>
           <div className="learning-actions reader-chapter-actions">
             {chapter > 0 && (
@@ -2896,6 +2663,73 @@ function ReadingPage({
               </p>
             )}
         </section>
+      )}
+      {focus ? (
+        <button
+          type="button"
+          className="reader-focus-exit"
+          onClick={() => setFocus(false)}
+        >
+          Salir de concentración
+        </button>
+      ) : (
+        <ReaderBottomBar
+          novelTitle={novelTitle}
+          chapterTitle={chapterTitle}
+          canPrev={chapter > 0}
+          canNext={hasNextInIndex || hasRemoteNext}
+          nextBusy={loadingNext}
+          audioOpen={showAudioBar}
+          drawerOpen={showChapters}
+          settingsOpen={showSettings}
+          settingsButton={settingsButton}
+          onPrev={() => {
+            close();
+            onChapter(chapter - 1);
+          }}
+          onNext={() => void goNextChapter()}
+          onHome={onBack}
+          onAudio={() => {
+            if (showAudioBar) stopAudiobook();
+            setShowAudioBar(!showAudioBar);
+          }}
+          onChapters={() => {
+            setShowSettings(false);
+            setShowChapters(true);
+          }}
+          onSettings={() => {
+            setShowChapters(false);
+            setShowSettings(!showSettings);
+          }}
+        />
+      )}
+      {showChapters && (
+        <ChaptersDrawer
+          readingId={reading.id}
+          novel={novel}
+          novelTitle={novelTitle}
+          chapters={reading.chapters}
+          current={chapter}
+          onClose={() => setShowChapters(false)}
+          onSelect={(index) => {
+            setShowChapters(false);
+            if (index === chapter) return;
+            close();
+            onChapter(index);
+          }}
+        />
+      )}
+      {showSettings && (
+        <ReaderSettingsPopover
+          settings={settings}
+          wakeLockSupported={wakeLockSupported}
+          autoScroll={autoScroll}
+          onAutoScroll={setAutoScroll}
+          onChange={setting}
+          onReset={resetSettings}
+          onClose={() => setShowSettings(false)}
+          trigger={settingsButton}
+        />
       )}
     </div>
   );
