@@ -3,7 +3,10 @@
 import { DeckSelect } from "../../decks/deck-select";
 import { GRAMMAR_ES } from "../../../../src/domain/learning-labels";
 import { useState } from "react";
-import { type DeckDetail, type DeckSummary } from "../../../../src/domain/decks";
+import {
+  type DeckDetail,
+  type DeckSummary,
+} from "../../../../src/domain/decks";
 import { CardEditor } from "../../decks/card-editor";
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import { SelectMenu } from "../../ui/select-menu";
