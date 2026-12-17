@@ -10,6 +10,7 @@ import {
   type SetStateAction,
 } from "react";
 import { useStoredState } from "../../ui/use-stored-state";
+import { unlockAudio } from "../../ui/audio-unlock";
 
 import {
   STORAGE_KEY,
@@ -101,6 +102,10 @@ export function useReaderAudiobook({
       const cfg = override ?? settings;
       startParagraph = Math.max(firstParagraph, startParagraph);
       if (startParagraph < 0 || startParagraph >= paragraphCount) return;
+      // Unlock playback while still inside the tap: the first clip can take
+      // several seconds to generate and tablets block late play() calls.
+      element.current ??= new Audio();
+      unlockAudio(element.current);
       const id = ++runId.current;
       abort.current?.abort();
       const controller = new AbortController();
@@ -127,13 +132,6 @@ export function useReaderAudiobook({
             });
         }
 
-        // Pre-warm the next two paragraphs for gap-free playback.
-        for (const ahead of [p + 1, p + 2]) {
-          if (ahead < paragraphCount) {
-            void fetchMeta(ahead, cfg, controller.signal).catch(() => {});
-          }
-        }
-
         let meta: ParagraphMeta;
         try {
           meta = await fetchMeta(p, cfg, controller.signal);
@@ -153,6 +151,14 @@ export function useReaderAudiobook({
         setCaption(meta.spanishText ?? "");
         setLoading(false);
 
+        // The server renders one clip at a time: queue the next two only
+        // after the current one so it never waits behind them.
+        for (const ahead of [p + 1, p + 2]) {
+          if (ahead < paragraphCount) {
+            void fetchMeta(ahead, cfg, controller.signal).catch(() => {});
+          }
+        }
+
         if ("mediaSession" in navigator) {
           try {
             navigator.mediaSession.metadata = new MediaMetadata({
@@ -166,8 +172,7 @@ export function useReaderAudiobook({
         }
 
         const played = await new Promise<boolean>((resolve) => {
-          if (!element.current) element.current = new Audio();
-          const player = element.current;
+          const player = (element.current ??= new Audio());
           player.pause();
           player.src = meta.audioUrl;
           player.onended = () => resolve(true);
