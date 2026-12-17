@@ -4,7 +4,10 @@ ARG TARGETARCH
 # Google updater manifest, linux_amd64 1.5.28.
 ARG AGY_ARCHIVE=https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.28-5974023193100288/linux-x64/cli_linux_x64.tar.gz
 ARG AGY_SHA512=011437903a2f6ecd91e7ad84730a8601429ae143efdbd3ffe1878147674bd5d083a692d6af5324dd85bb81806d7e78deacf0b97b2cb24e5a75711699597ebc11
-RUN test "$TARGETARCH" = amd64 \
+# Google's linux_arm64 updater manifest for CLI 1.6.0.
+ARG AGY_ARM_ARCHIVE=https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.0-6289397793030144/linux-arm/cli_linux_arm64.tar.gz
+ARG AGY_ARM_SHA512=ca6f71b519e4d00c010dc15895c49eddf51cd7701cd2a8c2629b2fa29d5e5f383600988d18f240531cf4318561315e2f133e51cb92d6e7b28043a152de8a4564
+RUN case "$TARGETARCH" in arm64) export AGY_ARCHIVE="$AGY_ARM_ARCHIVE" AGY_SHA512="$AGY_ARM_SHA512" ;; amd64) : ;; *) exit 1 ;; esac \
     && apt-get update \
     && apt-get install --no-install-recommends -y ca-certificates \
     && rm -rf /var/lib/apt/lists/* \

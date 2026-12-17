@@ -211,7 +211,7 @@ export function AgentManager({ library }: { library: DeckSummary[] }) {
                 >
                   {isPilot
                     ? view?.enabled
-                      ? "Piloto local"
+                      ? "Disponible"
                       : "Piloto privado"
                     : agent.id === "codex"
                       ? "Autorización pendiente"
@@ -242,7 +242,11 @@ export function AgentManager({ library }: { library: DeckSummary[] }) {
                     )
                   }
                 >
-                  {isPilot && attached ? "Conectada" : "Agregar cuenta"}
+                  {isPilot && attached
+                    ? "Conectada"
+                    : agent.id === "codex"
+                      ? "Ver requisitos"
+                      : "Agregar cuenta"}
                 </button>
               </div>
             </article>
@@ -493,9 +497,6 @@ export function AgentManager({ library }: { library: DeckSummary[] }) {
               Requiere autorización adicional
             </p>
             <div className="agent-dialog-actions">
-              <button type="button" className="primary" disabled>
-                Conectar con ChatGPT
-              </button>
               <a
                 href="https://developers.openai.com/siwc/request-client-id"
                 target="_blank"

@@ -6,6 +6,7 @@ import { createInterface } from "node:readline";
 import { agentProcess, closeAcp, runAcp } from "./acp.mjs";
 
 const token = Buffer.from(process.env.VOKAI_AGENT_PILOT_TOKEN ?? "");
+if (token.length === 0) process.exit(0);
 if (token.length < 32) throw new Error("Missing pilot service token");
 
 // Docker volumes may contain an older profile. Apply the pilot's tool and
@@ -163,7 +164,7 @@ function startLogin() {
     reader.on("line", (line) => {
       if (current.phase !== "preparing") return;
       const url = line.match(
-        /https:\/\/accounts\.google\.com\/o\/oauth2\/auth\?[^\s\x1b]+/,
+        /https:\/\/accounts\.google\.com\/o\/oauth2\/(?:v2\/)?auth\?[^\s\x1b]+/,
       )?.[0];
       if (!url || url.length > 4096) return;
       current.phase = "waiting";

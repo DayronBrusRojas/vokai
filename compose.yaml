@@ -45,6 +45,10 @@ services:
 
   web:
     <<: *vokai
+    env_file:
+      - path: /etc/dokploy/vokai-private/pilot.env
+        required: false
+    networks: [private, agents]
     restart: unless-stopped
     depends_on:
       migrate:
@@ -67,6 +71,10 @@ services:
 
   worker:
     <<: *vokai
+    env_file:
+      - path: /etc/dokploy/vokai-private/pilot.env
+        required: false
+    networks: [private, agents]
     restart: unless-stopped
     command: ["node", "scripts/worker.ts"]
     environment:
@@ -90,9 +98,36 @@ services:
       timeout: 5s
       retries: 3
 
+  antigravity:
+    build:
+      context: .
+      dockerfile: deploy/antigravity/Dockerfile
+    entrypoint: ["node", "/pilot/server.mjs"]
+    env_file:
+      - path: /etc/dokploy/vokai-private/pilot.env
+        required: false
+    restart: on-failure:3
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+      - /home/node/.cache:uid=1000,gid=1000,mode=0700
+    cpus: 1
+    mem_limit: 1g
+    pids_limit: 128
+    logging:
+      driver: none
+    networks: [agents]
+    volumes:
+      - antigravity-profile:/home/node/.gemini
+
 networks:
+  agents:
   private:
 
 volumes:
   postgres:
   media:
+  antigravity-profile:

@@ -48,9 +48,15 @@ export function pilotEnabled() {
   if (!origin || !url || !token || token.length < 32) return false;
   try {
     return (
-      ["http://localhost", "http://127.0.0.1", "http://[::1]"].includes(
+      (["http://localhost", "http://127.0.0.1", "http://[::1]"].includes(
         new URL(origin).origin.replace(/:\d+$/, ""),
-      ) &&
+      ) ||
+        (new URL(origin).protocol === "https:" &&
+          process.env.VOKAI_SECURE_COOKIE === "1" &&
+          /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(
+            process.env.VOKAI_PERSONAL_WORKSPACE_ID ?? "",
+          ) &&
+          url === "http://antigravity:3812")) &&
       new URL(origin).origin === origin &&
       /^https?:$/.test(new URL(url).protocol)
     );
@@ -63,10 +69,10 @@ export function pilotRequestAllowed(request: Request) {
   if (!pilotEnabled()) return false;
   const origin = process.env.VOKAI_AGENT_PILOT_ORIGIN;
   if (request.headers.get("host") !== new URL(origin!).host) return false;
-  return (
-    request.headers.get("sec-fetch-site") === "same-origin" ||
-    request.headers.get("origin") === origin
-  );
+  const site = request.headers.get("sec-fetch-site");
+  const supplied = request.headers.get("origin");
+  if (site && site !== "same-origin") return false;
+  return supplied ? supplied === origin : site === "same-origin";
 }
 
 export async function pilotCall<T>(
