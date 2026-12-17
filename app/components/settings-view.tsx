@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { DeckSummary, VoiceId } from "../../src/domain/decks";
 import { AgentManager } from "./agent-manager";
+import { ContextEngineSettings } from "./context-engine-settings";
 import { PauseIcon, PlayIcon } from "./icons";
 import { LearningSwitch, Segmented } from "./learning-controls";
 import { loadAudioSettings, saveAudioSettings } from "./maze-options";
@@ -209,6 +210,7 @@ export function SettingsView({ library }: { library: DeckSummary[] }) {
           </p>
         )}
       </section>
+      <ContextEngineSettings />
       <AgentManager library={library} />
     </div>
   );
