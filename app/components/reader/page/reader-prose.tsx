@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  Fragment,
-  type KeyboardEvent,
-  type MouseEvent,
-  type ReactNode,
-} from "react";
+import { Fragment, type KeyboardEvent, type ReactNode } from "react";
 import {
   NotePin,
   markedText,
@@ -14,8 +9,7 @@ import {
 import { readingWords, type ReadingTerm } from "../../../../src/domain/reading";
 import type { ReaderPanelState } from "../lookup/reader-lookup-panel";
 import { spanInPassage } from "../selection/reader-selection";
-
-type Word = ReturnType<typeof readingWords>[number];
+import type { ReaderSelection } from "../selection/use-reader-selection";
 
 interface ProseProps {
   book: Notebook;
@@ -25,15 +19,11 @@ interface ProseProps {
   highlights: boolean;
   panel: ReaderPanelState | undefined;
   speakingParagraph: number | undefined;
-  contextual: (paragraph: number, start: number, end: number) => boolean;
   figures: (at: number) => ReactNode;
-  onSelect: (
-    event: MouseEvent<HTMLButtonElement>,
-    paragraph: number,
-    word: Word,
-  ) => void;
-  onPointerDown: (pointerType: string) => void;
-  onPointerUp: () => void;
+  /** Taps, double taps, mouse selections and touch drags. */
+  selection: ReaderSelection;
+  /** Spanish text by paragraph when the whole chapter is translated. */
+  translations?: Record<number, string>;
 }
 
 /** Left/right arrows move focus between the words of a paragraph. */
@@ -57,8 +47,13 @@ function Paragraph({
   text: string;
   props: ProseProps;
 }) {
-  const { panel, highlights } = props;
-  const range = panel?.passage?.range ?? panel?.selectedRange;
+  const { panel, highlights, selection } = props;
+  // A touch drag in progress or waiting in the toolbar wins over the card.
+  const range =
+    selection.touch.live ??
+    selection.chip?.range ??
+    panel?.passage?.range ??
+    panel?.selectedRange;
   const marks = props.book.groups.get(index);
   const notes = marks
     ?.filter(
@@ -120,14 +115,14 @@ function Paragraph({
               className="reader-token"
               data-start={word.start}
               data-context={
-                props.contextual(index, word.start, word.end) || undefined
+                selection.contextual(index, word.start, word.end) || undefined
               }
               data-status={status || undefined}
               aria-pressed={selected}
               data-passage={
                 spanInPassage(range, index, word.start, word.end) || undefined
               }
-              onClick={(event) => props.onSelect(event, index, word)}
+              onClick={(event) => selection.select(event, index, word)}
               onKeyDown={moveFocus}
             >
               {renderSlice(word.start, word.end)}
@@ -142,20 +137,43 @@ function Paragraph({
 
 /** The chapter text: every word is a button that opens its lookup. */
 export function ReaderProse(props: ProseProps) {
+  const { selection } = props;
+  const touch = selection.touch.handlers;
   return (
     <div
       className="reader-prose"
       lang="en"
-      onPointerDown={(event) =>
-        props.onPointerDown(event.pointerType || "mouse")
-      }
-      onPointerUp={() => window.setTimeout(props.onPointerUp, 0)}
+      onPointerDown={(event) => {
+        selection.setPointerType(event.pointerType || "mouse");
+        touch.onPointerDown(event);
+      }}
+      onPointerMove={touch.onPointerMove}
+      onPointerUp={(event) => {
+        touch.onPointerUp(event);
+        window.setTimeout(selection.finishMouseSelection, 0);
+      }}
+      onPointerCancel={touch.onPointerCancel}
+      onContextMenu={(event) => {
+        // Touch selection is ours: no browser copy/search menu on words.
+        const type = (event.nativeEvent as PointerEvent).pointerType;
+        if (
+          type === "touch" ||
+          type === "pen" ||
+          (!type && matchMedia("(pointer: coarse)").matches)
+        )
+          event.preventDefault();
+      }}
     >
       {props.paragraphs.map((text, index) => (
         <Fragment key={index}>
           {props.figures(index)}
           {index >= props.first && (
             <Paragraph index={index} text={text} props={props} />
+          )}
+          {index >= props.first && props.translations?.[index] && (
+            <p className="reader-translation" lang="es">
+              {props.translations[index]}
+            </p>
           )}
         </Fragment>
       ))}

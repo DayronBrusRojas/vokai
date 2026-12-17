@@ -6,7 +6,9 @@ import {
   ChevronRight,
   Headphones,
   House,
+  Languages,
   List,
+  Maximize,
   Type,
 } from "lucide-react";
 import { ICON } from "./reader-chrome";
@@ -27,6 +29,9 @@ export function ReaderBottomBar({
   onChapters,
   onSettings,
   settingsButton,
+  translation,
+  onTranslate,
+  onFullscreen,
 }: {
   novelTitle: string;
   chapterTitle: string;
@@ -43,6 +48,9 @@ export function ReaderBottomBar({
   onChapters: () => void;
   onSettings: () => void;
   settingsButton: RefObject<HTMLButtonElement | null>;
+  translation: { active: boolean; busy: boolean; status?: string };
+  onTranslate: () => void;
+  onFullscreen: () => void;
 }) {
   return (
     <nav className="reader-bar" aria-label="Controles del lector">
@@ -68,11 +76,24 @@ export function ReaderBottomBar({
             <House {...ICON} />
           </button>
           <p className="reader-bar-title">
-            <small>{novelTitle}</small>
+            <small role={translation.status ? "status" : undefined}>
+              {translation.status ?? novelTitle}
+            </small>
             <strong>{chapterTitle}</strong>
           </p>
         </div>
         <div className="reader-bar-group reader-bar-end">
+          <button
+            type="button"
+            className="reader-bar-button"
+            aria-label="Traducir capítulo al español"
+            title="Traducir capítulo"
+            aria-pressed={translation.active}
+            aria-busy={translation.busy}
+            onClick={onTranslate}
+          >
+            <Languages {...ICON} />
+          </button>
           <button
             type="button"
             className="reader-bar-button"
@@ -105,6 +126,15 @@ export function ReaderBottomBar({
             onClick={onSettings}
           >
             <Type {...ICON} />
+          </button>
+          <button
+            type="button"
+            className="reader-bar-button"
+            aria-label="Pantalla completa"
+            title="Pantalla completa"
+            onClick={onFullscreen}
+          >
+            <Maximize {...ICON} />
           </button>
           <button
             type="button"

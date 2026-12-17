@@ -1,7 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
-import { autoScrollPixelsPerSecond } from "../../../../src/domain/reader-settings";
+import {
+  autoScrollPixelsPerSecond,
+  defaultReaderSettings,
+  parseReaderSettings,
+  type ReaderSettings,
+} from "../../../../src/domain/reader-settings";
+import { useStoredState } from "../../ui/use-stored-state";
+
+/** Appearance and reading preferences stored in this browser. */
+export function useReaderSettings() {
+  return useStoredState<ReaderSettings>(
+    "vokai-reader-settings",
+    defaultReaderSettings,
+    parseReaderSettings,
+  );
+}
 
 function subscribeScheme(callback: () => void) {
   const query = window.matchMedia("(prefers-color-scheme: dark)");

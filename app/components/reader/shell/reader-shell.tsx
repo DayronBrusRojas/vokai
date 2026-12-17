@@ -16,6 +16,8 @@ import { ChaptersDrawer } from "./chapters-drawer";
 import { ReaderBottomBar } from "./reader-bottom-bar";
 import { useAutoScroll, useWakeLock, useWakeLockSupport } from "./reader-hooks";
 import { ReaderSettingsPopover } from "./reader-settings-popover";
+import { useFullscreen } from "./use-fullscreen";
+import { Minimize } from "lucide-react";
 import type { ChapterNavigation } from "../page/use-chapter-navigation";
 
 interface ReaderShellProps {
@@ -24,7 +26,10 @@ interface ReaderShellProps {
   settings: ReaderSettings;
   setSettings: (update: SetStateAction<ReaderSettings>) => void;
   focus: boolean;
+  onEnterFocus: () => void;
   onExitFocus: () => void;
+  translation: { active: boolean; busy: boolean; status?: string };
+  onTranslate: () => void;
   theme: string;
   tone: string;
   style: CSSProperties;
@@ -53,6 +58,7 @@ export function ReaderShell(props: ReaderShellProps) {
   const [showChapters, setShowChapters] = useState(false);
   const [autoScroll, setAutoScroll] = useState(false);
   const [wasFocused, setWasFocused] = useState(focus);
+  const fullscreen = useFullscreen(props.onExitFocus);
   if (focus !== wasFocused) {
     // Entering focus mode closes the floating panels.
     setWasFocused(focus);
@@ -101,9 +107,19 @@ export function ReaderShell(props: ReaderShellProps) {
         <button
           type="button"
           className="reader-focus-exit"
-          onClick={props.onExitFocus}
+          onClick={() => {
+            fullscreen.exit();
+            props.onExitFocus();
+          }}
         >
-          Salir de concentración
+          {fullscreen.active ? (
+            <>
+              <Minimize size={16} aria-hidden="true" />
+              Salir de pantalla completa
+            </>
+          ) : (
+            "Salir de concentración"
+          )}
         </button>
       ) : (
         <ReaderBottomBar
@@ -116,6 +132,12 @@ export function ReaderShell(props: ReaderShellProps) {
           drawerOpen={showChapters}
           settingsOpen={showSettings}
           settingsButton={settingsButton}
+          translation={props.translation}
+          onTranslate={props.onTranslate}
+          onFullscreen={() => {
+            props.onEnterFocus();
+            fullscreen.enter();
+          }}
           onPrev={props.onPrevious}
           onNext={() => void navigation.goNext()}
           onHome={props.onBack}

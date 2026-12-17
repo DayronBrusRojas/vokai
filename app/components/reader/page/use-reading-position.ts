@@ -172,5 +172,14 @@ export function useReadingPosition({
     total,
   ]);
 
-  return { progress, visibleParagraph, before, total };
+  /** Share of the open chapter already read (0–1). */
+  const chapterProgress = Math.max(
+    0,
+    Math.min(
+      1,
+      (progress * total - before) /
+        Math.max(1, reading.chapter?.paragraphs.length ?? 0),
+    ),
+  );
+  return { progress, visibleParagraph, before, total, chapterProgress };
 }

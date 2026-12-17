@@ -1,7 +1,17 @@
 /* ---- Contextual meaning and translation ---- */
-/* Tokens never zoom on double tap: a double tap asks for the meaning in context. */
+/* Tokens never zoom on double tap: a double tap asks for the meaning in context.
+   A vertical swipe scrolls; a sideways drag on a word selects (use-touch-selection). */
 .reader .reader-prose {
-  touch-action: manipulation;
+  touch-action: pan-y pinch-zoom;
+}
+/* Touch selection is handled by the reader: no long-press selection,
+   handles or browser copy/search menu over the text. */
+@media (pointer: coarse) {
+  .reader .reader-prose {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
 }
 .reader .reader-token[data-context] {
   text-decoration: underline;

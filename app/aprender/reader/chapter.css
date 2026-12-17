@@ -26,6 +26,18 @@
 .reader .reader-token {
   font-weight: inherit;
 }
+/* Whole-chapter Spanish translation, read right under its paragraph. */
+.reader .reader-prose p:has(+ .reader-translation) {
+  margin-bottom: 0.3em;
+}
+.reader .reader-prose .reader-translation {
+  padding-left: 0.8em;
+  border-left: 2px solid color-mix(in srgb, var(--brand) 45%, transparent);
+  color: var(--soft-ink, var(--muted));
+  font-size: 0.86em;
+  line-height: 1.6;
+  hyphens: manual;
+}
 
 /* Chapter header */
 .reader-chapter-head {

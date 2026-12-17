@@ -14,6 +14,7 @@ import {
   type ReadingTerm,
 } from "../../../../src/domain/reading";
 import { readSelectionIn, type SelectionChip } from "./reader-selection";
+import { useTouchSelection } from "./use-touch-selection";
 import type { LookupPanel } from "../lookup/use-lookup-panel";
 import type { WordLookup } from "../lookup/use-word-lookup";
 
@@ -27,9 +28,9 @@ type Span = { paragraph: number; start: number; end: number };
 const countWords = (text: string) => readingWords(text).length;
 
 /**
- * Turns taps, double taps and text selections into lookups: one tap reads
- * the dictionary, a double tap resolves the word in its sentence, and a
- * selection becomes an expression lookup or a passage translation.
+ * Turns taps, double taps and selections into lookups: one tap reads the
+ * dictionary, a double tap resolves the word in its sentence, and a mouse
+ * selection or a sideways touch drag becomes an expression or a passage.
  */
 export function useReaderSelection({
   article,
@@ -51,16 +52,27 @@ export function useReaderSelection({
   const anchor = useRef<ReadingLocation>(null);
   const lastTap = useRef<{ key: string; time: number } | null>(null);
   const pointerType = useRef("mouse");
+  const touch = useTouchSelection({
+    paragraphs,
+    countWords,
+    onFinish: (selection) => {
+      panel.close();
+      setChip(selection);
+    },
+  });
 
-  // Touch screens select with a long press and handles: offer the chip
-  // once the selection settles instead of acting while it is adjusted.
+  // Browsers that still produce a native touch selection (stylus, keyboard)
+  // get the toolbar once the selection settles.
   useEffect(() => {
     let timer = 0;
     const settle = () => {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
         if (pointerType.current === "mouse") return;
-        setChip(readSelectionIn(article.current, countWords));
+        // Only a real native selection replaces the toolbar; a drag made
+        // with useTouchSelection has no DOM selection to read.
+        const native = readSelectionIn(article.current, countWords);
+        if (native) setChip(native);
       }, SELECTION_SETTLE_MS);
     };
     document.addEventListener("selectionchange", settle);
@@ -69,6 +81,20 @@ export function useReaderSelection({
       document.removeEventListener("selectionchange", settle);
     };
   }, [article]);
+
+  // A tap outside the toolbar dismisses a touch selection.
+  useEffect(() => {
+    if (!chip) return;
+    const dismiss = (event: PointerEvent) => {
+      if (
+        event.target instanceof Element &&
+        !event.target.closest(".reader-selection-chip")
+      )
+        setChip(undefined);
+    };
+    document.addEventListener("pointerdown", dismiss);
+    return () => document.removeEventListener("pointerdown", dismiss);
+  }, [chip]);
 
   /** Words resolved from their sentence (double tap or connected agent). */
   const contextual = useMemo(() => {
@@ -114,6 +140,8 @@ export function useReaderSelection({
     paragraph: number,
     word: Word,
   ) {
+    if (touch.justDragged(event.timeStamp)) return;
+    setChip(undefined);
     const here = { chapter, paragraph, start: word.start, end: word.end };
     const tap = `${paragraph}:${word.start}`;
     const double =
@@ -179,6 +207,7 @@ export function useReaderSelection({
 
   return {
     chip,
+    touch,
     clearSelection,
     contextual,
     setPointerType: (type: string) => {

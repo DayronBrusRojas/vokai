@@ -86,6 +86,9 @@
   }
 }
 .reader-focus-exit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   position: fixed;
   right: 0.9rem;
   bottom: max(0.9rem, env(safe-area-inset-bottom, 0px));

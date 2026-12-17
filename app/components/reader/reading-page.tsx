@@ -6,21 +6,17 @@ import {
   chapterHeading,
 } from "../../../src/modules/chapter-intro/policy";
 import { ReaderOverlays } from "./page/reader-overlays";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { DeckSummary } from "../../../src/domain/decks";
 import {
-  defaultReaderSettings,
-  parseReaderSettings,
   readerThemeKind,
   resolveReaderTheme,
-  type ReaderSettings,
 } from "../../../src/domain/reader-settings";
 import {
   readingNovelTitle,
   type ReadingLocation,
   type ReadingView,
 } from "../../../src/domain/reading";
-import { useStoredState } from "../ui/use-stored-state";
 import { useReaderAudiobook } from "./audio/reader-audiobook";
 import { useReaderLookup } from "./lookup/use-reader-lookup";
 import {
@@ -43,7 +39,8 @@ import {
 } from "./page/use-chapter-navigation";
 import { useReadingPosition } from "./page/use-reading-position";
 import { useTranslationPrefetch } from "./page/use-translation-prefetch";
-import { usePrefersDark } from "./shell/reader-hooks";
+import { useChapterTranslation } from "./page/use-chapter-translation";
+import { usePrefersDark, useReaderSettings } from "./shell/reader-hooks";
 import {
   VocabularyPanel,
   vocabularyTarget,
@@ -72,13 +69,14 @@ export function ReadingPage({
   autoPlayAudio?: boolean;
   onAutoPlayHandled?: () => void;
 }) {
-  const [settings, setSettings] = useStoredState<ReaderSettings>(
-    "vokai-reader-settings",
-    defaultReaderSettings,
-    parseReaderSettings,
-  );
+  const [settings, setSettings] = useReaderSettings();
   const prefersDark = usePrefersDark();
   const [focus, setFocus] = useState(false);
+  const exitFocus = useCallback(() => setFocus(false), []);
+  const enterFocus = () => {
+    setFocus(true);
+    setShowWords(false);
+  };
   const [showWords, setShowWords] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
   const [showAudioBar, setShowAudioBar] = useState(Boolean(autoPlayAudio));
@@ -121,14 +119,7 @@ export function ReadingPage({
     paragraph: Math.max(first, position.visibleParagraph),
     foreground: panel.foregroundRef,
   });
-  const chapterProgress = Math.max(
-    0,
-    Math.min(
-      1,
-      (position.progress * position.total - position.before) /
-        Math.max(1, paragraphs.length),
-    ),
-  );
+  const { chapterProgress } = position;
   const navigation = useChapterNavigation({
     reading,
     chapter,
@@ -156,6 +147,13 @@ export function ReadingPage({
     setShowPlayer: setShowAudioBar,
   });
 
+  const chapterTranslation = useChapterTranslation({
+    endpoint,
+    chapter,
+    first,
+    paragraphCount: paragraphs.length,
+  });
+
   const destination = vocabularyTarget(reading, decks, saved, target);
   const active = panel.panel?.term;
   const activeSense = active && bySense.get(active.senseKey ?? active.id);
@@ -168,7 +166,10 @@ export function ReadingPage({
       settings={settings}
       setSettings={setSettings}
       focus={focus}
-      onExitFocus={() => setFocus(false)}
+      onEnterFocus={enterFocus}
+      onExitFocus={exitFocus}
+      translation={chapterTranslation}
+      onTranslate={chapterTranslation.toggle}
       theme={theme}
       tone={readerThemeKind(theme)}
       style={readerStyle(settings)}
@@ -237,10 +238,7 @@ export function ReadingPage({
             showDetails={showDetails}
             onToggleWords={() => setShowWords(!showWords)}
             onToggleDetails={() => setShowDetails(!showDetails)}
-            onFocus={() => {
-              setFocus(true);
-              setShowWords(false);
-            }}
+            onFocus={enterFocus}
           />
           {showDetails && (
             <ReadingDetails reading={reading} endpoint={endpoint} />
@@ -261,7 +259,6 @@ export function ReadingPage({
                 ? (audiobook.paragraph ?? undefined)
                 : undefined
             }
-            contextual={selection.contextual}
             figures={(at) => (
               <ChapterFigures
                 reading={reading}
@@ -269,11 +266,8 @@ export function ReadingPage({
                 count={paragraphs.length}
               />
             )}
-            onSelect={selection.select}
-            onPointerDown={(type) => {
-              selection.setPointerType(type);
-            }}
-            onPointerUp={selection.finishMouseSelection}
+            selection={selection}
+            translations={chapterTranslation.translations}
           />
           <ChapterActions
             chapter={chapter}
