@@ -42,6 +42,15 @@ test("locateFragment finds the Spanish words ignoring case and accents", () => {
   assert.equal(locateFragment(translation, "lejos"), undefined);
 });
 
+test("locateFragment falls back to the content words both renderings share", () => {
+  const sentence =
+    "Fue meticuloso cuando diseñó planes, y valiente en la batalla real.";
+  const range = locateFragment(sentence, "elaboración de planes");
+  assert.ok(range);
+  assert.equal(sentence.slice(...range), "planes");
+  assert.equal(locateFragment(sentence, "de la"), undefined);
+});
+
 test("parseRange answers the byte ranges WebKit requests for audio", () => {
   assert.deepEqual(parseRange("bytes=0-1", 100), [0, 1]);
   assert.deepEqual(parseRange("bytes=10-", 100), [10, 99]);
