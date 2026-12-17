@@ -1,0 +1,219 @@
+.landing {
+  --paper: #f4ecdc;
+  --folio: #fdf5e4;
+  --print: #29251f;
+  --red: #963b2b;
+  --light-red: #ffc09e;
+  --edge: clamp(19px, 5vw, 92px);
+  --bar: 60px;
+  --serif: var(--font-serif), Georgia, serif;
+  --mono: var(--font-mono), monospace;
+  background: var(--paper);
+  color: var(--print);
+  overflow-x: clip;
+}
+
+.landing :where(h1, h2, blockquote, p, figure, ol, dl, dd) {
+  margin: 0;
+}
+.landing :where(a) {
+  color: inherit;
+}
+.landing :where(a, button, input):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 5px;
+}
+.landing [hidden] {
+  display: none !important;
+}
+.landing [data-track] {
+  scroll-margin-top: var(--bar);
+  --entry: 1;
+  --exit: 0;
+}
+.landing .landing-content {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+.landing-wrap {
+  width: min(100% - 2 * var(--edge), 1510px);
+  margin-inline: auto;
+}
+.landing-skip {
+  position: fixed;
+  top: 10px;
+  left: var(--edge);
+  background: var(--paper);
+  color: var(--print);
+  z-index: 30;
+  padding: 10px 14px;
+  transform: translateY(-160%);
+}
+.landing-skip:focus {
+  transform: none;
+}
+
+.landing-kicker {
+  display: flex;
+  align-items: center;
+  gap: 0.72em;
+  font: 500 0.68rem/1.4 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+}
+.landing-kicker > span {
+  color: var(--red);
+}
+.landing .landing-primary,
+.landing .landing-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  min-height: 42px;
+  border-radius: 2px;
+  padding: 9px 15px;
+  font:
+    700 0.82rem/1.3 var(--font-sans),
+    sans-serif;
+  text-decoration: none;
+  transition:
+    background-color 160ms,
+    color 160ms,
+    transform 180ms,
+    border-color 160ms;
+}
+.landing .landing-primary {
+  color: #fff8ef;
+  background: var(--red);
+  border: 1px solid var(--red);
+}
+.landing .landing-primary:hover {
+  background: #772b20;
+  border-color: #772b20;
+}
+.landing .landing-secondary {
+  color: inherit;
+  border: 1px solid #a99784;
+  background: transparent;
+}
+.landing .landing-secondary:hover {
+  background: #e8d8c2;
+  border-color: #9c745b;
+}
+.landing :is(.landing-primary, .landing-secondary):active {
+  transform: translateY(1px);
+}
+.landing-alt {
+  text-decoration: underline;
+  text-decoration-color: currentColor;
+  text-underline-offset: 0.32em;
+  font-size: 0.81rem;
+  font-weight: 700;
+}
+.landing-alt span {
+  display: inline-block;
+  margin-left: 0.22em;
+  transition: transform 180ms;
+}
+.landing-alt:hover span {
+  transform: translate(2px, -2px);
+}
+
+.landing-header {
+  position: sticky;
+  z-index: 12;
+  top: 0;
+  color: #2c2721;
+  background: #f5eddd;
+  transition:
+    color 220ms,
+    background-color 220ms;
+}
+.landing-header[data-tone="ink"] {
+  color: #fff0db;
+  background: #21271f;
+}
+.landing-top {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 18px;
+  width: min(100% - 2 * var(--edge), 1510px);
+  min-height: var(--bar);
+  margin-inline: auto;
+}
+.landing-wordmark {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  text-decoration: none;
+  font: 700 1.88rem/0.98 var(--serif);
+  letter-spacing: -0.05em;
+}
+.landing-bookmark {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 24px;
+  margin-right: 8px;
+  padding-bottom: 3px;
+  color: #fff3df;
+  background: var(--red);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+  font: 700 italic 1rem/0.9 var(--serif);
+}
+.landing-brand-period {
+  color: var(--red);
+}
+[data-tone="ink"] .landing-brand-period {
+  color: var(--light-red);
+}
+.landing-top nav {
+  display: flex;
+  gap: clamp(12px, 3vw, 36px);
+}
+.landing-top nav a {
+  display: flex;
+  min-height: 37px;
+  align-items: center;
+  position: relative;
+  white-space: nowrap;
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.landing-top nav a::after {
+  content: "";
+  position: absolute;
+  height: 1px;
+  left: 0;
+  right: 0;
+  bottom: 5px;
+  background: var(--red);
+  transform: scaleX(0);
+  transition: transform 180ms;
+}
+.landing-top nav a:is([aria-current], :hover)::after {
+  transform: none;
+}
+[data-tone="ink"] .landing-top nav a::after {
+  background: var(--light-red);
+}
+.landing-top-actions {
+  display: flex;
+  justify-content: end;
+  align-items: center;
+  gap: clamp(8px, 1.8vw, 24px);
+}
+.landing-enter {
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.landing-enter:hover {
+  text-decoration: underline;
+}

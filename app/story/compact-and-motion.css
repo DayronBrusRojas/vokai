@@ -1,0 +1,29 @@
+@media (max-width: 350px) {
+  .vokai-story {
+    --pad-story: 12px;
+  }
+  .story-bar nav a {
+    font-size: 0.61rem;
+  }
+  .cover-plate {
+    padding: 16px;
+  }
+  .story-ratings .story-secondary {
+    padding-inline: 5px;
+  }
+}
+@media (max-height: 639px),
+  (max-width: 680px) and (max-height: 749px),
+  (prefers-reduced-motion: reduce) {
+  .story-pause {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vokai-story *,
+  .vokai-story *::before,
+  .vokai-story *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

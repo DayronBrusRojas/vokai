@@ -1,0 +1,200 @@
+.landing-start {
+  display: flex;
+  width: min(100%, 510px);
+  gap: 5px;
+  padding: 5px;
+  border-radius: 3px;
+  background: var(--folio);
+  box-shadow: 0 8px 24px #0e140f45;
+}
+.landing-start input {
+  min-width: 0;
+  width: 100%;
+  color: var(--print);
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  font-size: 0.88rem;
+}
+.landing-start input:focus-visible {
+  outline-offset: -2px;
+}
+.landing-start .landing-primary {
+  flex: 0 0 auto;
+}
+.hero-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px 20px;
+  align-items: center;
+}
+.hero-next {
+  position: absolute;
+  z-index: 1;
+  bottom: 15px;
+  left: 50%;
+  translate: -50% 0;
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+  padding: 0 12px;
+  background: #182019;
+  color: #ffe9cf;
+  text-decoration: none;
+  font: 500 0.65rem/1.5 var(--mono);
+  white-space: nowrap;
+  text-transform: uppercase;
+  letter-spacing: 0.11em;
+}
+.hero-next > span:first-child {
+  color: var(--light-red);
+  font-size: 1rem;
+}
+.hero-next:hover > span:first-child {
+  transform: translateY(3px);
+}
+@keyframes open-title {
+  from {
+    clip-path: inset(0 0 100%);
+    transform: translateY(36px);
+  }
+  to {
+    clip-path: inset(-15% -10%);
+    transform: translateY(0);
+  }
+}
+@keyframes underline-in {
+  from {
+    transform: scaleX(0) rotate(-3deg);
+  }
+  to {
+    transform: scaleX(1) rotate(-3deg);
+  }
+}
+@keyframes drift-left {
+  from {
+    transform: scale(1.02);
+  }
+  to {
+    transform: scale(1.1) translateX(-2%);
+  }
+}
+@keyframes drift-right {
+  from {
+    transform: scale(1.03) translateX(1%);
+  }
+  to {
+    transform: scale(1.11) translate(-2%, 1%);
+  }
+}
+
+.landing-worlds {
+  --world-ink: #342819;
+  --world-accent: #ffe0a9;
+  background: var(--world-ink);
+  color: #fff2dc;
+  transition: background-color 500ms;
+}
+.landing-worlds[data-world="historia"] {
+  --world-ink: #202c2d;
+  --world-accent: #c6edf0;
+}
+.landing-worlds[data-world="travesia"] {
+  --world-ink: #3a261b;
+  --world-accent: #ffce9b;
+}
+.landing-worlds[data-world="engranajes"] {
+  --world-ink: #2e3422;
+  --world-accent: #e2eda5;
+}
+.landing-worlds[data-world="abismo"] {
+  --world-ink: #172933;
+  --world-accent: #a6e3dc;
+}
+.worlds-stage {
+  display: grid;
+  position: sticky;
+  top: var(--bar);
+  min-height: max(600px, calc(100svh - var(--bar)));
+  isolation: isolate;
+  overflow: hidden;
+}
+.landing-worlds {
+  min-height: max(692px, 110svh);
+}
+.worlds-images,
+.worlds-wash,
+.world-scene {
+  position: absolute;
+  inset: 0;
+}
+.worlds-images {
+  transform: translateY(calc((1 - var(--entry)) * 16vh - var(--exit) * 10vh))
+    scale(calc(1.08 + var(--exit) * 0.08));
+  transform-origin: 55% 42%;
+}
+.world-scene .world-artwork img {
+  --focus: 55% 44%;
+}
+.world-scene .world-artwork[data-world="tejados"] img {
+  --focus: 50% 42%;
+}
+.world-scene .world-artwork[data-world="historia"] img {
+  --focus: 60% 44%;
+  filter: sepia(0.18) saturate(0.83) contrast(1.03);
+}
+.world-scene .world-artwork[data-world="travesia"] img {
+  --focus: 60% 56%;
+  filter: sepia(0.3);
+}
+.world-scene .world-artwork[data-world="engranajes"] img {
+  --focus: 62% 41%;
+  filter: sepia(0.5) saturate(0.88);
+}
+.world-scene .world-artwork[data-world="abismo"] img {
+  --focus: 61% 49%;
+}
+.world-scene .world-artwork[data-world="tejados"][data-private] img {
+  --focus: 50% 59%;
+}
+.world-scene .world-artwork[data-world="historia"][data-private] img {
+  --focus: 50% 29%;
+}
+.world-scene .world-artwork[data-world="travesia"][data-private] img {
+  --focus: 50% 61%;
+}
+.world-scene .world-artwork[data-world="engranajes"][data-private] img {
+  --focus: 56% 30%;
+}
+.world-scene .world-artwork[data-world="abismo"][data-private] img {
+  --focus: 60% 40%;
+}
+.world-scene-current {
+  animation: scene-cut 680ms cubic-bezier(0.18, 0.71, 0.24, 1) both;
+}
+@keyframes scene-cut {
+  from {
+    clip-path: polygon(106% 0, 124% 0, 105% 100%, 89% 100%);
+    transform: scale(1.075) translateX(4%);
+  }
+  to {
+    clip-path: polygon(-1% 0, 128% 0, 106% 100%, -25% 100%);
+    transform: none;
+  }
+}
+.worlds-wash {
+  background: #1718109e;
+}
+.worlds-inner {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 28px 40px;
+  align-items: center;
+  align-self: end;
+  padding-block: clamp(56px, 12vh, 156px) 70px;
+}
+.worlds-header {
+  max-width: 890px;
+}

@@ -1,0 +1,15 @@
+@media (prefers-reduced-motion: reduce) {
+  .landing [data-track] {
+    --entry: 1 !important;
+    --exit: 0 !important;
+  }
+  .landing *,
+  .landing *::before,
+  .landing *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .landing-motion {
+    display: none;
+  }
+}
