@@ -2,6 +2,7 @@
 import { currentOwner, fail } from "../../../src/http/session";
 import { renderSpeech } from "../../../src/providers/kokoro";
 import { readMedia } from "../../../src/storage/media";
+import { mediaResponse } from "../../../src/http/media-response";
 
 export const runtime = "nodejs";
 
@@ -30,12 +31,7 @@ export async function GET(request: Request) {
     const media = key && (await readMedia(key));
     if (!media || media.type !== "audio/wav")
       return fail("La muestra no está disponible.", 503);
-    return new Response(new Uint8Array(media.data), {
-      headers: {
-        "Content-Type": media.type,
-        "Cache-Control": "private, no-store",
-      },
-    });
+    return mediaResponse(request, media);
   } catch {
     return fail("No se pudo reproducir la muestra. Inténtalo de nuevo.", 503);
   }

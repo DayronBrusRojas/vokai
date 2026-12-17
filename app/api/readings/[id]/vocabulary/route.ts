@@ -34,6 +34,7 @@ import {
 } from "../../../../../src/workflow/contextual-lookup";
 import { resolveReadingTerm } from "../../../../../src/workflow/reading-lookup";
 import { readMedia } from "../../../../../src/storage/media";
+import { mediaResponse } from "../../../../../src/http/media-response";
 import {
   readPreparedSentence,
   recordReaderCacheEvent,
@@ -446,12 +447,7 @@ export async function GET(request: Request, { params }: Context) {
     const term = await lookupForAudio(owner, id, audio.data);
     const media = term?.audio_key ? await readMedia(term.audio_key) : undefined;
     return media
-      ? new Response(new Uint8Array(media.data), {
-          headers: {
-            "Content-Type": media.type,
-            "Cache-Control": "private, no-store",
-          },
-        })
+      ? mediaResponse(request, media)
       : fail("Audio no disponible.", 404);
   } catch (error) {
     return serviceFailure(error);

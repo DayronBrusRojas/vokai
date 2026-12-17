@@ -5,6 +5,7 @@ import {
 } from "../../../src/domain/pronunciation";
 import { renderSpeech } from "../../../src/providers/kokoro";
 import { readMedia } from "../../../src/storage/media";
+import { mediaResponse } from "../../../src/http/media-response";
 
 export async function GET(request: Request) {
   if (!(await currentOwner())) return fail("Inicia sesión.", 401);
@@ -27,9 +28,7 @@ export async function GET(request: Request) {
     );
     const media = key && (await readMedia(key));
     if (media && media.type === "audio/wav")
-      return new Response(new Uint8Array(media.data), {
-        headers: { ...headers, "Content-Type": media.type },
-      });
+      return mediaResponse(request, media, headers);
   } catch {
     // Serve a generic error without logging the requested vocabulary.
   }

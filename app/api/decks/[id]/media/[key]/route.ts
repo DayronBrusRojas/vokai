@@ -6,9 +6,10 @@ import {
 } from "../../../../../../src/http/session";
 import { getDeck } from "../../../../../../src/storage/decks";
 import { readMedia } from "../../../../../../src/storage/media";
+import { mediaResponse } from "../../../../../../src/http/media-response";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string; key: string }> },
 ) {
   const { id, key } = await params;
@@ -28,13 +29,7 @@ export async function GET(
     }
     const media = await readMedia(key);
     return media
-      ? new Response(new Uint8Array(media.data), {
-          headers: {
-            "Content-Type": media.type,
-            "Cache-Control": "private, no-store",
-            "X-Content-Type-Options": "nosniff",
-          },
-        })
+      ? mediaResponse(request, media, { "X-Content-Type-Options": "nosniff" })
       : fail("Archivo no encontrado.", 404);
   } catch (error) {
     return serviceFailure(error);

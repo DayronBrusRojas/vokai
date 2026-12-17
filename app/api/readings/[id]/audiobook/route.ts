@@ -22,6 +22,7 @@ import {
   saveCachedSpanishParagraph,
 } from "../../../../../src/storage/audiobook";
 import { readMedia } from "../../../../../src/storage/media";
+import { mediaResponse } from "../../../../../src/http/media-response";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -159,12 +160,7 @@ export async function GET(request: Request, { params }: Context) {
     const media = await readMedia(assetKey);
     if (!media) return fail("Audio no disponible.", 404);
 
-    return new Response(new Uint8Array(media.data), {
-      headers: {
-        "Content-Type": media.type,
-        "Cache-Control": "private, no-store",
-      },
-    });
+    return mediaResponse(request, media);
   } catch (error) {
     if (request.signal.aborted) {
       return new Response(null, { status: 499 });
