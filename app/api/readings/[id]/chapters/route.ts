@@ -7,6 +7,7 @@ import {
 } from "../../../../../src/http/session";
 import {
   appendNextReadingChapter,
+  applyReadingNovel,
   getReadingChaptersMeta,
   mergeReadingTocChapters,
   saveLoadedReadingChapter,
@@ -14,6 +15,7 @@ import {
 import {
   discoverWebToc,
   loadWebChapter,
+  refreshWebNovel,
 } from "../../../../../src/workflow/web-series";
 
 type Context = { params: Promise<{ id: string }> };
@@ -26,6 +28,14 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("next"),
     fromChapter: z.number().int().min(0).max(499),
+  }),
+  z.object({
+    action: z.literal("refresh-novel"),
+    tocUrl: z
+      .string()
+      .max(2048)
+      .pipe(z.url({ protocol: /^https$/ }))
+      .optional(),
   }),
   z.object({
     action: z.literal("discover-toc"),
@@ -78,6 +88,7 @@ export async function POST(request: Request, { params }: Context) {
         id,
         parsed.data.chapterIndex,
         loaded.chapter,
+        loaded.warnings,
       );
       if (!saved) return fail("No se pudo guardar el capítulo.", 404);
       return Response.json(saved);
@@ -113,6 +124,7 @@ export async function POST(request: Request, { params }: Context) {
             id,
             nextIdx,
             loaded.chapter,
+            loaded.warnings,
           );
           if (!saved)
             return fail("No se pudo cargar el siguiente capítulo.", 404);
@@ -132,12 +144,31 @@ export async function POST(request: Request, { params }: Context) {
         owner,
         id,
         loaded.chapter,
+        loaded.warnings,
       );
       if (!appended) return fail("Lectura no encontrada.", 404);
       if ("limitReached" in appended) {
         return fail("Se alcanzó el límite de 500 capítulos por lectura.", 422);
       }
       return Response.json(appended, { status: 201 });
+    }
+
+    if (parsed.data.action === "refresh-novel") {
+      // Re-discovers title and cover from the novel index page (or a chapter page).
+      const tocUrl =
+        parsed.data.tocUrl ??
+        reading.metadata.series?.tocUrl ??
+        reading.chapters.find((c) => c.tocUrl)?.tocUrl;
+      const chapterUrl =
+        reading.chapters.find((c) => c.url)?.url ??
+        reading.source_url ??
+        undefined;
+      const detected = await refreshWebNovel({ tocUrl, chapterUrl }, signal, {
+        reuseCover: reading.metadata.novel?.cover,
+      });
+      const saved = await applyReadingNovel(owner, id, detected.novel);
+      if (!saved) return fail("Lectura no encontrada.", 404);
+      return Response.json({ ...saved, warnings: detected.warnings });
     }
 
     // discover-toc

@@ -3,7 +3,10 @@ import {
   readingMetadata,
   type ReadingChapter,
   type ReadingMetadata,
+  type ReadingNovel,
 } from "../domain/reading.ts";
+import { downloadIllustrations, downloadNovelCover } from "./web-media.ts";
+import { resolveNovelTitle } from "./web-novel.ts";
 import {
   detectLanguage,
   recoverWebDocument,
@@ -362,6 +365,7 @@ export function recoveredToChapter(
   return {
     chapter: {
       title: (recovered.title || fallbackTitle).slice(0, 200),
+      ...(recovered.subtitle ? { subtitle: recovered.subtitle } : {}),
       paragraphs,
       url,
       loaded: true,
@@ -418,10 +422,122 @@ export async function loadWebChapter(
   if (extracted.words < 20) {
     throw new Error(accessStates.INSUFFICIENT_CONTENT);
   }
+  const media = await attachIllustrations(
+    extracted.chapter,
+    recovered,
+    signal,
+    download,
+  );
   return {
     ...extracted,
+    chapter: media.chapter,
+    warnings: media.warnings,
     recovered,
   };
+}
+
+/** Downloads the chapter illustrations; a failure only produces a warning. */
+async function attachIllustrations(
+  chapter: ReadingChapter,
+  recovered: RecoveredDocument,
+  signal: AbortSignal,
+  download?: Parameters<typeof recoverWebDocument>[2],
+) {
+  if (!recovered.images?.length) return { chapter, warnings: [] as string[] };
+  const { illustrations, warnings } = await downloadIllustrations(
+    recovered.images,
+    chapter.url,
+    signal,
+    download,
+  ).catch(() => ({
+    illustrations: [],
+    warnings: ["No se pudieron descargar las ilustraciones del capítulo."],
+  }));
+  return {
+    chapter: illustrations.length ? { ...chapter, illustrations } : chapter,
+    warnings,
+  };
+}
+
+/**
+ * Detects the novel title (with evidence) and cover from a recovered page. "kind"
+ * says whether the page is the novel index or a chapter. Never throws on image failures.
+ */
+export async function detectNovel(
+  recovered: RecoveredDocument,
+  kind: "toc" | "chapter",
+  signal: AbortSignal,
+  options: {
+    download?: Parameters<typeof recoverWebDocument>[2];
+    fallbackTitle?: string;
+    reuseCover?: ReadingNovel["cover"];
+  } = {},
+): Promise<{ novel: ReadingNovel; warnings: string[]; resolved: boolean }> {
+  const signals = recovered.novel;
+  const resolvedTitle = signals ? resolveNovelTitle(signals, kind) : undefined;
+  const pageUrl = recovered.sourceUrl ?? signals?.pageUrl;
+  const title = (
+    resolvedTitle?.title ||
+    options.fallbackTitle ||
+    recovered.title ||
+    (pageUrl ? new URL(pageUrl).hostname : "Lectura")
+  ).slice(0, 200);
+  const warnings: string[] = [];
+  const cover = signals?.covers.length
+    ? await downloadNovelCover(
+        signals.covers,
+        title,
+        pageUrl,
+        signal,
+        options.download,
+        options.reuseCover,
+      ).catch(() => undefined)
+    : undefined;
+  if (signals?.covers.length && !cover)
+    warnings.push("No se pudo descargar la portada de la novela.");
+  const author = (recovered.author ?? signals?.author)?.slice(0, 200);
+  return {
+    resolved: Boolean(resolvedTitle),
+    warnings,
+    novel: {
+      title,
+      titleSource:
+        resolvedTitle?.source ??
+        (kind === "toc" && recovered.title ? "toc" : "chapter"),
+      ...(cover ? { cover } : {}),
+      ...(signals?.description ? { description: signals.description } : {}),
+      ...(author ? { author } : {}),
+      ...(pageUrl ? { pageUrl } : {}),
+    },
+  };
+}
+
+/**
+ * Re-discovers the novel data of an existing reading from its index page (or, without
+ * one, from a chapter page).
+ */
+export async function refreshWebNovel(
+  source: { tocUrl?: string; chapterUrl?: string },
+  signal: AbortSignal,
+  options: {
+    download?: Parameters<typeof recoverWebDocument>[2];
+    reuseCover?: ReadingNovel["cover"];
+  } = {},
+) {
+  const url = source.tocUrl ?? source.chapterUrl;
+  if (!url)
+    throw new Error("Esta lectura no tiene una página de novela conocida.");
+  const recovered = await recoverWebDocument(url, signal, options.download);
+  if (!recovered.novel)
+    throw new Error(
+      "No pudimos abrir la página de la novela para actualizar sus datos.",
+    );
+  return detectNovel(
+    recovered,
+    source.tocUrl ? "toc" : "chapter",
+    signal,
+    options,
+  );
 }
 
 export async function discoverWebToc(
@@ -436,6 +552,7 @@ export async function discoverWebToc(
     author: recovered.author,
     sourceUrl: recovered.sourceUrl ?? tocUrl,
     chapters,
+    recovered,
   };
 }
 
@@ -485,6 +602,13 @@ export async function importWebSeries(
           },
     );
 
+    const detected = await detectNovel(recovered, "toc", signal, {
+      download,
+      fallbackTitle:
+        recovered.title ||
+        firstLoaded.recovered.title ||
+        new URL(resolvedUrl).hostname,
+    });
     const metadata = readingMetadata(chapters, {
       coverage: firstLoaded.recovered.state,
       recoveredWords: firstLoaded.recovered.recoveredWords ?? firstLoaded.words,
@@ -493,21 +617,23 @@ export async function importWebSeries(
       notes: firstLoaded.notes,
       warnings: [
         ...firstLoaded.recovered.warnings,
+        ...firstLoaded.warnings,
+        ...detected.warnings,
         `Índice detectado con ${chapters.length} capítulos. Los siguientes capítulos se cargan automáticamente al avanzar.`,
       ],
       series: {
         tocUrl: resolvedUrl,
         totalDiscovered: chapters.length,
       },
+      novel: detected.novel,
     });
 
     return {
-      title: (
-        recovered.title ||
-        firstLoaded.recovered.title ||
-        new URL(resolvedUrl).hostname
-      ).slice(0, 200),
-      author: recovered.author ?? firstLoaded.recovered.author,
+      title: detected.novel.title.slice(0, 200),
+      author:
+        recovered.author ??
+        firstLoaded.recovered.author ??
+        detected.novel.author,
       sourceUrl: resolvedUrl,
       chapters,
       metadata,
@@ -526,26 +652,29 @@ export async function importWebSeries(
     throw new Error(accessStates.INSUFFICIENT_CONTENT);
   }
 
-  let seriesTitle = recovered.title || new URL(resolvedUrl).hostname;
+  const chapterWithMedia = await attachIllustrations(
+    current.chapter,
+    recovered,
+    signal,
+    download,
+  );
+  current.chapter = chapterWithMedia.chapter;
   let seriesAuthor = recovered.author;
+  let tocRecovered: RecoveredDocument | undefined;
   let tocChapters = nav.chapters;
   let tocUrl = nav.tocUrl;
 
   // If the chapter page doesn't list all chapters directly, do a fast best-effort TOC fetch if a tocUrl was found
-  if (
-    tocChapters.length < 2 &&
-    tocUrl &&
-    !sameNormalizedUrl(tocUrl, resolvedUrl)
-  ) {
+  if (tocUrl && !sameNormalizedUrl(tocUrl, resolvedUrl)) {
     try {
       const toc = await discoverWebToc(
         tocUrl,
         AbortSignal.any([signal, AbortSignal.timeout(5_000)]),
         download,
       );
+      tocRecovered = toc.recovered;
       if (toc.chapters.length >= 2) {
-        tocChapters = toc.chapters;
-        if (toc.title) seriesTitle = toc.title;
+        if (tocChapters.length < 2) tocChapters = toc.chapters;
         if (toc.author) seriesAuthor = toc.author;
         tocUrl = toc.sourceUrl;
       }
@@ -581,7 +710,20 @@ export async function importWebSeries(
     }
   }
 
-  const warnings = [...recovered.warnings];
+  let detected = tocRecovered
+    ? await detectNovel(tocRecovered, "toc", signal, { download })
+    : undefined;
+  if (!detected?.resolved) {
+    detected = await detectNovel(recovered, "chapter", signal, {
+      download,
+      fallbackTitle: recovered.title || new URL(resolvedUrl).hostname,
+    });
+  }
+  const warnings = [
+    ...recovered.warnings,
+    ...chapterWithMedia.warnings,
+    ...detected.warnings,
+  ];
   if (chapters.length > 1) {
     warnings.push(
       `Se detectó una serie de ${chapters.length} capítulos. Puedes saltar o avanzar al siguiente capítulo directamente.`,
@@ -599,6 +741,7 @@ export async function importWebSeries(
     credits: recovered.attributions,
     notes: current.notes,
     warnings,
+    novel: detected.novel,
     ...(tocUrl || chapters.length > 1
       ? {
           series: {
@@ -610,8 +753,8 @@ export async function importWebSeries(
   });
 
   return {
-    title: seriesTitle.slice(0, 200),
-    author: seriesAuthor,
+    title: detected.novel.title.slice(0, 200),
+    author: seriesAuthor ?? detected.novel.author,
     sourceUrl: resolvedUrl,
     chapters,
     metadata,
