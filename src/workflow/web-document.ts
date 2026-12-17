@@ -8,6 +8,13 @@ import {
 } from "../domain/document.ts";
 import { fetchPublicHttps } from "../http/public-fetch.ts";
 import {
+  extractChapterImages,
+  extractNovelSignals,
+  maxChapterIllustrations,
+  type NovelSignals,
+  type RecoveredImage,
+} from "./web-novel.ts";
+import {
   extractWebNavigation,
   type WebSeriesNavigation,
 } from "./web-series.ts";
@@ -57,6 +64,38 @@ export interface RecoveredDocument {
   markupNarration?: boolean;
   recoveredWords?: number;
   navigation?: WebSeriesNavigation;
+  /** Extra heading beside the chapter title, e.g. "Epilogue 1". */
+  subtitle?: string;
+  /** Novel-level signals (title, cover candidates) found before the page was stripped. */
+  novel?: NovelSignals;
+  /** Illustrations found inside the chapter prose, with their paragraph position. */
+  images?: RecoveredImage[];
+}
+
+const subtitleKind =
+  /^(?:prologue|epilogue|interlude|side story|extra|afterword|special|bonus|final|finale)/i;
+
+/** Detects a secondary chapter heading such as "Epilogue 1" next to "Chapter 270". */
+function detectSubtitle(document: Document) {
+  const marked = normalized(
+    document.querySelector(
+      ".chapter-subtitle,.chapter-sub-title,.chapter-subname,[itemprop=alternativeHeadline]",
+    )?.textContent ?? "",
+  );
+  const heading = document.querySelector("main h1,article h1,h1");
+  const next = heading?.nextElementSibling;
+  const sibling = next?.matches("h2,h3,.subtitle,.sub-title")
+    ? normalized(next.textContent ?? "")
+    : "";
+  const siblingKind = subtitleKind.test(sibling) ? sibling : "";
+  const fromTitle = new RegExp(
+    "^(?:chapter|ch\.?|cap[ií]tulo)\s*#?\d+(?:\.\d+)?\s*[:\-–—|]\s*(.+)$",
+    "iu",
+  ).exec(normalized(heading?.textContent ?? ""))?.[1];
+  const found =
+    [marked, siblingKind].find((value) => value && value.length <= 120) ||
+    (fromTitle && subtitleKind.test(fromTitle) ? fromTitle : "");
+  return found ? found.slice(0, 120) : undefined;
 }
 
 export function parseWebDocument(
@@ -97,6 +136,8 @@ export function parseWebDocument(
     languageHint: document.documentElement?.getAttribute("lang") || undefined,
     timing: {},
     navigation: extractWebNavigation(document, sourceUrl),
+    novel: extractNovelSignals(document, sourceUrl),
+    subtitle: detectSubtitle(document),
   };
   const initial = normalized(
     document.body?.textContent || document.textContent || "",
@@ -225,12 +266,15 @@ export function parseWebDocument(
           maxElemsToParse: 20000,
         }).parse()
       : null;
-  const fallback = readable?.content
-    ? parseHTML(readable.content).document.querySelectorAll(prose)
-    : [];
+  const fallbackDocument = readable?.content
+    ? parseHTML(readable.content).document
+    : undefined;
+  const fallback = fallbackDocument?.querySelectorAll(prose) ?? [];
   const selected = concentrated
     ? candidates.filter((node) => concentrated.contains(node))
     : candidates;
+  const usesFallback =
+    !readerBlocks && !bookBlocks && selected.length < 2 && fallbackDocument;
   const nodes =
     readerBlocks ??
     bookBlocks ??
@@ -293,6 +337,26 @@ export function parseWebDocument(
     return [{ id, text, kind }];
   });
   result.timing.cleaningMs = Math.round(performance.now() - cleaning);
+  if (!markedReader) {
+    const proseNodes = new Set(
+      nodes.filter((_, index) =>
+        result.blocks.some(
+          (block) => block.id === `b${index + 1}` && !block.kind,
+        ),
+      ),
+    );
+    const found = extractChapterImages(
+      usesFallback ? fallbackDocument : semanticRoot,
+      proseNodes,
+      sourceUrl,
+      usesFallback ? undefined : concentrated,
+    );
+    result.images = found.images;
+    if (found.skipped)
+      result.warnings.push(
+        `Se omitieron ${found.skipped} ilustraciones: el límite es ${maxChapterIllustrations} por capítulo.`,
+      );
+  }
   if (removedInserts)
     result.warnings.push(
       `Se retiraron ${removedInserts} inserciones identificadas por el propio marcado de la página. Se conservaron los créditos.`,
