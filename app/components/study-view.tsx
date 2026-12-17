@@ -8,7 +8,7 @@ import { GRAMMAR_ES } from "../../src/domain/learning-labels";
 import { AudioControl } from "./audio-player";
 import { ArrowLeft, ArrowRight, SlidersHorizontal } from "lucide-react";
 import { loadAudioSettings } from "./maze-options";
-import { LearningSwitch, Segmented } from "./learning-controls";
+import { LearningSwitch, Segmented } from "./ui/learning-controls";
 import { playStudyAudio } from "./study-audio";
 
 interface StudyPrefs {

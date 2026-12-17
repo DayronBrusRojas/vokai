@@ -5,7 +5,7 @@ import type { DeckSummary, VoiceId } from "../../src/domain/decks";
 import { AgentManager } from "./agent-manager";
 import { ContextEngineSettings } from "./context-engine-settings";
 import { Pause, Play } from "lucide-react";
-import { LearningSwitch, Segmented } from "./learning-controls";
+import { LearningSwitch, Segmented } from "./ui/learning-controls";
 import { loadAudioSettings, saveAudioSettings } from "./maze-options";
 
 const voices = [

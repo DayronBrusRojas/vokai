@@ -1,7 +1,7 @@
 "use client";
 
 import { DeckSelect } from "./components/deck-select";
-import { LearningSwitch } from "./components/learning-controls";
+import { LearningSwitch } from "./components/ui/learning-controls";
 import { ReadingFilePicker } from "./components/reading-file-picker";
 import { GRAMMAR_ES } from "../src/domain/learning-labels";
 
