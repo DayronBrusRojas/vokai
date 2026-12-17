@@ -10,7 +10,7 @@ The approved destination is the founder's existing Oracle Cloud VPS with Dokploy
 
 The base Compose definition is staging material. Keep the Antigravity pilot variables empty in Dokploy. The separate [single-user pilot](AGENT_AUTHENTICATION.md#piloto-web-privado) is an AMD64 Docker option for a loopback-only instance and keeps the provider session in its original host volume. No changes have been made to the Oracle VPS.
 
-Apply migration `011_reader.sql` through `018_english_dictionary.sql` automatically via the existing `migrate` service. On first boot, `migrate` also seeds the bundled English–Spanish dictionary (`data/dictionary/eng-spa.json.gz`, 62,409 headwords) into `vokai_dictionary_entry` inside PostgreSQL so contextual lookups work immediately without requiring an external AI agent. Include the reading, dictionary, and personal vocabulary tables in PostgreSQL backups along with the existing media volume.
+Apply migration `011_reader.sql` through `020_contextual_lookup.sql` automatically via the existing `migrate` service. On first boot, `migrate` also seeds the bundled English–Spanish dictionary (`data/dictionary/eng-spa.json.gz`, 62,409 headwords) into `vokai_dictionary_entry` inside PostgreSQL so contextual lookups work immediately without requiring an external AI agent. Include the reading, dictionary, and personal vocabulary tables in PostgreSQL backups along with the existing media volume.
 
 ## Uso personal en Oracle Cloud + Dokploy
 

@@ -105,3 +105,10 @@ El lector sigue la estructura de una aplicación de novelas web, con la identida
 - **Biblioteca**: cada lectura muestra la portada de la novela (o la letra de respaldo), el título de la novela, «Continúas en» el capítulo actual, progreso y fecha de última lectura.
 
 Límites conocidos: el desplazamiento automático y el bloqueo de pantalla no se probaron en un dispositivo táctil real; la ordenación de capítulos sigue el orden del índice.
+
+## Fase 8.2 · Sentido contextual y traducción de pasajes
+
+- **Doble clic o doble toque en una palabra (`specific: true`)**: fuerza la resolución en el contexto completo de la oración y marca la palabra con subrayado ondulado (`data-context`). Si hay un agente conectado permitido por la preferencia del usuario, lo consulta en modo rápido; en caso contrario o en producción sin piloto, usa el traductor neuronal local (`Xenova/opus-mt-en-es`) para alinear la traducción de la oración con los sentidos del diccionario (`src/domain/contextual-sense.ts` + `src/workflow/contextual-lookup.ts`), dejando los sentidos del diccionario en «Más significados en el diccionario».
+- **Traducción de pasajes seleccionados (`action: "translate"`)**: seleccionar un fragmento en ratón o pantalla táctil (chip flotante «Significado» / «Traducir») permite traducir hasta 6 párrafos (máximo 1500 caracteres) con la IA local y mostrar el pasaje resaltado como un continuo. Al guardar una palabra consultada por diccionario (`action: "save"`), Vokai sustituye el marcador preliminar por la traducción real de su oración para preservar el contexto en el mazo.
+- **Preferencia de motor (`Ajustes → Sentido en contexto`)**: permite elegir entre `Automático (recomendado)`, `IA local de Vokai` y `Agente conectado` (almacenado en `localStorage` bajo `vokai-context-engine`).
+- **Base de datos**: la migración `db/020_contextual_lookup.sql` amplía `vokai_reader_lookup_measurement` con el resultado `context_meaning`.
