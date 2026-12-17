@@ -9,6 +9,13 @@ import type {
 } from "../../src/agents/pilot";
 import type { DeckSummary } from "../../src/domain/decks";
 import { AgentUsageHistory } from "./generation-usage";
+import { SelectMenu, type SelectMenuOption } from "./ui/select-menu";
+
+const REASONING_MODES: SelectMenuOption<PilotAccount["reasoning_mode"]>[] = [
+  { value: "fast", label: "Rápido" },
+  { value: "balanced", label: "Equilibrado" },
+  { value: "advanced", label: "Avanzado" },
+];
 
 const catalog = [
   {
@@ -324,20 +331,13 @@ export function AgentManager({ library }: { library: DeckSummary[] }) {
             </div>
           </details>
           <div className="agent-preferences">
-            <label>
-              Modo de razonamiento
-              <select
-                value={account.reasoning_mode ?? "fast"}
-                disabled={saving}
-                onChange={(event) =>
-                  void perform("preference", { mode: event.target.value })
-                }
-              >
-                <option value="fast">Rápido</option>
-                <option value="balanced">Equilibrado</option>
-                <option value="advanced">Avanzado</option>
-              </select>
-            </label>
+            <SelectMenu
+              label="Modo de razonamiento"
+              value={account.reasoning_mode ?? "fast"}
+              disabled={saving}
+              options={REASONING_MODES}
+              onChange={(mode) => void perform("preference", { mode })}
+            />
           </div>
           <details className="generation-usage">
             <summary>Uso restante</summary>

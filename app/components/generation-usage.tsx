@@ -1,10 +1,21 @@
 "use client";
 
-import { DeckSelect } from "./deck-select";
-
 import { useEffect, useState } from "react";
 import type { ExecutionReport } from "../../src/domain/agent-usage";
 import type { DeckSummary } from "../../src/domain/decks";
+import { DeckSelect } from "./deck-select";
+import { SelectMenu } from "./ui/select-menu";
+
+const PERIODS = [
+  { value: "1", label: "Hoy" },
+  { value: "7", label: "Últimos 7 días" },
+  { value: "30", label: "Últimos 30 días" },
+];
+const PROVIDERS = [
+  { value: "", label: "Todos" },
+  { value: "antigravity", label: "Antigravity" },
+  { value: "codex", label: "OpenAI Codex" },
+];
 
 const number = new Intl.NumberFormat("es");
 const value = (data?: number | null) =>
@@ -319,28 +330,18 @@ export function AgentUsageHistory({ library }: { library: DeckSummary[] }) {
       {open && (
         <>
           <div className="prefs-grid">
-            <label>
-              Período
-              <select
-                value={days}
-                onChange={(event) => setDays(event.target.value)}
-              >
-                <option value="1">Hoy</option>
-                <option value="7">Últimos 7 días</option>
-                <option value="30">Últimos 30 días</option>
-              </select>
-            </label>
-            <label>
-              Agente
-              <select
-                value={provider}
-                onChange={(event) => setProvider(event.target.value)}
-              >
-                <option value="">Todos</option>
-                <option value="antigravity">Antigravity</option>
-                <option value="codex">OpenAI Codex</option>
-              </select>
-            </label>
+            <SelectMenu
+              label="Período"
+              value={days}
+              options={PERIODS}
+              onChange={setDays}
+            />
+            <SelectMenu
+              label="Agente"
+              value={provider}
+              options={PROVIDERS}
+              onChange={setProvider}
+            />
             <DeckSelect
               decks={library}
               value={deck}
