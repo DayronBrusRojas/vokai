@@ -273,7 +273,6 @@ export function VokaiStory({ urlEnabled }: { urlEnabled: boolean }) {
                 sizes={`calc(${fullSceneSizes} * 1.15)`}
                 preload
               />
-              <div className="film-water" />
               <StoryArt
                 name="mara"
                 alt=""
@@ -286,7 +285,6 @@ export function VokaiStory({ urlEnabled }: { urlEnabled: boolean }) {
                 className="film-hand"
                 sizes={`calc(${fullSceneSizes} * 1.05)`}
               />
-              <div className="film-lantern-light" />
             </div>
 
             <section

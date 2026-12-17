@@ -289,7 +289,7 @@
 .cover-plate {
   z-index: 2;
   width: min(660px, 54%);
-  background: linear-gradient(106deg, #fbf1dc 55%, #eee4cdb3 100%);
+  background: #fbf1dc;
   border: 1px solid #fff5dcac;
   border-left: 3px solid #8d392d;
   box-shadow:
@@ -476,9 +476,7 @@
   gap: 13px;
   min-height: 560px;
   padding: clamp(36px, 7vh, 83px) var(--pad-story);
-  background:
-    repeating-linear-gradient(0deg, transparent 0 37px, #f7d9ad32 38px 39px),
-    #9d473c;
+  background: #9d473c;
 }
 .story-card {
   z-index: 1;
@@ -593,9 +591,7 @@
   gap: clamp(20px, 5vw, 80px);
   padding: 65px var(--pad-story);
   color: #153733;
-  background:
-    repeating-linear-gradient(90deg, #5178641a 0 1px, transparent 1px 36px),
-    linear-gradient(162deg, #e9ead4, #c2d8c1);
+  background: #d4e0c9;
 }
 .deck-note h2 {
   margin-block: 13px 12px;
@@ -721,9 +717,7 @@
   padding: clamp(19px, 3vw, 46px);
   gap: clamp(16px, 5vw, 70px);
   z-index: 1;
-  background:
-    repeating-linear-gradient(180deg, transparent 0 30px, #a995702c 31px 32px),
-    linear-gradient(90deg, #fff2d2 48.5%, #d9c09a 50%, #ffefd0 51.5%);
+  background: #fff2d2;
   box-shadow:
     0 5px 0 -1px #e7ca98,
     0 5px 0 #ae9165,
@@ -832,7 +826,7 @@
 .story-next-copy {
   border-top: 3px solid #8d392d;
   padding: clamp(21px, 3.4vw, 52px);
-  background: linear-gradient(112deg, #fbf1db 63%, #f1e4c8e8);
+  background: #fbf1db;
   box-shadow:
     0 2px 4px #432d2550,
     0 14px 45px #432d2533;
@@ -897,9 +891,7 @@
   position: absolute;
   z-index: -1;
   inset: 0;
-  background:
-    repeating-linear-gradient(0deg, transparent 0 35px, #efd1a32b 36px 37px),
-    linear-gradient(115deg, #ad5644, #813d33);
+  background: #9d473c;
   clip-path: inset(0 calc((1 - var(--word, 0)) * 100%) 0 0);
 }
 [data-live] .story-study .story-card {
@@ -1022,21 +1014,6 @@
 .film-city img {
   object-position: 53% 52%;
 }
-.film-water {
-  opacity: calc((1 - var(--art-exit, 0)) * 0.42);
-  background: repeating-linear-gradient(
-    0deg,
-    transparent 0 11px,
-    #d2dfc220 12px 13px,
-    transparent 14px 23px
-  );
-  mask-image: radial-gradient(
-    ellipse 62% 15% at 61% 99%,
-    #000 12%,
-    transparent 94%
-  );
-  transform: translateX(calc(var(--swim, 0) * 2%));
-}
 .story-film .film-portrait {
   z-index: 1;
   inset: 9% 9% 41% auto;
@@ -1121,29 +1098,6 @@
 [data-live] .story-film {
   z-index: auto;
 }
-.story-film .film-lantern-light {
-  opacity: calc(var(--morph, 0) * (1 - var(--art-exit, 0)) * 0.36);
-  background: radial-gradient(
-    ellipse 9% 20% at 52% 61%,
-    #ffd99b72,
-    transparent 83%
-  );
-  mix-blend-mode: screen;
-}
-@media (prefers-reduced-motion: no-preference) {
-  [data-live] .story-stage[data-current="descubre"] .film-lantern-light {
-    animation: lantern-light 5.4s ease-in-out infinite alternate;
-  }
-  @keyframes lantern-light {
-    from {
-      filter: opacity(0.62);
-    }
-    to {
-      filter: opacity(1);
-    }
-  }
-}
-
 @media (min-width: 930px) {
   .story-next {
     justify-items: end;
@@ -1255,7 +1209,6 @@
   .cover-art,
   .story-portal-art {
     bottom: clamp(50px, 10svh, 90px);
-    mask-image: linear-gradient(#000 87%, transparent 100%);
   }
   .film-city img,
   .cover-art img {
@@ -1399,13 +1352,7 @@
     grid-template-columns: 1fr;
     gap: 12px;
     padding: 14px;
-    background:
-      repeating-linear-gradient(
-        180deg,
-        transparent 0 29px,
-        #a995702c 30px 31px
-      ),
-      #fff2d2;
+    background: #fff2d2;
   }
   .review-calendar {
     border-top: 1px solid #c1aa80;
