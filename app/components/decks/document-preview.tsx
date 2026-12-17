@@ -7,7 +7,10 @@ import {
   isUsable,
   type AnalyzedDocument,
 } from "../../../src/domain/document";
-import { normalizePassage, vocabularySentences } from "../../../src/domain/stages";
+import {
+  normalizePassage,
+  vocabularySentences,
+} from "../../../src/domain/stages";
 import { SelectMenu } from "../ui/select-menu";
 import { ArrowUpRight } from "lucide-react";
 
