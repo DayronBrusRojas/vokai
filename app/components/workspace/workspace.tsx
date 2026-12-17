@@ -7,7 +7,7 @@ import type { DeckDetail, StudyCard } from "../../../src/domain/decks";
 import type { ReadingLocation } from "../../../src/domain/reading";
 import { MazoList } from "../decks/mazos";
 import { LearningHome } from "../home/learning-home";
-import { ReadingWorkspace } from "../reader/readings";
+import { ReadingWorkspace } from "../reader/reading-workspace";
 import { SettingsView } from "../settings/settings-view";
 import { ActivityCalendar } from "../study/activity-calendar";
 import { loadStudyOptions } from "../study/maze-options";

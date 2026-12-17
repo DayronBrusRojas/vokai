@@ -1,0 +1,200 @@
+"use client";
+
+import { GRAMMAR_ES } from "../../../../src/domain/learning-labels";
+import type {
+  ReadingLocation,
+  ReadingTerm,
+} from "../../../../src/domain/reading";
+import type { VocabularyActions } from "../vocabulary/use-vocabulary-actions";
+import type { ReaderPanelState } from "./reader-lookup-panel";
+
+type Resolution = NonNullable<ReadingTerm["resolution"]>;
+
+const SOURCE_LABELS: Record<string, string> = {
+  dictionary: "Diccionario Vokai",
+  agent: "Agente IA",
+  context: "IA en contexto",
+};
+const CONTEXT_PREFIX = "Sentido en contexto:";
+
+function SentenceTranslation({ text }: { text: string }) {
+  return (
+    <div className="lookup-sentence">
+      <p className="reader-term-meta">Traducción de la oración</p>
+      <p>{text}</p>
+    </div>
+  );
+}
+
+function SentenceSection({
+  panel,
+  resolution,
+  contextual,
+}: {
+  panel: ReaderPanelState;
+  resolution: Resolution;
+  contextual: boolean;
+}) {
+  if (contextual) return <SentenceTranslation text={resolution.translation} />;
+  if (!resolution.translation.startsWith(CONTEXT_PREFIX)) {
+    return (
+      <details className="lookup-translation">
+        <summary>Traducción de la oración</summary>
+        <p>{resolution.translation}</p>
+      </details>
+    );
+  }
+  return panel.sentence?.translation ? (
+    <SentenceTranslation text={panel.sentence.translation} />
+  ) : null;
+}
+
+function OtherSenses({
+  term,
+  resolution,
+  actions,
+}: {
+  term: ReadingTerm;
+  resolution: Resolution;
+  actions: VocabularyActions;
+}) {
+  const senses = resolution.dictionarySenses ?? [];
+  if (senses.length > 1) {
+    return (
+      <details className="lookup-senses">
+        <summary>Más significados en el diccionario ({senses.length})</summary>
+        <ul className="lookup-sense-list">
+          {senses.map((sense, index) => (
+            <li key={index}>
+              <div>
+                <strong>{sense.meaning}</strong>{" "}
+                <span className="reader-term-meta">
+                  · {GRAMMAR_ES[sense.partOfSpeech]}
+                </span>
+                {sense.gloss && <small lang="en">{sense.gloss}</small>}
+              </div>
+              <button
+                type="button"
+                className="secondary compact"
+                onClick={() =>
+                  void actions.termAction(term, "save", sense.meaning)
+                }
+              >
+                Usar
+              </button>
+            </li>
+          ))}
+        </ul>
+      </details>
+    );
+  }
+  if (!resolution.otherMeanings.length) return null;
+  return (
+    <details className="lookup-senses">
+      <summary>Más significados</summary>
+      <p>{resolution.otherMeanings.join(" · ")}</p>
+    </details>
+  );
+}
+
+/** Meaning, pronunciation and sentence context of the looked-up word. */
+export function LookupTerm({
+  panel,
+  term,
+  resolution,
+  actions,
+  onTranslateSentence,
+  onLookupContext,
+  onLookupExpression,
+}: {
+  panel: ReaderPanelState;
+  term: ReadingTerm;
+  resolution: Resolution;
+  actions: VocabularyActions;
+  onTranslateSentence: (term: ReadingTerm) => void;
+  onLookupContext: (where: ReadingLocation, rect: DOMRect) => void;
+  onLookupExpression: (
+    where: ReadingLocation,
+    form: string,
+    rect: DOMRect,
+  ) => void;
+}) {
+  const contextual =
+    resolution.source === "context" || resolution.source === "agent";
+  const needsSentence =
+    resolution.translation.startsWith(CONTEXT_PREFIX) &&
+    !panel.sentence?.translation;
+  const expression = resolution.expression;
+  return (
+    <>
+      <div className="reader-meaning-row">
+        <p className="reader-meaning">{term.meaning ?? resolution.meaning}</p>
+        {resolution.source && (
+          <span className="vocabulary-badge">
+            {SOURCE_LABELS[resolution.source] ?? "Preparado"}
+          </span>
+        )}
+      </div>
+      <p className="reader-term-meta">
+        {term.ipa ? `/${term.ipa.replaceAll("/", "")}/` : term.form}
+        {" · "}
+        {GRAMMAR_ES[resolution.partOfSpeech]}
+      </p>
+      {resolution.gloss && (
+        <p className="reader-term-gloss" lang="en">
+          {resolution.gloss}
+        </p>
+      )}
+      <SentenceSection
+        panel={panel}
+        resolution={resolution}
+        contextual={contextual}
+      />
+      {panel.sentence?.error && (
+        <p className="alert" role="alert">
+          {panel.sentence.error}
+        </p>
+      )}
+      {!contextual && (
+        <div className="lookup-context-actions">
+          {needsSentence && (
+            <button
+              type="button"
+              className="secondary compact"
+              disabled={panel.sentence?.busy}
+              onClick={() => onTranslateSentence(term)}
+            >
+              {panel.sentence?.busy
+                ? "Traduciendo…"
+                : "Traducir oración completa"}
+            </button>
+          )}
+          <button
+            type="button"
+            className="secondary compact"
+            onClick={() => onLookupContext(panel.where, panel.rect)}
+          >
+            Reinterpretar en la oración
+          </button>
+        </div>
+      )}
+      {expression && (
+        <button
+          type="button"
+          className="secondary compact"
+          onClick={() => {
+            const start = term.offset + term.quote.indexOf(expression);
+            onLookupExpression(
+              { ...panel.where, start, end: start + expression.length },
+              expression,
+              panel.rect,
+            );
+          }}
+        >
+          Consultar expresión «{expression}»
+        </button>
+      )}
+      <OtherSenses term={term} resolution={resolution} actions={actions} />
+    </>
+  );
+}

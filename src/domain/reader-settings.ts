@@ -275,3 +275,12 @@ export function migrateReaderSettings(raw: unknown): ReaderSettings {
 /** Pixels per second for the auto scroll slider (1–10). */
 export const autoScrollPixelsPerSecond = (speed: number) =>
   Math.round(14 + speed * 12);
+
+/** Parses stored reader settings; unreadable data falls back to defaults. */
+export function parseReaderSettings(raw: string | null): ReaderSettings {
+  try {
+    return raw ? migrateReaderSettings(JSON.parse(raw)) : defaultReaderSettings;
+  } catch {
+    return defaultReaderSettings;
+  }
+}

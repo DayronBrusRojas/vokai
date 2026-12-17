@@ -1,7 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { readingMediaUrl, type ReadingNovel } from "../../../../src/domain/reading";
+import {
+  readingMediaUrl,
+  type ReadingNovel,
+} from "../../../../src/domain/reading";
 
 /**
  * Cover image of a novel with the Vokai placeholder as fallback.
