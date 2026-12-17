@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { voiceIdSchema, type VoiceId } from "../../src/domain/decks";
+import { SelectMenu, type SelectMenuOption } from "./ui/select-menu";
 
 const audioDefaults = {
   voice: "af_heart" as VoiceId,
@@ -47,6 +48,12 @@ export interface StudyOptions {
   reviewLimit: number;
   order: "deck" | "new" | "review";
 }
+
+const STUDY_ORDERS: SelectMenuOption<StudyOptions["order"]>[] = [
+  { value: "deck", label: "Orden del mazo" },
+  { value: "new", label: "Nuevas primero" },
+  { value: "review", label: "Repasos primero" },
+];
 
 const defaults: StudyOptions = {
   newLimit: 20,
@@ -126,22 +133,15 @@ export function MazoOptions({
               }
             />
           </label>
-          <label>
-            Orden
-            <select
-              value={options.order}
-              onChange={(event) =>
-                setOptions({
-                  ...options,
-                  order: event.target.value as StudyOptions["order"],
-                })
-              }
-            >
-              <option value="deck">Orden del mazo</option>
-              <option value="new">Nuevas primero</option>
-              <option value="review">Repasos primero</option>
-            </select>
-          </label>
+          <SelectMenu
+            label="Orden"
+            value={options.order}
+            options={STUDY_ORDERS}
+            onChange={(order) => {
+              setSaved(false);
+              setOptions({ ...options, order });
+            }}
+          />
           <button className="secondary">Guardar preferencias</button>
           {saved && (
             <p role="status">Preferencias guardadas en este navegador.</p>

@@ -8,8 +8,16 @@ import {
   type AnalyzedDocument,
 } from "../../src/domain/document";
 import { normalizePassage, vocabularySentences } from "../../src/domain/stages";
+import { SelectMenu } from "./ui/select-menu";
 
 const levels = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
+const LEVEL_OPTIONS = [
+  { value: "", label: "Todos los niveles" },
+  ...levels.map((item) => ({
+    value: item,
+    label: item,
+  })),
+];
 const categories = {
   noun: "Sustantivos",
   verb: "Verbos",
@@ -251,18 +259,12 @@ export function DocumentPreview({
                 )
                 .join(" · ")}
             </p>
-            <label>
-              Filtrar por CEFR estimado
-              <select
-                value={level}
-                onChange={(event) => setLevel(event.target.value)}
-              >
-                <option value="">Todos los niveles</option>
-                {levels.map((item) => (
-                  <option key={item}>{item}</option>
-                ))}
-              </select>
-            </label>
+            <SelectMenu
+              label="Filtrar por CEFR estimado"
+              value={level}
+              options={LEVEL_OPTIONS}
+              onChange={setLevel}
+            />
             <ul className="document-candidates">
               {result.candidates
                 .filter((item) => !level || item.cefr === level)
