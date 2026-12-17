@@ -66,3 +66,27 @@ Las ediciones EPUB verificadas se descargaron de [Project Gutenberg](https://www
 - **Diccionario inglés–español propio en contexto**: la migración `018_english_dictionary.sql` añade `vokai_dictionary_entry` y precarga 62.409 lemas y 82.425 sentidos de FreeDict+WikDict (CC BY-SA 4.0). Al pulsar una palabra en el lector, el motor morfológico + detector de *phrasal verbs* + desambiguador contextual selecciona al instante la categoría gramatical y el sentido más probable en esa oración, adjunta la fonética IPA de CMUdict y permite guardar en **Mi vocabulario** y compilar mazos completos con audio Kokoro incluso sin un agente de IA conectado.
 - **Interfaz de lectura personalizable**: el panel **Lectura** ofrece 5 estilos completos (`Papel`, `Claro`, `Sepia`, `Noche` y `OLED`), 5 tipografías (`Editorial`, `Literaria`, `Moderna`, `Legible` y `Mono`), controles de tamaño (`15–34 px`), atenuación de brillo (`40–100 %`), filtro cálido nocturno (`0–40 %`), interlineado, ancho de columna y alineación.
 - **Audiolibro traducido al español**: el botón **Escuchar (ES)** traduce localmente cada párrafo con `Xenova/opus-mt-en-es` (caché en PostgreSQL mediante la migración `019_spanish_audiobook.sql`) y lo narra con las voces en español de Kokoro (`ef_dora`, `em_alex`, `em_santa`) usando `espeak-ng -v es-419` en producción, con precarga de los siguientes párrafos, velocidad ajustable, subtítulo en español en vivo, controles de pantalla bloqueada (`MediaSession`) y avance automático al siguiente capítulo.
+
+## Portadas, título de la novela e ilustraciones
+
+Al importar una novela web (URL de un capítulo o del índice), Vokai conserva el **título real de la novela**, su **portada** y las **ilustraciones** que aparecen dentro de cada capítulo. Antes, importar un capítulo producía una lectura llamada «Chapter 27».
+
+- **Título.** Se combinan señales de la página: JSON-LD (`Book`/serie), el encabezado del índice, `og:title`, migas de pan y patrones de `<title>` como «Chapter 27 - Novela | Sitio». Se descartan el nombre del sitio y las partes que parecen un capítulo. La señal ganadora se guarda en `metadata.novel.titleSource` (`jsonld`, `toc`, `og`, `breadcrumb`, `title-pattern` o `chapter` si no hubo nada mejor) junto con `pageUrl`. Si la página de un capítulo enlaza su índice, Vokai lo abre para obtener el título y la portada. El `title` de la lectura es el de la novela.
+- **Portada.** Se toma de la página del índice (JSON-LD, `og:image`, `.cover img`…) y se descarga una sola vez. Nunca se enlaza la imagen original.
+- **Ilustraciones.** Cada imagen dentro de la prosa se guarda en `chapter.illustrations` con su posición (`paragraph`: se muestra justo antes de ese párrafo; igual a la cantidad de párrafos significa «al final»), `alt`, `caption`, `sourceUrl` y tamaño. Se admiten atributos de carga diferida (`data-src`, `srcset`). Hay un máximo de 12 por capítulo. Se descartan píxeles de seguimiento, logotipos, iconos, avatares y anuncios por URL, por tamaño declarado y por tamaño real.
+- **Almacenamiento.** Las imágenes usan el almacén de medios por contenido (`<sha256>.jpeg|png|webp`, máximo 2 MB, formato comprobado por sus primeros bytes). Se sirven con `GET /api/readings/[id]/media/[key]`, que solo devuelve la portada o una ilustración de esa lectura a su propietario.
+- **Errores.** Si una imagen falla, la importación continúa y la lectura recibe un aviso en **Datos de la lectura**. Los capítulos que se cargan después (`load`/`next`) extraen también sus ilustraciones.
+- **Subtítulo.** Cuando la página muestra un segundo encabezado como «Epilogue 1» junto a «Chapter 270», se guarda en `chapter.subtitle`.
+
+### Actualizar lecturas anteriores
+
+Para recuperar el título y la portada de una lectura importada antes de este cambio, envía desde la propia aplicación (mismo origen):
+
+```http
+POST /api/readings/{id}/chapters
+Content-Type: application/json
+
+{ "action": "refresh-novel" }
+```
+
+Usa `metadata.series.tocUrl` o el `tocUrl` de un capítulo. Se puede indicar otro con `"tocUrl": "https://…"`. Sin índice conocido, analiza el primer capítulo con URL. La respuesta es `{ title, novel, changed, warnings }`. La acción es idempotente: no sustituye una fuente de título mejor ni una portada existente, y solo cambia el título cuando era automático («Chapter 27», un dominio o el título de un capítulo). No vuelve a descargar las ilustraciones de capítulos ya guardados.

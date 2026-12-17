@@ -14,8 +14,40 @@ export function readingFileFormat(name: string) {
     : undefined;
 }
 
+export type ReadingIllustration = {
+  /** Shown immediately BEFORE paragraphs[paragraph]; paragraphs.length means after the last paragraph. */
+  paragraph: number;
+  /** Media key such as "<sha256>.webp", served by /api/readings/[id]/media/[key]. */
+  assetKey: string;
+  alt: string;
+  caption?: string;
+  sourceUrl: string;
+  width?: number;
+  height?: number;
+};
+export type ReadingNovel = {
+  title: string;
+  /** Evidence: which signal produced the title. */
+  titleSource:
+    "toc" | "jsonld" | "og" | "title-pattern" | "breadcrumb" | "chapter";
+  cover?: {
+    assetKey: string;
+    alt: string;
+    sourceUrl: string;
+    width?: number;
+    height?: number;
+  };
+  description?: string;
+  author?: string;
+  /** Page where the novel data was found (TOC page or chapter page). */
+  pageUrl?: string;
+};
+
 export type ReadingChapter = {
   title: string;
+  /** Extra heading next to the title, e.g. "Epilogue 1" beside "Chapter 270". */
+  subtitle?: string;
+  illustrations?: ReadingIllustration[];
   paragraphs: string[];
   url?: string;
   loaded?: boolean;
@@ -38,6 +70,7 @@ export type ReadingMetadata = {
     tocUrl?: string;
     totalDiscovered?: number;
   };
+  novel?: ReadingNovel;
 };
 
 export type ReadingPosition = {
@@ -297,4 +330,41 @@ export function readingMetadata(
     warnings: [],
     ...fields,
   };
+}
+
+/**
+ * Combines freshly detected novel data with what a reading already stores, so that a
+ * refresh never loses a better title source or an already downloaded cover.
+ */
+export function mergeNovel(
+  existing: ReadingNovel | undefined,
+  detected: ReadingNovel,
+): ReadingNovel {
+  const weaker =
+    existing &&
+    detected.titleSource === "chapter" &&
+    existing.titleSource !== "chapter";
+  const base = weaker ? existing : detected;
+  return {
+    ...base,
+    cover: detected.cover ?? existing?.cover,
+    description: detected.description ?? existing?.description,
+    author: detected.author ?? existing?.author,
+    pageUrl: base.pageUrl ?? detected.pageUrl ?? existing?.pageUrl,
+  } satisfies ReadingNovel;
+}
+
+/** True when a reading title was derived automatically, so a novel title may replace it. */
+export function replaceableTitle(
+  current: string,
+  previousNovelTitle: string | undefined,
+  chapterTitles: string[],
+) {
+  const title = current.trim();
+  return (
+    title === previousNovelTitle ||
+    chapterTitles.some((chapter) => chapter.trim() === title) ||
+    /^(?:chapter|ch\.?|episode|ep\.?|cap[ií]tulo)\s*#?\d+/iu.test(title) ||
+    (!/\s/u.test(title) && title.includes("."))
+  );
 }
