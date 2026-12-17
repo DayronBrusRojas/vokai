@@ -1,4 +1,6 @@
-﻿import { VokaiStory } from "./components/landing/vokai-story";
+import { redirect } from "next/navigation";
+import { currentOwner } from "../src/http/session";
+import { VokaiStory } from "./components/landing/vokai-story";
 import "./story.css";
 
 export default async function Home({
@@ -6,6 +8,7 @@ export default async function Home({
 }: {
   searchParams: Promise<{ edicion?: string }>;
 }) {
+  if (!(await currentOwner())) redirect("/login");
   if (
     process.env.NODE_ENV === "development" &&
     (await searchParams).edicion === "archivo"

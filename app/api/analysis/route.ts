@@ -20,6 +20,8 @@ const input = z.object({
 });
 
 export async function POST(request: Request) {
+  const owner = await currentOwner();
+  if (!owner) return fail("Inicia sesión.", 401);
   if (!sameSiteWrite(request)) return fail("Solicitud externa rechazada.", 403);
   if (process.env.VOKAI_DISABLE_URLS === "1")
     return fail(
@@ -34,7 +36,6 @@ export async function POST(request: Request) {
     return fail("Usa una URL HTTPS sin credenciales ni puerto adicional.");
   url.hash = "";
   try {
-    const owner = (await currentOwner(true))!;
     await pilotLanguageModel(owner);
     const id = await queueAnalysis(
       owner,

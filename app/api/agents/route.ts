@@ -42,9 +42,10 @@ function result(data: unknown) {
 }
 
 export async function GET(request: Request) {
+  const owner = await currentOwner();
+  if (!owner) return fail("Inicia sesión.", 401);
   if (!pilotRequestAllowed(request)) return result({ enabled: false });
   try {
-    const owner = (await currentOwner(true))!;
     const account = await getPilotAccount(owner);
     if (!account) {
       const { rowCount } = await database().query(

@@ -1,0 +1,57 @@
+.page {
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.card {
+  display: grid;
+  gap: 22px;
+  width: min(100%, 410px);
+  background: #fffdf7;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: clamp(24px, 6vw, 40px);
+  box-shadow: 0 16px 42px #4429090a;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--brand);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+.card h1 {
+  margin: 0;
+  font: 600 42px/1.1 var(--font-serif);
+  color: #283d31;
+}
+.card label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.card input,
+.card button {
+  width: 100%;
+  min-height: 48px;
+  font-size: 16px;
+}
+.card input {
+  background: white;
+  border: 1px solid #bcb7aa;
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: var(--ink);
+  font-weight: 400;
+}
+.card input:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.card p {
+  margin: 0;
+}

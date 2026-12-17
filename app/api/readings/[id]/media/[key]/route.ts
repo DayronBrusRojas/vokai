@@ -26,7 +26,7 @@ export async function GET(
       ? new Response(new Uint8Array(media.data), {
           headers: {
             "Content-Type": media.type,
-            "Cache-Control": "private, max-age=86400, immutable",
+            "Cache-Control": "private, no-store",
             "X-Content-Type-Options": "nosniff",
             "Cross-Origin-Resource-Policy": "same-origin",
           },

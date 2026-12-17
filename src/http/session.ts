@@ -1,31 +1,15 @@
-import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
-import { z } from "zod";
+import {
+  sessionName,
+  sessionOwner,
+  trustedWrite,
+} from "../modules/access/server";
 
-export async function currentOwner(create = false) {
-  const personal = z
-    .uuid()
-    .safeParse(process.env.VOKAI_PERSONAL_WORKSPACE_ID?.trim());
-  if (personal.success) return personal.data;
-  const jar = await cookies();
-  const current = z.uuid().safeParse(jar.get("vokai_workspace")?.value);
-  if (current.success) return current.data;
-  if (!create) return;
-  const owner = randomUUID();
-  jar.set("vokai_workspace", owner, {
-    httpOnly: true,
-    sameSite: "strict",
-    secure: process.env.VOKAI_SECURE_COOKIE === "1",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 90,
-  });
-  return owner;
+export async function currentOwner() {
+  return sessionOwner((await cookies()).get(sessionName)?.value);
 }
 
-export function sameSiteWrite(request: Request) {
-  const site = request.headers.get("sec-fetch-site");
-  return site === null || site === "same-origin" || site === "none";
-}
+export const sameSiteWrite = trustedWrite;
 
 export function fail(error: string, status = 400) {
   return Response.json({ error }, { status });

@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { currentOwner } from "../../src/http/session";
 import { Workspace } from "../components/workspace/workspace";
 import "./learning.css";
 import "./product.css";
@@ -8,6 +10,7 @@ export default async function Learn({
 }: {
   searchParams: Promise<{ modo?: string | string[] }>;
 }) {
+  if (!(await currentOwner())) redirect("/login");
   const { modo } = await searchParams;
   return (
     <Workspace

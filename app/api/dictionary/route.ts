@@ -1,3 +1,4 @@
+import { currentOwner } from "../../../src/http/session";
 import { resolveWordInContext } from "../../../src/domain/english-dictionary";
 import { fail, serviceFailure } from "../../../src/http/session";
 import {
@@ -8,6 +9,7 @@ import {
 const store = createPostgresDictionaryStore();
 
 export async function GET(request: Request) {
+  if (!(await currentOwner())) return new Response(null, { status: 401 });
   const url = new URL(request.url);
   const query = (url.searchParams.get("q") ?? "").trim();
   const sentence = (url.searchParams.get("sentence") ?? "").trim();
@@ -22,7 +24,7 @@ export async function GET(request: Request) {
       const entries = await searchDictionaryEntries(query, 15);
       return Response.json(
         { query, entries },
-        { headers: { "Cache-Control": "private, max-age=300" } },
+        { headers: { "Cache-Control": "private, no-store" } },
       );
     }
 
@@ -47,7 +49,7 @@ export async function GET(request: Request) {
           found: false,
           suggestions: await searchDictionaryEntries(query.slice(0, 4), 6),
         },
-        { headers: { "Cache-Control": "private, max-age=60" } },
+        { headers: { "Cache-Control": "private, no-store" } },
       );
     }
 
@@ -57,7 +59,7 @@ export async function GET(request: Request) {
         found: true,
         ...resolved,
       },
-      { headers: { "Cache-Control": "private, max-age=300" } },
+      { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (error) {
     return serviceFailure(error);

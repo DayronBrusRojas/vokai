@@ -212,6 +212,16 @@ export function SettingsView({ library }: { library: DeckSummary[] }) {
       </section>
       <ContextEngineSettings />
       <AgentManager library={library} />
+      <form method="post" action="/api/session">
+        <button
+          type="submit"
+          className="secondary"
+          name="action"
+          value="logout"
+        >
+          Cerrar sesión
+        </button>
+      </form>
     </div>
   );
 }

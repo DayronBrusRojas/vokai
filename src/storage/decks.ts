@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import { Pool } from "pg";
+import { database } from "./database.ts";
+export { database };
 import {
   cardSchema,
   imageSchema,
@@ -24,16 +25,6 @@ import {
   type VisualResolution,
 } from "../domain/decks.ts";
 import { nextReview } from "../domain/review.ts";
-
-export function database() {
-  if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");
-  const context = globalThis as typeof globalThis & { vokaiPool?: Pool };
-  return (context.vokaiPool ??= new Pool({
-    connectionString: process.env.DATABASE_URL,
-    max: 5,
-    connectionTimeoutMillis: 5000,
-  }));
-}
 
 export function isTransientDeckStorageError(error: unknown) {
   if (!(error instanceof Error)) return false;

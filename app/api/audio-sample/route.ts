@@ -33,7 +33,7 @@ export async function GET(request: Request) {
     return new Response(new Uint8Array(media.data), {
       headers: {
         "Content-Type": media.type,
-        "Cache-Control": "private, max-age=604800",
+        "Cache-Control": "private, no-store",
       },
     });
   } catch {

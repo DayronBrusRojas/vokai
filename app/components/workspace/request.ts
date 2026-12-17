@@ -16,6 +16,7 @@ export async function request<T>(
         }
       : {}),
   });
+  if (response.status === 401) window.location.replace("/login");
   const data = await response.json();
   if (!response.ok) {
     throw new Error(data.error || "La solicitud no se pudo completar.");

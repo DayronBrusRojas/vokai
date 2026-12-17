@@ -449,7 +449,7 @@ export async function GET(request: Request, { params }: Context) {
       ? new Response(new Uint8Array(media.data), {
           headers: {
             "Content-Type": media.type,
-            "Cache-Control": "private, max-age=3600",
+            "Cache-Control": "private, no-store",
           },
         })
       : fail("Audio no disponible.", 404);

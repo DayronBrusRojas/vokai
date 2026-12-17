@@ -1,3 +1,4 @@
+import { currentOwner } from "../../../../src/http/session";
 import { readFile } from "node:fs/promises";
 import {
   editorialCoverPath,
@@ -9,6 +10,7 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ cover: string }> },
 ) {
+  if (!(await currentOwner())) return new Response(null, { status: 401 });
   const { cover } = await params;
   const world = worlds.find(({ id }) => id === cover);
 

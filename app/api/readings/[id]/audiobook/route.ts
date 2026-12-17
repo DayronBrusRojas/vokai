@@ -162,7 +162,7 @@ export async function GET(request: Request, { params }: Context) {
     return new Response(new Uint8Array(media.data), {
       headers: {
         "Content-Type": media.type,
-        "Cache-Control": "private, max-age=86400",
+        "Cache-Control": "private, no-store",
       },
     });
   } catch (error) {

@@ -20,14 +20,18 @@ import { maxReadingFileBytes } from "../../../src/domain/reading";
 import { importReadingFile } from "../../../src/workflow/reading-files";
 
 export async function GET() {
+  const owner = await currentOwner();
+  if (!owner) return fail("Inicia sesión.", 401);
   try {
-    return Response.json(await listDecks((await currentOwner(true))!));
+    return Response.json(await listDecks(owner));
   } catch (error) {
     return serviceFailure(error);
   }
 }
 
 export async function POST(request: Request) {
+  const owner = await currentOwner();
+  if (!owner) return fail("Inicia sesión.", 401);
   if (!sameSiteWrite(request)) return fail("Solicitud externa rechazada.", 403);
   let body;
   if (request.headers.get("content-type")?.startsWith("multipart/form-data")) {
@@ -47,7 +51,7 @@ export async function POST(request: Request) {
       const metadata = JSON.parse(options);
       if (!metadata || typeof metadata !== "object" || Array.isArray(metadata))
         return fail("Revisa las preferencias del mazo.");
-      const owner = (await currentOwner(true))!;
+
       await pilotLanguageModel(owner);
       const chapter = await importReadingFile(
         file.name,
@@ -82,11 +86,7 @@ export async function POST(request: Request) {
       const { requestId, title } = empty.data;
       return Response.json(
         {
-          id: await createEmptyDeck(
-            (await currentOwner(true))!,
-            requestId,
-            title,
-          ),
+          id: await createEmptyDeck(owner, requestId, title),
         },
         { status: 201 },
       );
@@ -103,7 +103,7 @@ export async function POST(request: Request) {
       .nullable()
       .safeParse(body?.targetDeckId ?? null);
     if (!target.success) return fail("Selecciona un mazo de destino válido.");
-    const owner = (await currentOwner(true))!;
+
     const data = parsed.data;
     await pilotLanguageModel(owner);
     if (data.source.kind === "url") {

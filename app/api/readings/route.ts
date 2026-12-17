@@ -40,8 +40,10 @@ const source = z.union([
 ]);
 
 export async function GET() {
+  const owner = await currentOwner();
+  if (!owner) return fail("Inicia sesión.", 401);
   try {
-    return Response.json(await listReadings((await currentOwner(true))!), {
+    return Response.json(await listReadings(owner), {
       headers: { "Cache-Control": "private, no-store" },
     });
   } catch (error) {
@@ -50,12 +52,14 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const owner = await currentOwner();
+  if (!owner) return fail("Inicia sesión.", 401);
   const importStartedAt = new Date();
   if (!sameSiteWrite(request)) return fail("Solicitud externa rechazada.", 403);
   const length = Number(request.headers.get("content-length"));
   if (length > maxReadingFileBytes + 20_000)
     return fail("El archivo supera los 8 MB.", 413);
-  const owner = (await currentOwner(true))!;
+
   try {
     if (
       request.headers.get("content-type")?.startsWith("multipart/form-data")
