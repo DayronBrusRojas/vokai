@@ -9,6 +9,8 @@ import type {
 } from "../../../../src/domain/reading";
 import type { ReaderSelection } from "../selection/use-reader-selection";
 import type { PassageRange } from "../selection/reader-selection";
+import type { SelectionMeaning } from "../../../../src/modules/selection-meaning/policy";
+import { PassageMeaning } from "./passage-meaning";
 import type { VocabularyActions } from "../vocabulary/use-vocabulary-actions";
 import { LookupTerm } from "./lookup-term";
 import type { LookupDestination } from "./lookup-term-actions";
@@ -24,7 +26,11 @@ export type ReaderPanelState = {
   busy: boolean;
   sentenceTranslation?: string | null;
   specific?: boolean;
-  passage?: { range: PassageRange; translation?: string };
+  passage?: {
+    range: PassageRange;
+    translation?: string;
+    meaning?: SelectionMeaning;
+  };
   sentence?: { busy: boolean; translation?: string; error?: string };
 };
 
@@ -131,14 +137,24 @@ export function ReaderLookupPanel({
           </button>
         </>
       )}
-      {panel.passage && (
-        <div className="lookup-passage">
-          {panel.passage.translation && (
-            <p className="lookup-passage-translation">
-              {panel.passage.translation}
-            </p>
-          )}
-        </div>
+      {panel.passage?.translation && (
+        <PassageMeaning
+          translation={panel.passage.translation}
+          meaning={panel.passage.meaning}
+          onStudy={
+            panel.passage.range.paragraph ===
+              panel.passage.range.endParagraph &&
+            panel.form.trim().split(/s+/).length <= selection.maxExpressionWords
+              ? () =>
+                  selection.lookupSelection({
+                    range: panel.passage!.range,
+                    text: panel.form,
+                    rect: panel.rect,
+                    words: 0,
+                  })
+              : undefined
+          }
+        />
       )}
       {panel.sentenceTranslation !== undefined && (
         <>

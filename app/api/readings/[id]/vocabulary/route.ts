@@ -21,7 +21,6 @@ import {
 import {
   claimReadingLookup,
   finishReadingLookup,
-  getReadingChaptersMeta,
   lookupForAudio,
   prepareReadingDeck,
   setLookupSentenceTranslation,
@@ -35,6 +34,7 @@ import {
 import { resolveReadingTerm } from "../../../../../src/workflow/reading-lookup";
 import { readMedia } from "../../../../../src/storage/media";
 import { mediaResponse } from "../../../../../src/http/media-response";
+import { translatePassage } from "../../../../../src/modules/selection-meaning/server";
 import {
   readPreparedSentence,
   recordReaderCacheEvent,
@@ -62,6 +62,7 @@ const action = z.discriminatedUnion("action", [
     start: z.number().int().min(0),
     endParagraph: z.number().int().min(0),
     end: z.number().int().min(0),
+    engine: z.enum(["auto", "agent", "local"]).optional(),
   }),
   z.object({
     action: z.enum(["save", "known", "remove"]),
@@ -96,36 +97,15 @@ export async function POST(request: Request, { params }: Context) {
   const body = parsed.data;
   try {
     if (body.action === "translate") {
-      if (
-        body.endParagraph < body.paragraph ||
-        body.endParagraph - body.paragraph > 6
-      )
-        return fail("Selecciona un fragmento más corto para traducirlo.");
-      const reading = await getReadingChaptersMeta(owner, id);
-      const paragraphs = reading?.chapters[body.chapter]?.paragraphs;
-      if (!paragraphs?.[body.endParagraph])
-        return fail("Fragmento no encontrado.", 404);
-      const text = paragraphs
-        .slice(body.paragraph, body.endParagraph + 1)
-        .map((paragraph, index, all) =>
-          paragraph.slice(
-            index === 0 ? body.start : 0,
-            index === all.length - 1 ? body.end : undefined,
-          ),
-        )
-        .join("\n")
-        .trim();
-      if (!text) return fail("Selecciona un fragmento de la lectura.");
-      if (text.length > 1500)
-        return fail("Selecciona un fragmento más corto para traducirlo.");
-      const translation = await cachedTranslation(
-        translateEnglishToSpanish,
-        text,
+      const outcome = await translatePassage(
+        owner,
+        id,
+        body,
         AbortSignal.any([request.signal, AbortSignal.timeout(60_000)]),
       );
-      return translation
-        ? Response.json({ text, translation, engine: "local" })
-        : fail("No se pudo traducir este fragmento. Puedes reintentar.", 503);
+      return outcome.ok
+        ? Response.json(outcome.value)
+        : fail(outcome.error, outcome.status);
     }
     if (body.action === "lookup-metric") {
       await database().query(

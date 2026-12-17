@@ -247,3 +247,35 @@
   :is(.lookup-expression, .reader-meaning) {
   color: var(--ink);
 }
+
+.reader .reader-lookup .lookup-passage[data-fragment] {
+  display: grid;
+  gap: 0.45rem;
+}
+.reader .reader-lookup .lookup-fragment-source {
+  margin: 0;
+  font: 500 0.92rem var(--font-sans);
+  color: var(--muted);
+}
+.reader .reader-lookup .lookup-fragment-sentence {
+  margin: 0.2rem 0 0;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--line);
+  font-family: var(--reader-font-family, var(--font-serif)), Georgia, serif;
+  font-size: 1rem;
+  line-height: 1.55;
+  color: var(--soft-ink);
+}
+.reader .reader-lookup .lookup-fragment-sentence mark {
+  padding: 0 0.08em;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--brand) 16%, transparent);
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--brand);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.reader .reader-lookup .lookup-passage[data-fragment] > button {
+  justify-self: start;
+}

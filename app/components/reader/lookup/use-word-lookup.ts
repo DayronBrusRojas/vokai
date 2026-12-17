@@ -17,6 +17,7 @@ import {
 import { readContextEngine } from "./context-engine";
 import type { ReaderPanelState } from "./reader-lookup-panel";
 import type { SelectionChip } from "../selection/reader-selection";
+import type { SelectionMeaning } from "../../../../src/modules/selection-meaning/policy";
 import type { LookupPanel } from "./use-lookup-panel";
 
 const LOOKUP_ATTEMPTS = 30;
@@ -145,9 +146,9 @@ export function useWordLookup({
     };
     setPanel({ ...base, busy: true, passage: { range } });
     try {
-      const data = await api<{ text: string; translation: string }>(
+      const data = await api<SelectionMeaning>(
         vocabulary,
-        { action: "translate", chapter, ...range },
+        { action: "translate", chapter, ...range, engine: readContextEngine() },
         "POST",
         signal,
       );
@@ -156,7 +157,7 @@ export function useWordLookup({
           ...base,
           form: data.text,
           busy: false,
-          passage: { range, translation: data.translation },
+          passage: { range, meaning: data, translation: data.translation },
         });
       }
     } catch (failure) {
