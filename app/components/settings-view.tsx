@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { DeckSummary, VoiceId } from "../../src/domain/decks";
 import { AgentManager } from "./agent-manager";
 import { ContextEngineSettings } from "./context-engine-settings";
-import { PauseIcon, PlayIcon } from "./icons";
+import { Pause, Play } from "lucide-react";
 import { LearningSwitch, Segmented } from "./learning-controls";
 import { loadAudioSettings, saveAudioSettings } from "./maze-options";
 
@@ -125,9 +125,9 @@ export function SettingsView({ library }: { library: DeckSummary[] }) {
                 onClick={() => void play(voice.id)}
               >
                 {sample?.voice === voice.id ? (
-                  <PauseIcon size={14} />
+                  <Pause size={14} fill="currentColor" />
                 ) : (
-                  <PlayIcon size={14} />
+                  <Play size={14} fill="currentColor" />
                 )}
                 <span>
                   {sample?.voice === voice.id

@@ -7,9 +7,19 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type ReactNode,
   type RefObject,
 } from "react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Headphones,
+  House,
+  List,
+  RotateCcw,
+  Search,
+  Type,
+  X,
+} from "lucide-react";
 import {
   autoScrollPixelsPerSecond,
   lineHeightPixels,
@@ -63,76 +73,7 @@ const FONT_OPTIONS: SelectMenuOption<ReaderFontFamily>[] = READER_FONTS.map(
   }),
 );
 
-/* ---------- icons ---------- */
-
-type IconProps = { children: ReactNode };
-function Icon({ children }: IconProps) {
-  return (
-    <svg
-      width="22"
-      height="22"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      {children}
-    </svg>
-  );
-}
-const ChevronLeft = () => (
-  <Icon>
-    <path d="m15 5-7 7 7 7" />
-  </Icon>
-);
-const ChevronRight = () => (
-  <Icon>
-    <path d="m9 5 7 7-7 7" />
-  </Icon>
-);
-const HomeIcon = () => (
-  <Icon>
-    <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1v-8.5Z" />
-  </Icon>
-);
-const HeadphonesIcon = () => (
-  <Icon>
-    <path d="M4 15v-3a8 8 0 0 1 16 0v3" />
-    <path d="M4 15.5A1.5 1.5 0 0 1 5.5 14H7v6H5.5A1.5 1.5 0 0 1 4 18.5v-3Zm16 0a1.5 1.5 0 0 0-1.5-1.5H17v6h1.5a1.5 1.5 0 0 0 1.5-1.5v-3Z" />
-  </Icon>
-);
-const ListIcon = () => (
-  <Icon>
-    <path d="M9 6h11M9 12h11M9 18h11" />
-    <path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" strokeWidth="2.6" />
-  </Icon>
-);
-const TextIcon = () => (
-  <Icon>
-    <path d="M5 6V4.5h14V6M12 4.5V20m-3 0h6" />
-  </Icon>
-);
-const CloseIcon = () => (
-  <Icon>
-    <path d="m6 6 12 12M18 6 6 18" />
-  </Icon>
-);
-const SearchIcon = () => (
-  <Icon>
-    <circle cx="11" cy="11" r="6.5" />
-    <path d="m16 16 4 4" />
-  </Icon>
-);
-const ResetIcon = () => (
-  <Icon>
-    <path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5" />
-    <path d="M4 4v4.5h4.5" />
-  </Icon>
-);
+const ICON = { size: 22, strokeWidth: 1.8 } as const;
 
 /* ---------- hooks ---------- */
 
@@ -377,7 +318,7 @@ export function ReaderBottomBar({
             disabled={!canPrev || nextBusy}
             onClick={onPrev}
           >
-            <ChevronLeft />
+            <ChevronLeft {...ICON} />
           </button>
           <button
             type="button"
@@ -386,7 +327,7 @@ export function ReaderBottomBar({
             title="Volver a Lecturas"
             onClick={onHome}
           >
-            <HomeIcon />
+            <House {...ICON} />
           </button>
           <p className="reader-bar-title">
             <small>{novelTitle}</small>
@@ -402,7 +343,7 @@ export function ReaderBottomBar({
             aria-pressed={audioOpen}
             onClick={onAudio}
           >
-            <HeadphonesIcon />
+            <Headphones {...ICON} />
           </button>
           <button
             type="button"
@@ -413,7 +354,7 @@ export function ReaderBottomBar({
             aria-expanded={drawerOpen}
             onClick={onChapters}
           >
-            <ListIcon />
+            <List {...ICON} />
           </button>
           <button
             type="button"
@@ -425,7 +366,7 @@ export function ReaderBottomBar({
             aria-expanded={settingsOpen}
             onClick={onSettings}
           >
-            <TextIcon />
+            <Type {...ICON} />
           </button>
           <button
             type="button"
@@ -436,7 +377,7 @@ export function ReaderBottomBar({
             disabled={!canNext || nextBusy}
             onClick={onNext}
           >
-            <ChevronRight />
+            <ChevronRight {...ICON} />
           </button>
         </div>
       </div>
@@ -531,11 +472,11 @@ export function ChaptersDrawer({
             aria-label="Cerrar capítulos"
             onClick={onClose}
           >
-            <CloseIcon />
+            <X {...ICON} />
           </button>
         </header>
         <label className="reader-drawer-search">
-          <SearchIcon />
+          <Search {...ICON} />
           <span className="visually-hidden">Buscar capítulos</span>
           <input
             ref={search}
@@ -771,7 +712,7 @@ export function ReaderSettingsPopover({
         <header className="reader-settings-head">
           <h2 id={title}>Ajustes de lectura</h2>
           <button type="button" className="reader-reset" onClick={onReset}>
-            <ResetIcon />
+            <RotateCcw {...ICON} />
             Restablecer
           </button>
         </header>

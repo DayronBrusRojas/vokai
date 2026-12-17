@@ -4,13 +4,7 @@ import { useState, type ChangeEvent, type FormEvent } from "react";
 import type { ImageAsset } from "../../src/domain/contracts";
 import type { DeckDetail, StudyCard, VoiceId } from "../../src/domain/decks";
 import { AudioControl } from "./audio-player";
-import {
-  CheckIcon,
-  ImageIcon,
-  RefreshIcon,
-  SearchIcon,
-  TrashIcon,
-} from "./icons";
+import { Check, ImagePlus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { SelectMenu, type SelectMenuOption } from "./ui/select-menu";
 
 const DIFFICULTIES: SelectMenuOption<"low" | "medium" | "high">[] = [
@@ -475,7 +469,7 @@ export function CardEditor({
       )}
       {notice && (
         <p className="notice" role="status">
-          <CheckIcon size={14} /> {notice}
+          <Check size={14} /> {notice}
         </p>
       )}
 
@@ -584,7 +578,7 @@ export function CardEditor({
               disabled={Boolean(busyAction)}
               onClick={() => void regenerateField("meaning")}
             >
-              <RefreshIcon />
+              <RefreshCw size={16} />
               <span>
                 {busyAction === "regen-meaning"
                   ? "Regenerando…"
@@ -597,7 +591,7 @@ export function CardEditor({
               disabled={Boolean(busyAction)}
               onClick={() => void regenerateField("translation")}
             >
-              <RefreshIcon />
+              <RefreshCw size={16} />
               <span>
                 {busyAction === "regen-translation"
                   ? "Traduciendo…"
@@ -681,7 +675,7 @@ export function CardEditor({
               disabled={Boolean(busyAction)}
               onClick={() => void regenerateField("example")}
             >
-              <RefreshIcon />
+              <RefreshCw size={16} />
               <span>
                 {busyAction === "regen-example"
                   ? "Generando…"
@@ -799,7 +793,7 @@ export function CardEditor({
                 disabled={Boolean(busyAction)}
                 onClick={() => void regenerateField("phonetics")}
               >
-                <RefreshIcon />
+                <RefreshCw size={16} />
                 <span>
                   {busyAction === "regen-phonetics"
                     ? "Calculando…"
@@ -842,7 +836,7 @@ export function CardEditor({
                   disabled={Boolean(busyAction)}
                   onClick={() => void regenAudio(["word"])}
                 >
-                  <RefreshIcon />
+                  <RefreshCw size={16} />
                   <span>
                     {busyAction === "audio-word" ? "Generando…" : "Regenerar"}
                   </span>
@@ -863,7 +857,7 @@ export function CardEditor({
                   disabled={Boolean(busyAction)}
                   onClick={() => void regenAudio(["source"])}
                 >
-                  <RefreshIcon />
+                  <RefreshCw size={16} />
                   <span>
                     {busyAction === "audio-source" ? "Generando…" : "Regenerar"}
                   </span>
@@ -884,7 +878,7 @@ export function CardEditor({
                   disabled={Boolean(busyAction)}
                   onClick={() => void regenAudio(["example"])}
                 >
-                  <RefreshIcon />
+                  <RefreshCw size={16} />
                   <span>
                     {busyAction === "audio-example"
                       ? "Generando…"
@@ -899,7 +893,7 @@ export function CardEditor({
               disabled={Boolean(busyAction)}
               onClick={() => void regenAudio(["word", "source", "example"])}
             >
-              <RefreshIcon />
+              <RefreshCw size={16} />
               <span>
                 {busyAction === "audio-word-source-example"
                   ? "Regenerando los 3 audios…"
@@ -1020,7 +1014,7 @@ export function CardEditor({
                     disabled={Boolean(busyAction)}
                     onClick={() => void removeImage()}
                   >
-                    <TrashIcon />
+                    <Trash2 size={16} />
                     <span>Quitar imagen</span>
                   </button>
                 </div>
@@ -1057,7 +1051,7 @@ export function CardEditor({
               disabled={Boolean(busyAction) || !imageQuery.trim()}
               onClick={() => void runImageSearch()}
             >
-              <SearchIcon />
+              <Search size={16} />
               <span>
                 {busyAction === "search-images" ? "Buscando…" : "Buscar"}
               </span>
@@ -1068,13 +1062,13 @@ export function CardEditor({
               disabled={Boolean(busyAction)}
               onClick={() => void regenerateImage()}
             >
-              <RefreshIcon />
+              <RefreshCw size={16} />
               <span>
                 {busyAction === "regen-image" ? "Buscando…" : "Auto-elegir"}
               </span>
             </button>
             <label className="secondary upload-label icon-btn">
-              <ImageIcon />
+              <ImagePlus size={16} />
               <span>
                 {busyAction === "upload-image" ? "Subiendo…" : "Subir imagen"}
               </span>

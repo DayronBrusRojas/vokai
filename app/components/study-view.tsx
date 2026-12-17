@@ -6,7 +6,7 @@ import { targetOffset } from "../../src/domain/study-evidence";
 import { nextReview } from "../../src/domain/review";
 import { GRAMMAR_ES } from "../../src/domain/learning-labels";
 import { AudioControl } from "./audio-player";
-import { ArrowLeftIcon, SlidersIcon } from "./icons";
+import { ArrowLeft, SlidersHorizontal } from "lucide-react";
 import { loadAudioSettings } from "./maze-options";
 import { LearningSwitch, Segmented } from "./learning-controls";
 import { playStudyAudio } from "./study-audio";
@@ -599,7 +599,7 @@ export function StudyView({
       </p>
       <div className="study-topbar">
         <button type="button" className="back icon-btn" onClick={onBack}>
-          <ArrowLeftIcon size={15} />
+          <ArrowLeft size={15} />
           <span>
             {deck.title}
             {practice ? " · Práctica" : ""}
@@ -611,7 +611,7 @@ export function StudyView({
           aria-expanded={showPrefs}
           onClick={() => setShowPrefs(!showPrefs)}
         >
-          <SlidersIcon size={15} />
+          <SlidersHorizontal size={15} />
           <span>Preferencias</span>
         </button>
       </div>

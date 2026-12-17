@@ -1,13 +1,14 @@
 "use client";
 
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
+  Pause,
+  Play,
+  SkipBack,
+  SkipForward,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import {
   AUDIOBOOK_MAX_SPEED,
   AUDIOBOOK_MIN_SPEED,
@@ -38,24 +39,7 @@ export type ReaderAudioPlayerProps = {
   onClose: () => void;
 };
 
-function Icon({ children }: { children: ReactNode }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="20"
-      height="20"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      {children}
-    </svg>
-  );
-}
+const ICON = { size: 20, strokeWidth: 2 } as const;
 
 const INTERACTIVE = "button, select, input, textarea, a";
 
@@ -251,10 +235,7 @@ export function ReaderAudioPlayer({
             disabled={paragraph <= 0}
             onClick={onPrevious}
           >
-            <Icon>
-              <path d="M19 20 9 12l10-8z" fill="currentColor" />
-              <path d="M5 4v16" />
-            </Icon>
+            <SkipBack {...ICON} fill="currentColor" />
           </button>
           <button
             type="button"
@@ -268,13 +249,9 @@ export function ReaderAudioPlayer({
             {loading ? (
               <span className="reader-player-spinner" aria-hidden="true" />
             ) : playing ? (
-              <Icon>
-                <path d="M8 5v14M16 5v14" strokeWidth="3" />
-              </Icon>
+              <Pause {...ICON} fill="currentColor" />
             ) : (
-              <Icon>
-                <path d="M7 4.5v15l12-7.5z" fill="currentColor" />
-              </Icon>
+              <Play {...ICON} fill="currentColor" />
             )}
           </button>
           <button
@@ -284,10 +261,7 @@ export function ReaderAudioPlayer({
             disabled={paragraph >= paragraphCount - 1}
             onClick={onNext}
           >
-            <Icon>
-              <path d="m5 4 10 8-10 8z" fill="currentColor" />
-              <path d="M19 4v16" />
-            </Icon>
+            <SkipForward {...ICON} fill="currentColor" />
           </button>
         </div>
 
@@ -306,11 +280,7 @@ export function ReaderAudioPlayer({
           aria-controls={open ? popoverId : undefined}
           onClick={() => setOpen((value) => !value)}
         >
-          <Icon>
-            <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
-            <circle cx="16" cy="7" r="2" />
-            <circle cx="8" cy="17" r="2" />
-          </Icon>
+          <SlidersHorizontal {...ICON} />
         </button>
         <button
           type="button"
@@ -318,9 +288,7 @@ export function ReaderAudioPlayer({
           aria-label="Cerrar reproductor"
           onClick={onClose}
         >
-          <Icon>
-            <path d="M6 6l12 12M18 6 6 18" />
-          </Icon>
+          <X {...ICON} />
         </button>
       </div>
     </section>

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { StudyCard } from "../../src/domain/decks";
-import { PauseIcon, PlayIcon, VolumeIcon } from "./icons";
+import { Pause, Play, Volume2 } from "lucide-react";
 
 type AudioClip = NonNullable<StudyCard["audio"]>[number];
 
@@ -159,7 +159,7 @@ function AudioControlInner({
           }}
           aria-label={`Reproducir ${label} con voz del dispositivo`}
         >
-          <VolumeIcon size={15} weight="semibold" />
+          <Volume2 size={15} />
           {study === "label" && <span>Escuchar</span>}
           {!study && <span>Voz del dispositivo · {label}</span>}
           {!study && shortcut && <kbd className="kbd">{shortcut}</kbd>}
@@ -213,7 +213,11 @@ function AudioControlInner({
         aria-label={`${playing ? "Pausar" : "Escuchar"} ${label}`}
       >
         <span className="audio-icon">
-          {playing ? <PauseIcon size={14} /> : <PlayIcon size={14} />}
+          {playing ? (
+            <Pause size={14} fill="currentColor" />
+          ) : (
+            <Play size={14} fill="currentColor" />
+          )}
         </span>
         {study === "label" && <span>{playing ? "Pausar" : "Escuchar"}</span>}
         {!study && (

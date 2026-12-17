@@ -40,13 +40,7 @@ import {
   MazoOptions,
 } from "./components/maze-options";
 import type { ActivityReport } from "../src/domain/activity";
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  CheckIcon,
-  RefreshIcon,
-  TrashIcon,
-} from "./components/icons";
+import { ArrowLeft, ArrowRight, Check, RefreshCw, Trash2 } from "lucide-react";
 import { SettingsView } from "./components/settings-view";
 import { SelectMenu } from "./components/ui/select-menu";
 import { StudyView } from "./components/study-view";
@@ -143,7 +137,7 @@ function AnalysisProgress({
             aria-current={index === active ? "step" : undefined}
           >
             <span className="step-dot" aria-hidden="true">
-              {index < active ? <CheckIcon size={12} weight="bold" /> : "·"}
+              {index < active ? <Check size={12} strokeWidth={2.5} /> : "·"}
             </span>
             <span>{label}</span>
           </li>
@@ -799,7 +793,7 @@ export function Workspace({
               className="back icon-btn"
               onClick={() => navigate("library")}
             >
-              <ArrowLeftIcon size={15} />
+              <ArrowLeft size={15} />
               <span>Volver a mis mazos</span>
             </button>
             {error && (
@@ -1126,7 +1120,7 @@ function CreateForm({
   return (
     <>
       <button type="button" className="back icon-btn" onClick={onBack}>
-        <ArrowLeftIcon size={15} />
+        <ArrowLeft size={15} />
         <span>Mazos</span>
       </button>
       <section className="heading creation-heading">
@@ -1438,7 +1432,7 @@ function CreateForm({
 
             <button type="submit" className="primary icon-btn" disabled={busy}>
               <span>{busy ? "Preparando…" : "Crear mi mazo"}</span>
-              <ArrowRightIcon size={16} weight="bold" />
+              <ArrowRight size={16} strokeWidth={2.5} />
             </button>
           </>
         )}
@@ -1531,7 +1525,7 @@ function GenerationView({
                 disabled={busy}
                 onClick={onRetry}
               >
-                <RefreshIcon />
+                <RefreshCw size={16} />
                 <span>{busy ? "Reanudando…" : "Reanudar"}</span>
               </button>
               <button type="button" className="secondary" onClick={onCreateNew}>
@@ -2043,7 +2037,7 @@ function DeckView({
                   title="Eliminar tarjeta"
                   onClick={() => setConfirmDeleteId(card.id)}
                 >
-                  <TrashIcon size={15} />
+                  <Trash2 size={15} />
                 </button>
               )}
             </div>
