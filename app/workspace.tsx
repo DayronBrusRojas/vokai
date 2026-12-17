@@ -26,7 +26,7 @@ import { CardEditor } from "./components/decks/card-editor";
 import { ActivityCalendar } from "./components/study/activity-calendar";
 import { maxPastedCharacters } from "../src/domain/contracts";
 import { DocumentPreview } from "./components/decks/document-preview";
-import { DeckGenerationDetails } from "./components/generation-usage";
+import { DeckGenerationDetails } from "./components/agents/generation-usage";
 import {
   analysisStages,
   candidateKey,

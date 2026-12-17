@@ -6,12 +6,12 @@ import type {
   PilotAccount,
   PilotAttempt,
   PilotQuota,
-} from "../../src/agents/pilot";
-import type { DeckSummary } from "../../src/domain/decks";
+} from "../../../src/agents/pilot";
+import type { DeckSummary } from "../../../src/domain/decks";
 import { AgentUsageHistory } from "./generation-usage";
-import { SelectMenu, type SelectMenuOption } from "./ui/select-menu";
+import { SelectMenu, type SelectMenuOption } from "../ui/select-menu";
 import { ArrowUpRight } from "lucide-react";
-import { formatDateTime } from "./ui/format-date";
+import { formatDateTime } from "../ui/format-date";
 
 const REASONING_MODES: SelectMenuOption<PilotAccount["reasoning_mode"]>[] = [
   { value: "fast", label: "Rápido" },

@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { ExecutionReport } from "../../src/domain/agent-usage";
-import type { DeckSummary } from "../../src/domain/decks";
-import { DeckSelect } from "./decks/deck-select";
-import { SelectMenu } from "./ui/select-menu";
-import { formatDay } from "./ui/format-date";
+import type { ExecutionReport } from "../../../src/domain/agent-usage";
+import type { DeckSummary } from "../../../src/domain/decks";
+import { DeckSelect } from "../decks/deck-select";
+import { SelectMenu } from "../ui/select-menu";
+import { formatDay } from "../ui/format-date";
 
 const PERIODS = [
   { value: "1", label: "Hoy" },
