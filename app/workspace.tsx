@@ -49,7 +49,7 @@ import {
   RefreshCw,
   Trash2,
 } from "lucide-react";
-import { SettingsView } from "./components/settings-view";
+import { SettingsView } from "./components/settings/settings-view";
 import { SelectMenu } from "./components/ui/select-menu";
 import { StudyView } from "./components/study/study-view";
 import { ReadingStatistics, ReadingWorkspace } from "./components/reader/readings";

@@ -1,12 +1,12 @@
 ﻿"use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { DeckSummary, VoiceId } from "../../src/domain/decks";
-import { AgentManager } from "./agents/agent-manager";
+import type { DeckSummary, VoiceId } from "../../../src/domain/decks";
+import { AgentManager } from "../agents/agent-manager";
 import { ContextEngineSettings } from "./context-engine-settings";
 import { Pause, Play } from "lucide-react";
-import { LearningSwitch, Segmented } from "./ui/learning-controls";
-import { loadAudioSettings, saveAudioSettings } from "./study/maze-options";
+import { LearningSwitch, Segmented } from "../ui/learning-controls";
+import { loadAudioSettings, saveAudioSettings } from "../study/maze-options";
 
 const voices = [
   { id: "af_heart", name: "Heart", accent: "Estadounidense", initials: "US" },
