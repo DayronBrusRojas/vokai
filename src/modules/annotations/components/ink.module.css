@@ -1,0 +1,73 @@
+.ink,
+.pin {
+  --mark: #d48a0b;
+  --wash: #ffce45;
+}
+:is(.ink, .pin)[data-color="rose"] {
+  --mark: #ce505e;
+  --wash: #fb8da2;
+}
+:is(.ink, .pin)[data-color="sage"] {
+  --mark: #438660;
+  --wash: #88ce92;
+}
+:is(.ink, .pin)[data-color="blue"] {
+  --mark: #4072b9;
+  --wash: #85bafb;
+}
+.ink[data-mark="highlight"],
+.ink[data-mark="note"] {
+  background-color: color-mix(in srgb, var(--wash) 46%, transparent);
+  border-radius: 0.07em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.ink[data-mark="note"] {
+  border-bottom: 1px dashed var(--mark);
+  background-color: color-mix(in srgb, var(--wash) 23%, transparent);
+}
+.ink[data-mark="underline"],
+.ink[data-mark="strike"] {
+  text-decoration: underline var(--mark) 0.093em;
+  text-underline-offset: 0.12em;
+  text-decoration-skip-ink: none;
+}
+.ink[data-mark="strike"] {
+  text-decoration-line: line-through;
+}
+:global(.reader[data-reader-tone="dark"]) .ink {
+  text-decoration-color: var(--wash);
+  border-color: var(--wash);
+}
+:global(.reader[data-reader-tone="dark"]) .ink[data-mark="highlight"] {
+  background-color: color-mix(in srgb, var(--wash) 31%, transparent);
+}
+button.pin {
+  position: absolute;
+  inset-inline-end: -2.4rem;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 2.15rem;
+  min-height: 2.15rem;
+  border: 0;
+  border-radius: 4px 4px 10px 4px;
+  color: #332e23;
+  background: color-mix(in srgb, var(--wash) 70%, white);
+  box-shadow: 0 2px 4px #37281528;
+  padding: 0;
+  transform: rotate(4deg);
+  user-select: none;
+  transition: transform 0.16s ease;
+}
+button.pin:hover,
+button.pin:focus-visible {
+  transform: rotate(0) scale(1.06);
+}
+@media (max-width: 1080px) {
+  button.pin {
+    position: static;
+    float: right;
+    margin: 0.12rem 0 0 0.5rem;
+  }
+}

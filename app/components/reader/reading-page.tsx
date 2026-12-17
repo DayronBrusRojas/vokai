@@ -1,5 +1,11 @@
 "use client";
 
+import { useAnnotations } from "../../../src/modules/annotations";
+import {
+  chapterIntroCount,
+  chapterHeading,
+} from "../../../src/modules/chapter-intro/policy";
+import { ReaderOverlays } from "./page/reader-overlays";
 import { useRef, useState } from "react";
 import type { DeckSummary } from "../../../src/domain/decks";
 import {
@@ -15,11 +21,8 @@ import {
   type ReadingView,
 } from "../../../src/domain/reading";
 import { useStoredState } from "../ui/use-stored-state";
-import { AudiobookBar } from "./audio/audiobook-bar";
 import { useReaderAudiobook } from "./audio/reader-audiobook";
-import { ReaderLookupPanel } from "./lookup/reader-lookup-panel";
 import { useReaderLookup } from "./lookup/use-reader-lookup";
-import { SelectionChipBar } from "./selection/selection-chip";
 import {
   ChapterActions,
   ChapterFigures,
@@ -93,7 +96,16 @@ export function ReadingPage({
     onDeck,
     onChapter,
   });
-  const { panel, words, selection, actions, target, setNotice } = lookup;
+  const { panel, selection, actions, target, setNotice } = lookup;
+  const book = useAnnotations(endpoint, chapter, paragraphs, () => {
+    selection.clearSelection();
+    panel.close();
+  });
+  const first = chapterIntroCount(paragraphs);
+  const title = chapterHeading(
+    reading.chapter?.title || reading.title,
+    chapter,
+  );
   const { terms, bySense, saved, known } = lookup.terms;
   const position = useReadingPosition({
     article,
@@ -106,7 +118,7 @@ export function ReadingPage({
     enabled: settings.upcomingTranslations,
     endpoint,
     chapter,
-    paragraph: position.visibleParagraph,
+    paragraph: Math.max(first, position.visibleParagraph),
     foreground: panel.foregroundRef,
   });
   const chapterProgress = Math.max(
@@ -131,10 +143,11 @@ export function ReadingPage({
     endpoint,
     chapter,
     paragraphCount: paragraphs.length,
+    firstParagraph: first,
     visibleParagraph: position.visibleParagraph,
     articleRef: article,
     readingTitle: reading.title,
-    chapterTitle: reading.chapter?.title,
+    chapterTitle: title,
     hasNextChapter: navigation.hasNext,
     onNextChapter: () => void navigation.goNext(true),
     autoPlay: autoPlayAudio,
@@ -159,7 +172,7 @@ export function ReadingPage({
       theme={theme}
       tone={readerThemeKind(theme)}
       style={readerStyle(settings)}
-      lookupOpen={Boolean(panel.panel)}
+      lookupOpen={Boolean(panel.panel || book.sheet || selection.chip)}
       navigation={navigation}
       audioOpen={showAudioBar}
       onAudio={(open) => {
@@ -172,45 +185,29 @@ export function ReadingPage({
         onChapter(chapter - 1);
       }}
       novelTitle={readingNovelTitle(reading)}
-      chapterTitle={reading.chapter?.title || reading.title}
+      chapterTitle={title}
       overlays={
-        <>
-          {lookup.notice && (
-            <p className="reader-notice" role="status">
-              {lookup.notice}
-            </p>
-          )}
-          {!panel.panel && <SelectionChipBar selection={selection} />}
-          <ReaderLookupPanel
-            panel={panel.panel}
-            cardRef={panel.cardRef}
-            headingRef={panel.headingRef}
-            onClose={panel.close}
-            words={words}
-            selection={selection}
-            actions={actions}
-            destination={{
-              readingTitle: reading.title,
-              target,
-              targetName: destination.name,
-              includedIn: activeSense?.deckIds ?? active?.deckIds ?? [],
-              isSaved:
-                active?.status === "saved" || active?.status === "learning",
-              onOpenDeck: onDeck,
-              onOpenWords: () => {
-                panel.close();
-                setShowWords(true);
-              },
-            }}
-          />
-          {showAudioBar && (
-            <AudiobookBar
-              audiobook={audiobook}
-              paragraphCount={paragraphs.length}
-              onClose={() => setShowAudioBar(false)}
-            />
-          )}
-        </>
+        <ReaderOverlays
+          book={book}
+          lookup={lookup}
+          audiobook={audiobook}
+          paragraphCount={paragraphs.length}
+          showAudioBar={showAudioBar}
+          setShowAudioBar={setShowAudioBar}
+          destination={{
+            readingTitle: reading.title,
+            target,
+            targetName: destination.name,
+            includedIn: activeSense?.deckIds ?? active?.deckIds ?? [],
+            isSaved:
+              active?.status === "saved" || active?.status === "learning",
+            onOpenDeck: onDeck,
+            onOpenWords: () => {
+              panel.close();
+              setShowWords(true);
+            },
+          }}
+        />
       }
     >
       <ReaderVeil settings={settings} />
@@ -227,6 +224,8 @@ export function ReadingPage({
           ref={article}
         >
           <ReaderChapterHead
+            annotationCount={book.items.length}
+            onAnnotations={() => book.open()}
             reading={reading}
             chapter={chapter}
             chapterProgress={chapterProgress}
@@ -248,6 +247,8 @@ export function ReadingPage({
           )}
           <TocBanner navigation={navigation} />
           <ReaderProse
+            first={first}
+            book={book}
             paragraphs={paragraphs}
             termsByParagraph={Map.groupBy(
               terms.filter((term) => term.chapter === chapter),

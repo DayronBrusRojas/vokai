@@ -4,6 +4,11 @@ import {
   readingNovelTitle,
   type ReadingView,
 } from "../../../../src/domain/reading";
+import {
+  chapterHeading,
+  chapterSubtitle,
+  isChapterIntroNoise,
+} from "../../../../src/modules/chapter-intro/policy";
 import { NovelCover } from "../library/novel-cover";
 
 const percent = (value: number) => Math.round(value * 100);
@@ -43,6 +48,8 @@ export function ReaderChapterHead({
   savedCount,
   showWords,
   showDetails,
+  onAnnotations,
+  annotationCount,
   onToggleWords,
   onToggleDetails,
   onFocus,
@@ -56,17 +63,26 @@ export function ReaderChapterHead({
   savedCount: number;
   showWords: boolean;
   showDetails: boolean;
+  annotationCount: number;
+  onAnnotations: () => void;
   onToggleWords: () => void;
   onToggleDetails: () => void;
   onFocus: () => void;
 }) {
   const novel = reading.metadata?.novel;
   const novelTitle = readingNovelTitle(reading);
-  const chapterTitle = reading.chapter?.title || reading.title;
-  const subtitle = reading.chapter?.subtitle;
+  const chapterTitle = chapterHeading(
+    reading.chapter?.title || reading.title,
+    chapter,
+  );
+  const subtitle = chapterSubtitle(
+    reading.chapter?.paragraphs ?? [],
+    chapterTitle,
+    reading.chapter?.subtitle,
+  );
   return (
     <header className="reader-chapter-head">
-      {novelTitle !== chapterTitle && (
+      {novelTitle !== chapterTitle && !isChapterIntroNoise(novelTitle) && (
         <p className="reader-novel-line">
           {novel?.cover && (
             <NovelCover
@@ -80,7 +96,9 @@ export function ReaderChapterHead({
         </p>
       )}
       <h1>{chapterTitle}</h1>
-      {subtitle && <p className="reader-subtitle">{subtitle}</p>}
+      {subtitle && !isChapterIntroNoise(subtitle) && (
+        <p className="reader-subtitle">{subtitle}</p>
+      )}
       <p className="reader-chapter-meta">
         {chapterMeta({
           reading,
@@ -106,6 +124,11 @@ export function ReaderChapterHead({
           >
             Datos de la lectura
           </button>
+          {annotationCount > 0 && (
+            <button type="button" onClick={onAnnotations}>
+              Anotaciones · {annotationCount}
+            </button>
+          )}
           <button type="button" aria-pressed={focus} onClick={onFocus}>
             Concentración
           </button>

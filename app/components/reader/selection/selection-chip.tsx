@@ -1,12 +1,15 @@
 "use client";
 
+import type { Notebook } from "../../../../src/modules/annotations";
 import type { CSSProperties } from "react";
 import type { ReaderSelection } from "./use-reader-selection";
 
 /** Touch selection toolbar: meaning for short spans, translation for any. */
 export function SelectionChipBar({
   selection,
+  book,
 }: {
+  book: Notebook;
   selection: ReaderSelection;
 }) {
   const chip = selection.chip;
@@ -42,6 +45,23 @@ export function SelectionChipBar({
         onClick={() => selection.translatePassage(chip)}
       >
         Traducir
+      </button>
+      <button
+        type="button"
+        onPointerDown={keepSelection}
+        onClick={() =>
+          book.mark(
+            {
+              startParagraph: range.paragraph,
+              startOffset: range.start,
+              endParagraph: range.endParagraph,
+              endOffset: range.end,
+            },
+            "note",
+          )
+        }
+      >
+        Anotar
       </button>
     </div>
   );

@@ -6,6 +6,11 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
+import {
+  NotePin,
+  markedText,
+  type Notebook,
+} from "../../../../src/modules/annotations";
 import { readingWords, type ReadingTerm } from "../../../../src/domain/reading";
 import type { ReaderPanelState } from "../lookup/reader-lookup-panel";
 import { spanInPassage } from "../selection/reader-selection";
@@ -13,6 +18,8 @@ import { spanInPassage } from "../selection/reader-selection";
 type Word = ReturnType<typeof readingWords>[number];
 
 interface ProseProps {
+  book: Notebook;
+  first: number;
   paragraphs: string[];
   termsByParagraph: Map<number, ReadingTerm[]>;
   highlights: boolean;
@@ -41,16 +48,6 @@ function moveFocus(event: KeyboardEvent<HTMLButtonElement>) {
   event.preventDefault();
 }
 
-function Gap({ text, shaded }: { text: string; shaded: boolean }) {
-  return shaded ? (
-    <span className="reader-passage-gap" data-passage="true">
-      {text}
-    </span>
-  ) : (
-    text
-  );
-}
-
 function Paragraph({
   index,
   text,
@@ -61,10 +58,38 @@ function Paragraph({
   props: ProseProps;
 }) {
   const { panel, highlights } = props;
-  const range = panel?.passage?.range;
+  const range = panel?.passage?.range ?? panel?.selectedRange;
+  const marks = props.book.groups.get(index);
+  const notes = marks
+    ?.filter(
+      ({ item }) =>
+        item.startParagraph === index &&
+        (item.kind === "note" || item.note || item.drawing?.length),
+    )
+    .map((m) => m.item);
+
   const marked = (props.termsByParagraph.get(index) ?? []).filter(
     (term) => term.status !== "consulted",
   );
+  // Paint the same inline box for letters, spaces and punctuation. Buttons
+  // otherwise fill the line height and leave a step at every word boundary.
+  function renderSlice(start: number, end: number) {
+    const render = (from: number, to: number) =>
+      markedText(text.slice(from, to), from, marks);
+    if (!range || !spanInPassage(range, index, start, end))
+      return render(start, end);
+    const from =
+      range.paragraph === index ? Math.max(start, range.start) : start;
+    const to = range.endParagraph === index ? Math.min(end, range.end) : end;
+    return (
+      <>
+        {render(start, from)}
+        <span className="reader-selected-text">{render(from, to)}</span>
+        {render(to, end)}
+      </>
+    );
+  }
+
   const words = readingWords(text);
   const tail = words.at(-1)?.end ?? 0;
   return (
@@ -72,6 +97,9 @@ function Paragraph({
       data-paragraph={index}
       data-speaking={props.speakingParagraph === index ? "true" : undefined}
     >
+      {notes?.length ? (
+        <NotePin items={notes} onOpen={props.book.open} />
+      ) : null}
       {words.map((word, i) => {
         const gapStart = i ? words[i - 1].end : 0;
         const term = marked.find(
@@ -85,10 +113,7 @@ function Paragraph({
           panel.where.end >= word.end;
         return (
           <span key={word.start}>
-            <Gap
-              text={text.slice(gapStart, word.start)}
-              shaded={spanInPassage(range, index, gapStart, word.start)}
-            />
+            {renderSlice(gapStart, word.start)}
             <button
               type="button"
               tabIndex={i === 0 ? 0 : -1}
@@ -105,15 +130,12 @@ function Paragraph({
               onClick={(event) => props.onSelect(event, index, word)}
               onKeyDown={moveFocus}
             >
-              {word.text}
+              {renderSlice(word.start, word.end)}
             </button>
           </span>
         );
       })}
-      <Gap
-        text={text.slice(tail)}
-        shaded={spanInPassage(range, index, tail, text.length)}
-      />
+      {renderSlice(tail, text.length)}
     </p>
   );
 }
@@ -132,7 +154,9 @@ export function ReaderProse(props: ProseProps) {
       {props.paragraphs.map((text, index) => (
         <Fragment key={index}>
           {props.figures(index)}
-          <Paragraph index={index} text={text} props={props} />
+          {index >= props.first && (
+            <Paragraph index={index} text={text} props={props} />
+          )}
         </Fragment>
       ))}
       {props.figures(props.paragraphs.length)}
