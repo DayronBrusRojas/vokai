@@ -9,6 +9,7 @@ import {
 } from "../../src/domain/document";
 import { normalizePassage, vocabularySentences } from "../../src/domain/stages";
 import { SelectMenu } from "./ui/select-menu";
+import { ArrowUpRight } from "lucide-react";
 
 const levels = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
 const LEVEL_OPTIONS = [
@@ -82,7 +83,8 @@ export function DocumentPreview({
       {result.sourceUrl && (
         <p className="document-source">
           <a href={result.sourceUrl} target="_blank" rel="noreferrer">
-            Abrir página original ↗
+            Abrir página original{" "}
+            <ArrowUpRight className="inline-icon" size="1em" aria-hidden />
           </a>
           <small>{result.sourceUrl}</small>
         </p>

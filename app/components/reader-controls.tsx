@@ -10,6 +10,7 @@ import {
   type RefObject,
 } from "react";
 import {
+  ArrowDown,
   ChevronLeft,
   ChevronRight,
   Headphones,
@@ -518,7 +519,11 @@ export function ChaptersDrawer({
                         className="reader-drawer-offline"
                         title="Se descargará al abrirlo"
                       >
-                        <span aria-hidden="true">↓</span>
+                        <ArrowDown
+                          className="inline-icon"
+                          size="1em"
+                          aria-hidden
+                        />
                         <span className="visually-hidden">
                           Sin descargar todavía
                         </span>

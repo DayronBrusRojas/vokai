@@ -60,6 +60,7 @@ import {
 } from "./reader-controls";
 import { ReadingFigure } from "./reader-figure";
 import { ReadingFilePicker } from "./reading-file-picker";
+import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 
 type ReadingMode = "url" | "text" | "file";
 const locationKey = (location: ReadingLocation) =>
@@ -1822,7 +1823,12 @@ function ReadingPage({
               </p>
               {reading.sourceUrl && (
                 <a href={reading.sourceUrl} target="_blank" rel="noreferrer">
-                  Fuente original ↗
+                  Fuente original{" "}
+                  <ArrowUpRight
+                    className="inline-icon"
+                    size="1em"
+                    aria-hidden
+                  />
                 </a>
               )}
               {[
@@ -1973,7 +1979,8 @@ function ReadingPage({
                 disabled={loadingNext}
                 onClick={() => onChapter(chapter - 1)}
               >
-                ← Capítulo anterior
+                <ArrowLeft className="inline-icon" size="1em" aria-hidden />{" "}
+                Capítulo anterior
               </button>
             )}
             {(hasNextInIndex || hasRemoteNext) && (
@@ -1982,13 +1989,21 @@ function ReadingPage({
                 disabled={loadingNext}
                 onClick={() => void goNextChapter()}
               >
-                {loadingNext
-                  ? "Cargando siguiente capítulo…"
-                  : hasNextInIndex
-                    ? reading.chapters[chapter + 1]?.loaded === false
-                      ? "Descargar y leer siguiente capítulo →"
-                      : "Capítulo siguiente →"
-                    : "Siguiente capítulo →"}
+                {loadingNext ? (
+                  "Cargando siguiente capítulo…"
+                ) : (
+                  <>
+                    {hasNextInIndex &&
+                    reading.chapters[chapter + 1]?.loaded === false
+                      ? "Descargar y leer siguiente capítulo"
+                      : "Capítulo siguiente"}{" "}
+                    <ArrowRight
+                      className="inline-icon"
+                      size="1em"
+                      aria-hidden
+                    />
+                  </>
+                )}
               </button>
             )}
           </div>

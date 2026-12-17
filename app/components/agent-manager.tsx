@@ -10,6 +10,7 @@ import type {
 import type { DeckSummary } from "../../src/domain/decks";
 import { AgentUsageHistory } from "./generation-usage";
 import { SelectMenu, type SelectMenuOption } from "./ui/select-menu";
+import { ArrowUpRight } from "lucide-react";
 
 const REASONING_MODES: SelectMenuOption<PilotAccount["reasoning_mode"]>[] = [
   { value: "fast", label: "Rápido" },
@@ -500,7 +501,8 @@ export function AgentManager({ library }: { library: DeckSummary[] }) {
                 target="_blank"
                 rel="noreferrer"
               >
-                Consultar el proceso de autorización de OpenAI ↗
+                Consultar el proceso de autorización de OpenAI{" "}
+                <ArrowUpRight className="inline-icon" size="1em" aria-hidden />
               </a>
             </div>
           </>

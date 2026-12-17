@@ -40,7 +40,15 @@ import {
   MazoOptions,
 } from "./components/maze-options";
 import type { ActivityReport } from "../src/domain/activity";
-import { ArrowLeft, ArrowRight, Check, RefreshCw, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Check,
+  RefreshCw,
+  Trash2,
+} from "lucide-react";
 import { SettingsView } from "./components/settings-view";
 import { SelectMenu } from "./components/ui/select-menu";
 import { StudyView } from "./components/study-view";
@@ -636,7 +644,7 @@ export function Workspace({
         {view === "empty" && (
           <section className="learning-page">
             <button className="back" onClick={() => navigate("library")}>
-              ← Mazos
+              <ArrowLeft className="inline-icon" size="1em" aria-hidden /> Mazos
             </button>
             <h1>Crear mazo</h1>
             <form className="learning-form" onSubmit={createEmpty}>
@@ -659,7 +667,7 @@ export function Workspace({
         {view === "manual" && (
           <section className="learning-page">
             <button className="back" onClick={() => navigate("library")}>
-              ← Mazos
+              <ArrowLeft className="inline-icon" size="1em" aria-hidden /> Mazos
             </button>
             <h1>Añadir tarjeta</h1>
             <form className="learning-form" onSubmit={addManual}>
@@ -1975,7 +1983,7 @@ function DeckView({
                   title="Mover arriba"
                   onClick={() => void reorder(card.id, "up")}
                 >
-                  ↑
+                  <ArrowUp size={16} aria-hidden />
                 </button>
                 <button
                   type="button"
@@ -1987,7 +1995,7 @@ function DeckView({
                   title="Mover abajo"
                   onClick={() => void reorder(card.id, "down")}
                 >
-                  ↓
+                  <ArrowDown size={16} aria-hidden />
                 </button>
               </div>
               <button

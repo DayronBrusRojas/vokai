@@ -6,7 +6,7 @@ import { targetOffset } from "../../src/domain/study-evidence";
 import { nextReview } from "../../src/domain/review";
 import { GRAMMAR_ES } from "../../src/domain/learning-labels";
 import { AudioControl } from "./audio-player";
-import { ArrowLeft, SlidersHorizontal } from "lucide-react";
+import { ArrowLeft, ArrowRight, SlidersHorizontal } from "lucide-react";
 import { loadAudioSettings } from "./maze-options";
 import { LearningSwitch, Segmented } from "./learning-controls";
 import { playStudyAudio } from "./study-audio";
@@ -772,8 +772,18 @@ export function StudyView({
                 <section className="flashcard-section">
                   <h3>Formas irregulares</h3>
                   <p lang="en">
-                    {card.lemma} <span aria-hidden="true">→</span>{" "}
-                    {card.verbForms.past} <span aria-hidden="true">→</span>{" "}
+                    {card.lemma}{" "}
+                    <ArrowRight
+                      className="inline-icon"
+                      size="1em"
+                      aria-hidden
+                    />{" "}
+                    {card.verbForms.past}{" "}
+                    <ArrowRight
+                      className="inline-icon"
+                      size="1em"
+                      aria-hidden
+                    />{" "}
                     {card.verbForms.participle}
                   </p>
                 </section>

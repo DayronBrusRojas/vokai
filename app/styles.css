@@ -2467,3 +2467,9 @@ footer {
     flex-direction: column;
   }
 }
+
+.inline-icon {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: -0.125em;
+}
