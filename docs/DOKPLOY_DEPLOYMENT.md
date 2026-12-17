@@ -8,9 +8,9 @@ The approved destination is the founder's existing Oracle Cloud VPS with Dokploy
 4. Check logs and health, then verify manual decks, saved reviews and Kokoro media in a private test deployment. Run measurements on the same CPU architecture as the target Oracle instance before changing any limits.
 5. Configure PostgreSQL and volume backups to an approved destination. Rehearse restoration into an isolated project. Retain media and PostgreSQL volumes across application rollback. Do not deploy an old worker alongside a new checkpoint-aware worker.
 
-The base Compose definition is staging material. Keep the Antigravity pilot variables empty in Dokploy. The separate [single-user pilot](AGENT_AUTHENTICATION.md#piloto-web-privado) is an AMD64 Docker option for a loopback-only instance and keeps the provider session in its original host volume. No changes have been made to the Oracle VPS.
+The private deployment requires an owner. Agent linking is optional. See the instructions below.
 
-Apply migration `011_reader.sql` through `020_contextual_lookup.sql` automatically via the existing `migrate` service. On first boot, `migrate` also seeds the bundled English–Spanish dictionary (`data/dictionary/eng-spa.json.gz`, 62,409 headwords) into `vokai_dictionary_entry` inside PostgreSQL so contextual lookups work immediately without requiring an external AI agent. Include the reading, dictionary, and personal vocabulary tables in PostgreSQL backups along with the existing media volume.
+Apply migration `011_reader.sql` through `021_personal_access.sql` automatically via the existing `migrate` service. On first boot, `migrate` also seeds the bundled English–Spanish dictionary (`data/dictionary/eng-spa.json.gz`, 62,409 headwords) into `vokai_dictionary_entry` inside PostgreSQL so contextual lookups work immediately without requiring an external AI agent. Include the reading, dictionary, and personal vocabulary tables in PostgreSQL backups along with the existing media volume.
 
 ## Uso personal en Oracle Cloud + Dokploy
 
@@ -24,7 +24,21 @@ Para desplegar Vokai como instancia personal (con la app y PostgreSQL dentro del
    - Opcional según la RAM de tu VPS Oracle (por ejemplo instancia ARM Ampere A1 con 6–24 GB RAM): `VOKAI_WEB_MEMORY=1g`, `VOKAI_WORKER_MEMORY=2g`, `VOKAI_MEDIA_PARALLEL=1`.
 3. En **Domains** de Dokploy, vincula tu dominio HTTPS al servicio `web`, puerto `3000`. Activa protección de acceso (BasicAuth en Dokploy/Traefik, Cloudflare Access o Tailscale) si configuras `VOKAI_PERSONAL_WORKSPACE_ID`.
 4. Pulsa **Deploy**: Dokploy levantará `db` (PostgreSQL 16 UTF-8 en Oracle), ejecutará `migrate` (creando tablas + cargando el diccionario inglés–español), y arrancará `web` + `worker` (audio Kokoro + tarjetas).
-5. Comprueba `https://tu-dominio/api/health` y abre `/aprender` para importar tu primera novela por enlace.
+5. Comprueba `https://tu-dominio/api/health` y configura la cuenta antes de abrir `/aprender`.
 
 - [Dokploy Compose services](https://docs.dokploy.com/docs/core/docker-compose)
 - [Dokploy backups](https://docs.dokploy.com/docs/core/backups)
+
+## Cuenta privada
+
+Ejecuta las migraciones. Configura `VOKAI_PERSONAL_WORKSPACE_ID` con el UUID del espacio que ya contiene las lecturas. Genera uno nuevo solo para una biblioteca vacía. El identificador por sí solo no concede acceso. Configura `VOKAI_SECURE_COOKIE=1` en HTTPS. El modo HTTP admite el inicio de sesión únicamente en loopback.
+
+El comando de operador recibe un objeto JSON con los campos `email` y `password` por entrada estándar. Usa un gestor de secretos con una tubería privada, sin argumentos con credenciales. Para Compose, ejecuta `docker compose exec -T web node scripts/owner.ts`. En desarrollo local usa `node --env-file=.env.local scripts/owner.ts`. La contraseña debe tener de 10 a 256 caracteres. Repetir el comando con el mismo correo y espacio cambia la contraseña e invalida las sesiones. La base guarda un verificador scrypt y resúmenes de las sesiones. Respáldala como información privada. La sesión dura siete días. **Ajustes → Cerrar sesión** revoca la del dispositivo.
+
+Verifica que sin sesión las rutas de la aplicación redirigen a `/login` y las API de datos devuelven 401. El proceso publica un estado mínimo en `/api/health`. Evita almacenar cabeceras, solicitudes, cookies o consultas en los registros del proxy. No restaures una versión sin autenticación en un dominio accesible.
+
+### Agente opcional de una instancia personal
+
+En Dokploy, configura fuera del repositorio `/etc/dokploy/vokai-private/pilot.env` (propietario root y permisos 0600) para esta única instalación. Define `VOKAI_AGENT_PILOT_ORIGIN` como el origen HTTPS exacto sin barra final, `VOKAI_AGENT_PILOT_URL=http://antigravity:3812` y un secreto aleatorio exclusivo de servicio de 32 bytes o más en `VOKAI_AGENT_PILOT_TOKEN`. Vuelve a desplegar. Sin ese archivo, el servicio termina y el piloto queda deshabilitado. No publiques puertos ni montes el perfil en la web o el worker. La imagen verifica el SHA-512 del paquete oficial de la arquitectura antes de instalarlo.
+
+En **Ajustes → Tus agentes → Antigravity**, inicia una autorización nueva de Google para el volumen del VPS. Conserva las credenciales en el agente oficial. El flujo de [ChatGPT alojado](AGENT_AUTHENTICATION.md) sigue pendiente de autorización.

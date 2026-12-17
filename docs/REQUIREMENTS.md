@@ -21,3 +21,5 @@ The MVP uses keyboard-accessible Spanish UI and supports mobile-sized layout. Th
 Study uses an English prompt before reveal, with an optional visual hint. The answer presents contextual Spanish meaning, visual evidence and optional linguistic details. The scheduler remains the source of all four rating intervals.
 
 Phase 7 acceptance includes a visible destination for saved vocabulary, reusing the primary deck by default, and appending pending senses without replacing existing cards or reviews. Repeated selections of a sense reuse its membership. Polysemy and grammatical category remain distinguishable. The default front presents the word and IPA, and the answer sequences available audio from the word to the cited sentence and the example.
+
+Personal deployment requires sign-in on every device, no self-registration, owner-scoped media and API access, and logout that revokes the session. A learner can compare US pronunciations independently of a translation and play individual variants from the reader.

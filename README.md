@@ -71,7 +71,7 @@ En la portada puedes probar el recorrido con **El pasaje inundado**. Toca una pa
 
 1. Instala Node.js 24 y ejecuta `npm ci`. Copia `.env.example` a `.env.local`.
 2. Configura `DATABASE_URL` hacia una base PostgreSQL con codificación **UTF-8** (`ENCODING 'UTF8'`, necesaria para persistir símbolos IPA) y ejecuta `npm run migrate`.
-3. Activa el [piloto web privado](docs/AGENT_AUTHENTICATION.md#piloto-web-privado) y conecta Antigravity en **Ajustes → Tus agentes** para analizar textos y generar tarjetas. Puedes crear mazos manuales y estudiar los guardados desde cualquier instalación.
+3. [Configura el propietario](docs/DOKPLOY_DEPLOYMENT.md#cuenta-privada) mediante el comando de administración. Activa el [piloto web privado](docs/AGENT_AUTHENTICATION.md#piloto-web-privado) y conecta Antigravity en **Ajustes → Tus agentes** para analizar textos y generar tarjetas. Puedes crear mazos manuales y estudiar los guardados desde cualquier instalación.
 4. Si ejecutas Next.js en el host y el agente en su contenedor, corre `npm run worker` y `npm run dev` en terminales separadas. Abre `http://localhost:3000`, entra en el espacio de estudio y comprueba la conexión en Ajustes. Kokoro descarga su modelo la primera vez y conserva el caché en `APP_DATA_DIR/kokoro`.
 
 ## Qué prepara el agente
