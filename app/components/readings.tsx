@@ -2287,6 +2287,10 @@ function ReadingPage({
           onHome={onBack}
           onAudio={() => {
             if (showAudioBar) audiobook.stop();
+            else {
+              setShowSettings(false);
+              setShowChapters(false);
+            }
             setShowAudioBar(!showAudioBar);
           }}
           onChapters={() => {

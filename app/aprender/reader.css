@@ -8,6 +8,10 @@
 .workspace-editorial:has(.reader[data-reader-theme]) .header {
   background: var(--reader-header, #fbf7eb);
 }
+/* The wordmark keeps its contrast on dark reader themes. */
+.workspace-editorial:has(.reader[data-reader-tone="dark"]) .header .logo {
+  color: var(--ink);
+}
 .workspace-editorial:has(.reader[data-reader-theme="papel"]) {
   --reader-header: #fbf7eb;
 }
