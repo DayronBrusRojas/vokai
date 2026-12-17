@@ -138,7 +138,7 @@ export const resolutionSchema = z.object({
   translation: z.string().trim().min(1).max(520),
   otherMeanings: z.array(z.string().trim().min(1).max(100)).max(3),
   expression: z.string().trim().max(90).optional(),
-  source: z.enum(["dictionary", "agent", "prepared"]).optional(),
+  source: z.enum(["dictionary", "agent", "prepared", "context"]).optional(),
   dictionarySenses: z
     .array(
       z.object({
@@ -162,6 +162,7 @@ export const readerLookupOutcomeSchema = z.enum([
   "prepared_meaning",
   "cached_meaning",
   "dictionary_meaning",
+  "context_meaning",
   "sentence_only",
   "agent_meaning",
   "unavailable",

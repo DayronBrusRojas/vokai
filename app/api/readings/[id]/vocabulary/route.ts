@@ -21,10 +21,17 @@ import {
 import {
   claimReadingLookup,
   finishReadingLookup,
+  getReadingChaptersMeta,
   lookupForAudio,
   prepareReadingDeck,
+  setLookupSentenceTranslation,
   updateReadingTerm,
 } from "../../../../../src/storage/readings";
+import { translateEnglishToSpanish } from "../../../../../src/providers/local-translator";
+import {
+  cachedTranslation,
+  resolveTermFromTranslation,
+} from "../../../../../src/workflow/contextual-lookup";
 import { resolveReadingTerm } from "../../../../../src/workflow/reading-lookup";
 import { readMedia } from "../../../../../src/storage/media";
 import {
@@ -44,6 +51,16 @@ const action = z.discriminatedUnion("action", [
   locationSchema.extend({
     action: z.literal("lookup"),
     specific: z.boolean().optional(),
+    /** Who resolves a contextual ("specific") lookup: the connected agent or Vokai's local translator. */
+    engine: z.enum(["auto", "agent", "local"]).optional(),
+  }),
+  z.object({
+    action: z.literal("translate"),
+    chapter: z.number().int().min(0).max(499),
+    paragraph: z.number().int().min(0),
+    start: z.number().int().min(0),
+    endParagraph: z.number().int().min(0),
+    end: z.number().int().min(0),
   }),
   z.object({
     action: z.enum(["save", "known", "remove"]),
@@ -77,6 +94,38 @@ export async function POST(request: Request, { params }: Context) {
     return fail("La acción no es válida.");
   const body = parsed.data;
   try {
+    if (body.action === "translate") {
+      if (
+        body.endParagraph < body.paragraph ||
+        body.endParagraph - body.paragraph > 6
+      )
+        return fail("Selecciona un fragmento más corto para traducirlo.");
+      const reading = await getReadingChaptersMeta(owner, id);
+      const paragraphs = reading?.chapters[body.chapter]?.paragraphs;
+      if (!paragraphs?.[body.endParagraph])
+        return fail("Fragmento no encontrado.", 404);
+      const text = paragraphs
+        .slice(body.paragraph, body.endParagraph + 1)
+        .map((paragraph, index, all) =>
+          paragraph.slice(
+            index === 0 ? body.start : 0,
+            index === all.length - 1 ? body.end : undefined,
+          ),
+        )
+        .join("\n")
+        .trim();
+      if (!text) return fail("Selecciona un fragmento de la lectura.");
+      if (text.length > 1500)
+        return fail("Selecciona un fragmento más corto para traducirlo.");
+      const translation = await cachedTranslation(
+        translateEnglishToSpanish,
+        text,
+        AbortSignal.any([request.signal, AbortSignal.timeout(60_000)]),
+      );
+      return translation
+        ? Response.json({ text, translation, engine: "local" })
+        : fail("No se pudo traducir este fragmento. Puedes reintentar.", 503);
+    }
     if (body.action === "lookup-metric") {
       await database().query(
         `INSERT INTO vokai_reader_lookup_measurement(owner_id,reading_id,id,outcome,agent_requested,duration_ms)
@@ -139,7 +188,24 @@ export async function POST(request: Request, { params }: Context) {
         body.action,
         body.meaning,
       );
-      return term ? Response.json(term) : fail("Consulta no encontrada.", 404);
+      if (!term) return fail("Consulta no encontrada.", 404);
+      // A saved word becomes a card: keep the real translation of its sentence
+      // instead of the dictionary placeholder, so the card preserves its context.
+      if (
+        body.action === "save" &&
+        term.resolution?.translation.startsWith("Sentido en contexto:")
+      ) {
+        const translation = await cachedTranslation(
+          translateEnglishToSpanish,
+          term.quote,
+          AbortSignal.timeout(15_000),
+        ).catch(() => "");
+        if (translation) {
+          await setLookupSentenceTranslation(owner, id, term.id, translation);
+          term.resolution = { ...term.resolution, translation };
+        }
+      }
+      return Response.json(term);
     }
     const claimed = await claimReadingLookup(
       owner,
@@ -288,28 +354,60 @@ export async function POST(request: Request, { params }: Context) {
           ? Response.json({ pending: true, agentRequested }, { status: 202 })
           : Response.json({ sentenceTranslation: null, agentRequested });
       }
-      const provider = await pilotLanguageModel(
-        owner,
-        { lookupId: term.id, operation: "reader_lookup" },
-        "fast",
-      );
-      agentRequested = true;
-      const { lookup, ipa } = await resolveReadingTerm(
-        provider,
+      // Contextual meaning: the connected agent when available and allowed,
+      // otherwise Vokai's local neural translator, which always runs on the server.
+      const engine = body.engine ?? "auto";
+      if (engine !== "local" && pilotEnabled()) {
+        try {
+          const provider = await pilotLanguageModel(
+            owner,
+            { lookupId: term.id, operation: "reader_lookup" },
+            "fast",
+          );
+          agentRequested = true;
+          const { lookup, ipa } = await resolveReadingTerm(
+            provider,
+            term,
+            AbortSignal.timeout(30_000),
+          );
+          const resolved = await finishReadingLookup(
+            owner,
+            term.id,
+            token,
+            { ...lookup, source: "agent" },
+            ipa,
+          );
+          return resolved
+            ? Response.json({
+                ...resolved,
+                lookupOutcome: "agent_meaning",
+                agentRequested,
+              })
+            : Response.json({ pending: true, agentRequested }, { status: 202 });
+        } catch (error) {
+          if (engine === "agent") throw error;
+        }
+      }
+      if (engine === "agent") throw new AgentFailure("session");
+      const contextual = await resolveTermFromTranslation(
         term,
-        AbortSignal.timeout(30_000),
+        translateEnglishToSpanish,
+        createPostgresDictionaryStore(),
+        AbortSignal.any([request.signal, AbortSignal.timeout(60_000)]),
       );
+      if (!contextual)
+        throw new Error("No se pudo determinar el sentido en esta oración.");
       const resolved = await finishReadingLookup(
         owner,
         term.id,
         token,
-        { ...lookup, source: "agent" },
-        ipa,
+        contextual.resolution,
+        contextual.ipa,
       );
       return resolved
         ? Response.json({
             ...resolved,
-            lookupOutcome: "agent_meaning",
+            lookupOutcome: "context_meaning",
             agentRequested,
           })
         : Response.json({ pending: true, agentRequested }, { status: 202 });
@@ -320,7 +418,7 @@ export async function POST(request: Request, { params }: Context) {
           error:
             error instanceof AgentFailure
               ? error.message
-              : "El agente no pudo resolver este contexto. Puedes reintentar.",
+              : "No se pudo resolver el sentido en esta oración. Puedes reintentar.",
           agentRequested,
         },
         { status: error instanceof AgentFailure ? 409 : 422 },

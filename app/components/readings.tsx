@@ -4,6 +4,7 @@ import {
   Fragment,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -21,13 +22,21 @@ import {
   type ReadingTerm,
   type ReadingView,
 } from "../../src/domain/reading";
-import { preliminaryGloss } from "../../src/domain/reader-lexicon";
 import type { DeckSummary } from "../../src/domain/decks";
-import { loadAudioSettings } from "./maze-options";
+import { readContextEngine } from "./context-engine";
 import { ReaderAudioPlayer } from "./reader-audio-player";
 import { useReaderAudiobook } from "./reader-audiobook";
-import { GRAMMAR_ES } from "../../src/domain/learning-labels";
+import {
+  ReaderLookupPanel,
+  type ReaderPanelState,
+} from "./reader-lookup-panel";
+import {
+  readSelectionIn,
+  spanInPassage,
+  type SelectionChip,
+} from "./reader-selection";
 
+import { loadAudioSettings } from "./maze-options";
 import {
   defaultReaderSettings,
   lineHeightCss,
@@ -622,16 +631,14 @@ export function ReadingWorkspace({
   );
 }
 
-type Panel = {
-  where: ReadingLocation;
-  form: string;
-  rect: DOMRect;
-  term?: ReadingTerm;
-  error?: string;
-  busy: boolean;
-  sentenceTranslation?: string | null;
-  specific?: boolean;
-};
+function panelPlacement(rect: DOMRect) {
+  const spaceAbove = rect.top - 24;
+  const spaceBelow = window.innerHeight - rect.bottom - 76;
+  return {
+    above: spaceBelow < 360 && spaceAbove > spaceBelow,
+    bottomOffset: Math.max(12, window.innerHeight - rect.top + 12),
+  };
+}
 
 function ReadingPage({
   reading,
@@ -703,7 +710,7 @@ function ReadingPage({
   const [wordFilter, setWordFilter] = useState<
     "saved" | "known" | "pending" | "deck"
   >("saved");
-  const [panel, setPanel] = useState<Panel>();
+  const [panel, setPanel] = useState<ReaderPanelState>();
   const [notice, setNotice] = useState("");
   const [preparing, setPreparing] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -734,6 +741,12 @@ function ReadingPage({
   const audio = useRef<HTMLAudioElement | null>(null);
   const cache = useRef(new Map<string, ReadingTerm>());
   const anchor = useRef<ReadingLocation>(null);
+  const lastTap = useRef<{ key: string; time: number } | null>(null);
+  const pointerType = useRef("mouse");
+  const [selectionChip, setSelectionChip] = useState<SelectionChip>();
+  const [contextRanges, setContextRanges] = useState<
+    { paragraph: number; start: number; end: number }[]
+  >([]);
   const endpoint = `/api/readings/${reading.id}`;
   const vocabulary = `${endpoint}/vocabulary`;
   const before = reading.chapters
@@ -1051,10 +1064,11 @@ function ReadingPage({
     lookupRequest.current?.abort();
     audio.current?.pause();
     const key = locationKey(where);
-    const found = cache.current.get(key);
+    const placement = panelPlacement(rect);
+    const found = specific ? undefined : cache.current.get(key);
     if (found) {
       foregroundLookup.current = false;
-      setPanel({ where, form, rect, busy: false, term: found });
+      setPanel({ where, form, rect, ...placement, busy: false, term: found });
       outcome = "cached_meaning";
       measure(outcome, agentRequested);
       return;
@@ -1062,7 +1076,7 @@ function ReadingPage({
     const request = new AbortController();
     lookupRequest.current = request;
     foregroundLookup.current = true;
-    setPanel({ where, form, rect, busy: true, specific });
+    setPanel({ where, form, rect, ...placement, busy: true, specific });
     try {
       for (let i = 0; i < 30; i++) {
         const data = await api<
@@ -1076,6 +1090,7 @@ function ReadingPage({
           {
             action: "lookup",
             specific,
+            ...(specific ? { engine: readContextEngine() } : {}),
             ...where,
           },
           "POST",
@@ -1086,7 +1101,21 @@ function ReadingPage({
         if ("id" in data) {
           outcome = data.lookupOutcome ?? "cached_meaning";
           cache.current.set(key, data);
-          setPanel({ where, form, rect, busy: false, term: data });
+          setTerms((current) =>
+            current.some((item) => item.id === data.id)
+              ? current.map((item) =>
+                  item.id === data.id ? { ...item, ...data } : item,
+                )
+              : [...current, data],
+          );
+          setPanel({
+            where,
+            form,
+            rect,
+            ...placement,
+            busy: false,
+            term: data,
+          });
           return;
         }
         if ("sentenceTranslation" in data) {
@@ -1095,6 +1124,7 @@ function ReadingPage({
             where,
             form,
             rect,
+            ...placement,
             busy: false,
             sentenceTranslation: data.sentenceTranslation,
           });
@@ -1113,6 +1143,7 @@ function ReadingPage({
           where,
           form,
           rect,
+          ...placement,
           busy: false,
           specific,
           error: (e as Error).message,
@@ -1124,15 +1155,91 @@ function ReadingPage({
     }
   }
 
+  /** Words whose meaning was resolved from the sentence (double tap or AI). */
+  const contextByParagraph = useMemo(() => {
+    const spans = new Map<number, [number, number][]>();
+    const add = (paragraph: number, start: number, end: number) =>
+      spans.set(paragraph, [...(spans.get(paragraph) ?? []), [start, end]]);
+    for (const range of contextRanges)
+      add(range.paragraph, range.start, range.end);
+    for (const term of terms)
+      if (
+        term.chapter === chapter &&
+        (term.resolution?.source === "context" ||
+          term.resolution?.source === "agent")
+      )
+        add(term.paragraph, term.start, term.end);
+    return spans;
+  }, [chapter, contextRanges, terms]);
+  const contextual = (paragraph: number, start: number, end: number) =>
+    contextByParagraph
+      .get(paragraph)
+      ?.some(([from, to]) => from <= start && to >= end) ?? false;
+
+  // Touch screens select with a long press and handles: offer a "Traducir" chip
+  // once the selection settles instead of acting while the learner adjusts it.
+  useEffect(() => {
+    let timer = 0;
+    const settle = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (pointerType.current === "mouse") return;
+        setSelectionChip(
+          readSelectionIn(article.current, (text) => readingWords(text).length),
+        );
+      }, 450);
+    };
+    document.addEventListener("selectionchange", settle);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("selectionchange", settle);
+    };
+  }, []);
+
+  function markContext(where: ReadingLocation) {
+    setContextRanges((current) => [
+      ...current.filter(
+        (range) =>
+          range.paragraph !== where.paragraph ||
+          range.end <= where.start ||
+          range.start >= where.end,
+      ),
+      { paragraph: where.paragraph, start: where.start, end: where.end },
+    ]);
+  }
+
+  /** Double click or double tap: read the whole sentence with AI for this word. */
+  function lookupInContext(where: ReadingLocation, rect: DOMRect) {
+    window.getSelection()?.removeAllRanges();
+    setSelectionChip(undefined);
+    markContext(where);
+    void lookup(
+      where,
+      paragraphs[where.paragraph].slice(where.start, where.end),
+      rect,
+      true,
+    );
+  }
+
   function select(
     event: MouseEvent<HTMLButtonElement>,
     p: number,
     word: ReturnType<typeof readingWords>[number],
   ) {
+    const here = { chapter, paragraph: p, start: word.start, end: word.end };
+    const tap = `${p}:${word.start}`;
+    const now = event.timeStamp;
+    const double =
+      lastTap.current?.key === tap && now - lastTap.current.time < 450;
+    lastTap.current = double ? null : { key: tap, time: now };
+    if (double) {
+      lookupTrigger.current = event.currentTarget;
+      lookupInContext(here, event.currentTarget.getBoundingClientRect());
+      return;
+    }
     if (window.getSelection()?.toString().trim()) return;
     lookupTrigger.current = event.currentTarget;
     const last = anchor.current;
-    const here = { chapter, paragraph: p, start: word.start, end: word.end };
     const where =
       event.shiftKey && last?.paragraph === p
         ? {
@@ -1149,38 +1256,109 @@ function ReadingPage({
     );
   }
 
-  function selectedText() {
-    const selection = window.getSelection();
-    if (!selection || selection.isCollapsed || !selection.rangeCount) return;
-    const range = selection.getRangeAt(0);
-    const start =
-      range.startContainer.parentElement?.closest<HTMLElement>(
-        "[data-paragraph]",
-      );
-    const end =
-      range.endContainer.parentElement?.closest<HTMLElement>(
-        "[data-paragraph]",
-      );
-    if (!start || start !== end || !selection.toString().trim()) return;
-    const startRange = new Range();
-    startRange.selectNodeContents(start);
-    startRange.setEnd(range.startContainer, range.startOffset);
-    const startIndex = startRange.toString().length;
-    const selected = selection.toString();
-    const p = Number(start.dataset.paragraph);
-    const words = readingWords(paragraphs[p]).filter(
-      (w) => w.end > startIndex && w.start < startIndex + selected.length,
+  /** Looks up up to eight words of one paragraph as an expression. */
+  function lookupSelection(chip: SelectionChip) {
+    const { range } = chip;
+    if (range.paragraph !== range.endParagraph) return false;
+    const words = readingWords(paragraphs[range.paragraph]).filter(
+      (w) => w.end > range.start && w.start < range.end,
     );
-    if (!words.length || words.length > 8) return;
+    if (!words.length || words.length > 8) return false;
     const where = {
       chapter,
-      paragraph: p,
+      paragraph: range.paragraph,
       start: words[0].start,
       end: words.at(-1)!.end,
     };
-    const rect = range.getBoundingClientRect();
-    selection.removeAllRanges();
-    void lookup(where, paragraphs[p].slice(where.start, where.end), rect);
+    window.getSelection()?.removeAllRanges();
+    setSelectionChip(undefined);
+    void lookup(
+      where,
+      paragraphs[range.paragraph].slice(where.start, where.end),
+      chip.rect,
+    );
+    return true;
+  }
+
+  async function translatePassage(chip: SelectionChip) {
+    window.getSelection()?.removeAllRanges();
+    setSelectionChip(undefined);
+    const version = ++lookupVersion.current;
+    lookupRequest.current?.abort();
+    const request = new AbortController();
+    lookupRequest.current = request;
+    const { range } = chip;
+    const where = {
+      chapter,
+      paragraph: range.paragraph,
+      start: range.start,
+      end:
+        range.paragraph === range.endParagraph
+          ? range.end
+          : paragraphs[range.paragraph].length,
+    };
+    const base = {
+      where,
+      form: chip.text,
+      rect: chip.rect,
+      ...panelPlacement(chip.rect),
+    };
+    setPanel({ ...base, busy: true, passage: { range } });
+    try {
+      const data = await api<{ text: string; translation: string }>(
+        vocabulary,
+        { action: "translate", chapter, ...range },
+        "POST",
+        request.signal,
+      );
+      if (version === lookupVersion.current)
+        setPanel({
+          ...base,
+          form: data.text,
+          busy: false,
+          passage: { range, translation: data.translation },
+        });
+    } catch (e) {
+      if (version === lookupVersion.current && !request.signal.aborted)
+        setPanel({
+          ...base,
+          busy: false,
+          passage: { range },
+          error: (e as Error).message,
+        });
+    }
+  }
+
+  async function translateSentence(term: ReadingTerm) {
+    const update = (sentence: NonNullable<ReaderPanelState["sentence"]>) =>
+      setPanel((current) =>
+        current?.term?.id === term.id ? { ...current, sentence } : current,
+      );
+    update({ busy: true });
+    try {
+      const data = await api<{ translation: string }>(vocabulary, {
+        action: "translate",
+        chapter: term.chapter,
+        paragraph: term.paragraph,
+        start: term.offset,
+        endParagraph: term.paragraph,
+        end: term.offset + term.quote.length,
+      });
+      update({ busy: false, translation: data.translation });
+    } catch (e) {
+      update({ busy: false, error: (e as Error).message });
+    }
+  }
+
+  /** Mouse selection: short spans are looked up, longer passages translated. */
+  function selectedText() {
+    if (pointerType.current !== "mouse") return;
+    const chip = readSelectionIn(
+      article.current,
+      (text) => readingWords(text).length,
+    );
+    if (!chip) return;
+    if (!lookupSelection(chip)) void translatePassage(chip);
   }
 
   async function termAction(
@@ -1673,6 +1851,9 @@ function ReadingPage({
           <div
             className="reader-prose"
             lang="en"
+            onPointerDown={(event) => {
+              pointerType.current = event.pointerType || "mouse";
+            }}
             onPointerUp={() => window.setTimeout(selectedText, 0)}
           >
             {paragraphs.map((p, index) => {
@@ -1694,7 +1875,8 @@ function ReadingPage({
                     }
                   >
                     {readingWords(p).map((word, i) => {
-                      const separator = p.slice(offset, word.start);
+                      const prevOffset = offset;
+                      const separator = p.slice(prevOffset, word.start);
                       offset = word.end;
                       const term = marked.find(
                         (t) => t.start <= word.start && t.end >= word.end,
@@ -1702,20 +1884,48 @@ function ReadingPage({
                       const status = settings.highlights
                         ? (term?.status ?? "")
                         : "";
+                      const passageRange = panel?.passage?.range;
+                      const sepInPassage = spanInPassage(
+                        passageRange,
+                        index,
+                        prevOffset,
+                        word.start,
+                      );
+                      const inPassage = spanInPassage(
+                        passageRange,
+                        index,
+                        word.start,
+                        word.end,
+                      );
                       const selected =
+                        !passageRange &&
                         panel?.where.paragraph === index &&
                         panel.where.start <= word.start &&
                         panel.where.end >= word.end;
                       return (
                         <span key={word.start}>
-                          {separator}
+                          {sepInPassage ? (
+                            <span
+                              className="reader-passage-gap"
+                              data-passage="true"
+                            >
+                              {separator}
+                            </span>
+                          ) : (
+                            separator
+                          )}
                           <button
                             type="button"
                             tabIndex={i === 0 ? 0 : -1}
                             className="reader-token"
                             data-start={word.start}
+                            data-context={
+                              contextual(index, word.start, word.end) ||
+                              undefined
+                            }
                             data-status={status || undefined}
                             aria-pressed={selected}
+                            data-passage={inPassage || undefined}
                             onClick={(event) => select(event, index, word)}
                             onKeyDown={(event) => {
                               if (
@@ -1738,7 +1948,18 @@ function ReadingPage({
                         </span>
                       );
                     })}
-                    {p.slice(offset)}
+                    {spanInPassage(
+                      panel?.passage?.range,
+                      index,
+                      offset,
+                      p.length,
+                    ) ? (
+                      <span className="reader-passage-gap" data-passage="true">
+                        {p.slice(offset)}
+                      </span>
+                    ) : (
+                      p.slice(offset)
+                    )}
                   </p>
                 </Fragment>
               );
@@ -1995,251 +2216,71 @@ function ReadingPage({
           {notice}
         </p>
       )}
-      {panel && (
-        <aside
-          className="reader-lookup panel"
-          ref={lookupCard}
-          role="dialog"
-          aria-labelledby="lookup-heading"
+      {selectionChip && !panel && (
+        <div
+          className="reader-selection-chip"
+          role="toolbar"
+          aria-label="Acciones de la selección"
           style={
             {
-              "--lookup-left": `${panel.rect.left}px`,
-              "--lookup-top": `${panel.rect.bottom + 12}px`,
+              "--chip-left": `${selectionChip.rect.left + selectionChip.rect.width / 2}px`,
+              "--chip-top": `${selectionChip.rect.bottom + 10}px`,
             } as CSSProperties
           }
         >
-          <div className="reader-panel-head">
-            <div>
-              <p className="product-eyebrow">En este pasaje</p>
-              <h2
-                id="lookup-heading"
-                ref={lookupHeading}
-                tabIndex={-1}
-                lang="en"
-              >
-                {panel.term?.resolution?.lemma ?? panel.form}
-              </h2>
-            </div>
-            <button className="secondary compact" onClick={close}>
-              Cerrar
-            </button>
-          </div>
-          {panel.busy && (
-            <>
-              {preliminaryGloss(panel.form) && (
-                <p className="muted">
-                  Glosa preliminar · {preliminaryGloss(panel.form)}
-                </p>
-              )}
-              <p role="status">Buscando el sentido en esta oración…</p>
-            </>
-          )}
-          {panel.error && (
-            <>
-              <p className="alert" role="alert">
-                {panel.error}
-              </p>
+          {selectionChip.words <= 8 &&
+            selectionChip.range.paragraph ===
+              selectionChip.range.endParagraph && (
               <button
-                className="secondary"
-                onClick={() =>
-                  void lookup(
-                    panel.where,
-                    panel.form,
-                    panel.rect,
-                    panel.specific,
-                  )
-                }
+                type="button"
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => lookupSelection(selectionChip)}
               >
-                Reintentar
+                Significado
               </button>
-            </>
-          )}
-          {panel.sentenceTranslation !== undefined && (
-            <>
-              {panel.sentenceTranslation && (
-                <>
-                  <p className="reader-term-meta">Traducción de la oración</p>
-                  <p>{panel.sentenceTranslation}</p>
-                </>
-              )}
-              <button
-                className="secondary compact"
-                onClick={() =>
-                  void lookup(panel.where, panel.form, panel.rect, true)
-                }
-              >
-                Consultar este significado
-              </button>
-            </>
-          )}
-          {panel.term?.resolution && (
-            <>
-              <div className="reader-meaning-row">
-                <p className="reader-meaning">
-                  {panel.term.meaning ?? panel.term.resolution.meaning}
-                </p>
-                {panel.term.resolution.source && (
-                  <span className="vocabulary-badge">
-                    {panel.term.resolution.source === "dictionary"
-                      ? "Diccionario Vokai"
-                      : panel.term.resolution.source === "agent"
-                        ? "Agente IA"
-                        : "Preparado"}
-                  </span>
-                )}
-              </div>
-              <p className="reader-term-meta">
-                {panel.term.ipa
-                  ? `/${panel.term.ipa.replaceAll("/", "")}/`
-                  : panel.term.form}
-                {" · "}
-                {GRAMMAR_ES[panel.term.resolution.partOfSpeech]}
-              </p>
-              {panel.term.resolution.gloss && (
-                <p className="reader-term-gloss" lang="en">
-                  {panel.term.resolution.gloss}
-                </p>
-              )}
-              {panel.term.resolution.source !== "dictionary" ? (
-                <details className="lookup-translation">
-                  <summary>Traducción de la oración</summary>
-                  <p>{panel.term.resolution.translation}</p>
-                </details>
-              ) : (
-                !panel.term.resolution.translation.startsWith(
-                  "Sentido en contexto:",
-                ) && (
-                  <details className="lookup-translation">
-                    <summary>Traducción de la oración</summary>
-                    <p>{panel.term.resolution.translation}</p>
-                  </details>
-                )
-              )}
-              {panel.term.resolution.expression && (
-                <button
-                  type="button"
-                  className="secondary compact"
-                  onClick={() => {
-                    const phrase = panel.term!.resolution!.expression!;
-                    const start =
-                      panel.term!.offset + panel.term!.quote.indexOf(phrase);
-                    void lookup(
-                      { ...panel.where, start, end: start + phrase.length },
-                      phrase,
-                      panel.rect,
-                    );
-                  }}
-                >
-                  Consultar expresión «{panel.term.resolution.expression}»
-                </button>
-              )}
-              {panel.term.resolution.dictionarySenses &&
-              panel.term.resolution.dictionarySenses.length > 1 ? (
-                <details className="lookup-senses">
-                  <summary>
-                    Más significados en el diccionario (
-                    {panel.term.resolution.dictionarySenses.length})
-                  </summary>
-                  <ul className="lookup-sense-list">
-                    {panel.term.resolution.dictionarySenses.map((sense, i) => (
-                      <li key={i}>
-                        <div>
-                          <strong>{sense.meaning}</strong>{" "}
-                          <span className="reader-term-meta">
-                            · {GRAMMAR_ES[sense.partOfSpeech]}
-                          </span>
-                          {sense.gloss && (
-                            <small lang="en">{sense.gloss}</small>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          className="secondary compact"
-                          onClick={() =>
-                            void termAction(panel.term!, "save", sense.meaning)
-                          }
-                        >
-                          Usar
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              ) : (
-                panel.term.resolution.otherMeanings.length > 0 && (
-                  <details>
-                    <summary>Más significados</summary>
-                    <p>{panel.term.resolution.otherMeanings.join(" · ")}</p>
-                  </details>
-                )
-              )}
-              <div className="lookup-actions">
-                <button
-                  className="secondary compact"
-                  disabled={speaking}
-                  onClick={() => void pronounce(panel.term!)}
-                >
-                  {speaking ? "Preparando audio…" : "Escuchar"}
-                </button>
-                {includedIn.includes(target) ? (
-                  <button
-                    type="button"
-                    className="primary"
-                    onClick={() => onDeck(target)}
-                  >
-                    Abrir {targetName ?? "tu mazo"}
-                  </button>
-                ) : isSaved && targetName && target !== "new" ? (
-                  <button
-                    type="button"
-                    className="primary"
-                    disabled={preparing}
-                    onClick={() => void prepare(panel.term!.id)}
-                  >
-                    {preparing ? "Preparando…" : `Añadir al mazo ${targetName}`}
-                  </button>
-                ) : isSaved ? (
-                  <button
-                    type="button"
-                    className="primary"
-                    onClick={() => {
-                      close();
-                      setShowWords(true);
-                    }}
-                  >
-                    Ver mi vocabulario
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="primary"
-                    onClick={() => void termAction(panel.term!, "save")}
-                  >
-                    Guardar palabra
-                  </button>
-                )}
-                <button
-                  className="secondary compact"
-                  disabled={panel.term.status === "known"}
-                  onClick={() => void termAction(panel.term!, "known")}
-                >
-                  {panel.term.status === "known"
-                    ? "Sentido conocido"
-                    : "Marcar este sentido como conocido"}
-                </button>
-              </div>
-              <p className="lookup-state" role="status">
-                {includedIn.includes(target)
-                  ? "Ya está en tu mazo."
-                  : isSaved
-                    ? `Guardada en el vocabulario de ${reading.title}.`
-                    : panel.term.status === "known"
-                      ? "Este significado está marcado como conocido."
-                      : ""}
-              </p>
-            </>
-          )}
-        </aside>
+            )}
+          <button
+            type="button"
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => void translatePassage(selectionChip)}
+          >
+            Traducir
+          </button>
+        </div>
+      )}
+      {panel && (
+        <ReaderLookupPanel
+          panel={panel}
+          readingTitle={reading.title}
+          target={target}
+          targetName={targetName}
+          includedIn={includedIn}
+          isSaved={isSaved}
+          preparing={preparing}
+          speaking={speaking}
+          lookupCard={lookupCard}
+          lookupHeading={lookupHeading}
+          onClose={close}
+          onRetryPassage={(chip) => void translatePassage(chip)}
+          onRetryLookup={(where, form, rect, specific) =>
+            void lookup(where, form, rect, specific)
+          }
+          onLookupContext={lookupInContext}
+          onLookupExpression={(where, form, rect) =>
+            void lookup(where, form, rect)
+          }
+          onTranslateSentence={(term) => void translateSentence(term)}
+          onPronounce={(term) => void pronounce(term)}
+          onTermAction={(term, action, meaning) =>
+            void termAction(term, action, meaning)
+          }
+          onPrepare={(termId) => void prepare(termId)}
+          onOpenDeck={onDeck}
+          onOpenWords={() => {
+            close();
+            setShowWords(true);
+          }}
+        />
       )}
       {showAudioBar && (
         <ReaderAudioPlayer
