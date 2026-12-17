@@ -83,10 +83,12 @@ function PrimaryAction({
 export function LookupTermActions({
   term,
   destination,
+  children,
   actions,
 }: {
   term: ReadingTerm;
   destination: LookupDestination;
+  children: React.ReactNode;
   actions: VocabularyActions;
 }) {
   const known = term.status === "known";
@@ -106,18 +108,26 @@ export function LookupTermActions({
           destination={destination}
           actions={actions}
         />
-        <button
-          type="button"
-          className="secondary compact"
-          disabled={known}
-          onClick={() => void actions.termAction(term, "known")}
-        >
-          {known ? "Sentido conocido" : "Marcar este sentido como conocido"}
-        </button>
       </div>
-      <p className="lookup-state" role="status">
-        {stateLine(term, destination)}
-      </p>
+      {known || destination.isSaved ? (
+        <p className="lookup-state" role="status">
+          {stateLine(term, destination)}
+        </p>
+      ) : null}
+      <details className="lookup-more-actions">
+        <summary>Más opciones</summary>
+        {children}
+        <div>
+          <button
+            type="button"
+            className="secondary compact"
+            disabled={known}
+            onClick={() => void actions.termAction(term, "known")}
+          >
+            {known ? "Sentido conocido" : "Marcar este sentido como conocido"}
+          </button>
+        </div>
+      </details>
     </>
   );
 }

@@ -43,7 +43,13 @@ export function readSelectionIn(
     );
   const startEl = paragraphOf(range.startContainer);
   const endEl = paragraphOf(range.endContainer);
-  if (!startEl || !endEl || !container?.contains(startEl)) return;
+  if (
+    !startEl ||
+    !endEl ||
+    !container?.contains(startEl) ||
+    !container.contains(endEl)
+  )
+    return;
   const offsetIn = (element: HTMLElement, node: Node, offset: number) => {
     const before = new Range();
     before.selectNodeContents(element);
@@ -56,6 +62,21 @@ export function readSelectionIn(
     endParagraph: Number(endEl.dataset.paragraph),
     end: offsetIn(endEl, range.endContainer, range.endOffset),
   };
+  if (passage.end === 0 && passage.endParagraph > passage.paragraph) {
+    const last = container.querySelector<HTMLElement>(
+      `[data-paragraph="${passage.endParagraph - 1}"]`,
+    );
+    if (!last) return;
+    passage.endParagraph--;
+    passage.end = last.textContent.length;
+  }
+  if (
+    passage.start === startEl.textContent.length &&
+    passage.paragraph < passage.endParagraph
+  ) {
+    passage.paragraph++;
+    passage.start = 0;
+  }
   const text = selection.toString().trim();
   if (!text || passage.endParagraph < passage.paragraph) return;
   return {

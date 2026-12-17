@@ -1,6 +1,7 @@
 "use client";
 
 import type { CSSProperties, RefObject } from "react";
+import { X } from "lucide-react";
 import { preliminaryGloss } from "../../../../src/domain/reader-lexicon";
 import type {
   ReadingLocation,
@@ -10,18 +11,14 @@ import type { ReaderSelection } from "../selection/use-reader-selection";
 import type { PassageRange } from "../selection/reader-selection";
 import type { VocabularyActions } from "../vocabulary/use-vocabulary-actions";
 import { LookupTerm } from "./lookup-term";
-import {
-  LookupTermActions,
-  type LookupDestination,
-} from "./lookup-term-actions";
+import type { LookupDestination } from "./lookup-term-actions";
 import type { WordLookup } from "./use-word-lookup";
 
 export type ReaderPanelState = {
+  selectedRange?: PassageRange;
   where: ReadingLocation;
   form: string;
   rect: DOMRect;
-  above: boolean;
-  bottomOffset: number;
   term?: ReadingTerm;
   error?: string;
   busy: boolean;
@@ -48,6 +45,7 @@ export function ReaderLookupPanel({
   selection,
   actions,
   destination,
+  annotationTools,
 }: {
   panel: ReaderPanelState | undefined;
   cardRef: RefObject<HTMLElement | null>;
@@ -57,6 +55,7 @@ export function ReaderLookupPanel({
   selection: ReaderSelection;
   actions: VocabularyActions;
   destination: LookupDestination;
+  annotationTools?: React.ReactNode;
 }) {
   if (!panel) return null;
   const { term } = panel;
@@ -79,27 +78,37 @@ export function ReaderLookupPanel({
     <aside
       className="reader-lookup panel"
       data-mode={panel.passage ? "passage" : undefined}
-      data-above={panel.above || undefined}
       ref={cardRef}
       role="dialog"
       aria-labelledby="lookup-heading"
       style={
         {
           "--lookup-left": `${panel.rect.left}px`,
-          "--lookup-top": `${panel.rect.bottom + 12}px`,
-          "--lookup-bottom": `${panel.bottomOffset}px`,
         } as CSSProperties
       }
     >
       <div className="reader-panel-head">
         <div>
-          <p className="product-eyebrow">En este pasaje</p>
-          <h2 id="lookup-heading" ref={headingRef} tabIndex={-1} lang="en">
-            {panel.passage ? "Traducción" : (resolution?.lemma ?? panel.form)}
+          <h2
+            id="lookup-heading"
+            ref={headingRef}
+            tabIndex={-1}
+            lang={panel.passage ? undefined : "en"}
+            className={panel.passage ? "visually-hidden" : undefined}
+          >
+            {panel.passage
+              ? "Traducción del pasaje"
+              : (resolution?.lemma ?? panel.form)}
           </h2>
         </div>
-        <button type="button" className="secondary compact" onClick={onClose}>
-          Cerrar
+        <button
+          type="button"
+          className="reader-lookup-close"
+          onClick={onClose}
+          aria-label="Cerrar consulta"
+          title="Cerrar"
+        >
+          <X aria-hidden="true" size={18} />
         </button>
       </div>
       {panel.busy && (
@@ -124,7 +133,6 @@ export function ReaderLookupPanel({
       )}
       {panel.passage && (
         <div className="lookup-passage">
-          <blockquote lang="en">{panel.form}</blockquote>
           {panel.passage.translation && (
             <p className="lookup-passage-translation">
               {panel.passage.translation}
@@ -152,6 +160,8 @@ export function ReaderLookupPanel({
       {term && resolution && (
         <>
           <LookupTerm
+            key={term.id}
+            destination={destination}
             panel={panel}
             term={term}
             resolution={resolution}
@@ -162,13 +172,9 @@ export function ReaderLookupPanel({
               void words.lookup(where, form, rect)
             }
           />
-          <LookupTermActions
-            term={term}
-            destination={destination}
-            actions={actions}
-          />
         </>
       )}
+      {annotationTools != null && annotationTools}
     </aside>
   );
 }

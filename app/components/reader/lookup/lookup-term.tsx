@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  LookupTermActions,
+  type LookupDestination,
+} from "./lookup-term-actions";
 import { GRAMMAR_ES } from "../../../../src/domain/learning-labels";
 import type {
   ReadingLocation,
@@ -100,6 +104,7 @@ function OtherSenses({
 /** Meaning, pronunciation and sentence context of the looked-up word. */
 export function LookupTerm({
   panel,
+  destination,
   term,
   resolution,
   actions,
@@ -108,6 +113,7 @@ export function LookupTerm({
   onLookupExpression,
 }: {
   panel: ReaderPanelState;
+  destination: LookupDestination;
   term: ReadingTerm;
   resolution: Resolution;
   actions: VocabularyActions;
@@ -127,14 +133,7 @@ export function LookupTerm({
   const expression = resolution.expression;
   return (
     <>
-      <div className="reader-meaning-row">
-        <p className="reader-meaning">{term.meaning ?? resolution.meaning}</p>
-        {resolution.source && (
-          <span className="vocabulary-badge">
-            {SOURCE_LABELS[resolution.source] ?? "Preparado"}
-          </span>
-        )}
-      </div>
+      <p className="reader-meaning">{term.meaning ?? resolution.meaning}</p>
       <p className="reader-term-meta">
         {term.ipa &&
           term.form.toLowerCase() !== resolution.lemma.toLowerCase() && (
@@ -144,33 +143,21 @@ export function LookupTerm({
         {" · "}
         {GRAMMAR_ES[resolution.partOfSpeech]}
       </p>
-      {term.pronunciations?.length ? (
-        <details className="lookup-translation">
-          <summary>
-            Pronunciación · Inglés de EE. UU. ({term.pronunciations.length})
-          </summary>
-          {term.pronunciations.map((item, i) => (
-            <p key={item.audioUrl}>
-              <button
-                type="button"
-                className="secondary compact"
-                disabled={actions.speaking}
-                onClick={() => void actions.pronounce(term, i)}
-              >
-                Escuchar {item.ipa}
-              </button>{" "}
-              {item.senseHint}
-              <br />
-              <small>Aprox. en español · {item.spanishApprox}</small>
-            </p>
-          ))}
-          <small>Fuente · CMUdict</small>
-        </details>
-      ) : null}
-      {resolution.gloss && (
-        <p className="reader-term-gloss" lang="en">
-          {resolution.gloss}
-        </p>
+      {expression && (
+        <button
+          type="button"
+          className="lookup-expression"
+          onClick={() => {
+            const start = term.offset + term.quote.indexOf(expression);
+            onLookupExpression(
+              { ...panel.where, start, end: start + expression.length },
+              expression,
+              panel.rect,
+            );
+          }}
+        >
+          Ver expresión «{expression}»
+        </button>
       )}
       <SentenceSection
         panel={panel}
@@ -182,46 +169,69 @@ export function LookupTerm({
           {panel.sentence.error}
         </p>
       )}
-      {!contextual && (
-        <div className="lookup-context-actions">
-          {needsSentence && (
+      <LookupTermActions
+        term={term}
+        actions={actions}
+        destination={destination}
+      >
+        {!contextual && (
+          <div className="lookup-context-actions">
+            {needsSentence && (
+              <button
+                type="button"
+                className="secondary compact"
+                disabled={panel.sentence?.busy}
+                onClick={() => onTranslateSentence(term)}
+              >
+                {panel.sentence?.busy
+                  ? "Traduciendo…"
+                  : "Traducir oración completa"}
+              </button>
+            )}
             <button
               type="button"
               className="secondary compact"
-              disabled={panel.sentence?.busy}
-              onClick={() => onTranslateSentence(term)}
+              onClick={() => onLookupContext(panel.where, panel.rect)}
             >
-              {panel.sentence?.busy
-                ? "Traduciendo…"
-                : "Traducir oración completa"}
+              Revisar significado en contexto
             </button>
-          )}
-          <button
-            type="button"
-            className="secondary compact"
-            onClick={() => onLookupContext(panel.where, panel.rect)}
-          >
-            Reinterpretar en la oración
-          </button>
-        </div>
-      )}
-      {expression && (
-        <button
-          type="button"
-          className="secondary compact"
-          onClick={() => {
-            const start = term.offset + term.quote.indexOf(expression);
-            onLookupExpression(
-              { ...panel.where, start, end: start + expression.length },
-              expression,
-              panel.rect,
-            );
-          }}
-        >
-          Consultar expresión «{expression}»
-        </button>
-      )}
-      <OtherSenses term={term} resolution={resolution} actions={actions} />
+          </div>
+        )}
+        {resolution.gloss && (
+          <p className="reader-term-gloss" lang="en">
+            {resolution.gloss}
+          </p>
+        )}
+        <OtherSenses term={term} resolution={resolution} actions={actions} />
+        {term.pronunciations?.length ? (
+          <details className="lookup-translation">
+            <summary>
+              Pronunciación · Inglés de EE. UU. ({term.pronunciations.length})
+            </summary>
+            {term.pronunciations.map((item, i) => (
+              <p key={item.audioUrl}>
+                <button
+                  type="button"
+                  className="secondary compact"
+                  disabled={actions.speaking}
+                  onClick={() => void actions.pronounce(term, i)}
+                >
+                  Escuchar {item.ipa}
+                </button>{" "}
+                {item.senseHint}
+                <br />
+                <small>Aprox. en español · {item.spanishApprox}</small>
+              </p>
+            ))}
+            <small>Fuente · CMUdict</small>
+          </details>
+        ) : null}
+        {resolution.source && (
+          <small className="reader-term-meta">
+            {SOURCE_LABELS[resolution.source] ?? "Preparado"}
+          </small>
+        )}
+      </LookupTermActions>
     </>
   );
 }

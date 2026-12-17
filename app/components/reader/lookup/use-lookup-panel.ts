@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useLayoutEffect,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import type { ReadingTerm } from "../../../../src/domain/reading";
 import { locationKey } from "../reading-api";
 import type { ReaderPanelState } from "./reader-lookup-panel";
@@ -36,6 +42,41 @@ export function useLookupPanel() {
   }, []);
 
   const where = panel ? locationKey(panel.where) : "";
+
+  const rect = panel?.rect;
+  useLayoutEffect(() => {
+    const el = card.current;
+    if (!rect || !el) return;
+    const position = () => {
+      const gap = 12,
+        height = el.offsetHeight;
+      const moreSpaceAbove = rect.top > window.innerHeight - rect.bottom;
+      el.dataset.placement = moreSpaceAbove ? "above" : "below";
+      const below = rect.bottom + gap;
+      const above = rect.top - gap - height;
+      const limit = window.innerHeight - height - gap;
+      const top =
+        below <= limit - 60
+          ? below
+          : above >= gap
+            ? above
+            : moreSpaceAbove
+              ? above
+              : below;
+      el.style.setProperty(
+        "--lookup-top",
+        Math.max(gap, Math.min(limit, top)) + "px",
+      );
+    };
+    position();
+    const observer = new ResizeObserver(position);
+    observer.observe(el);
+    window.addEventListener("resize", position);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", position);
+    };
+  }, [rect]);
 
   useEffect(() => {
     if (where && trigger.current?.matches(":focus-visible")) {
@@ -111,13 +152,3 @@ export function useLookupPanel() {
 }
 
 export type LookupPanel = ReturnType<typeof useLookupPanel>;
-
-/** Places the card above the word when there is little room below it. */
-export function panelPlacement(rect: DOMRect) {
-  const spaceAbove = rect.top - 24;
-  const spaceBelow = window.innerHeight - rect.bottom - 76;
-  return {
-    above: spaceBelow < 360 && spaceAbove > spaceBelow,
-    bottomOffset: Math.max(12, window.innerHeight - rect.top + 12),
-  };
-}

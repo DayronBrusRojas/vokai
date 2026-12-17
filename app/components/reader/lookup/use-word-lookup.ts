@@ -17,7 +17,7 @@ import {
 import { readContextEngine } from "./context-engine";
 import type { ReaderPanelState } from "./reader-lookup-panel";
 import type { SelectionChip } from "../selection/reader-selection";
-import { panelPlacement, type LookupPanel } from "./use-lookup-panel";
+import type { LookupPanel } from "./use-lookup-panel";
 
 const LOOKUP_ATTEMPTS = 30;
 const LOOKUP_RETRY_MS = 750;
@@ -59,6 +59,7 @@ export function useWordLookup({
     form: string,
     rect: DOMRect,
     specific = false,
+    selectedRange?: SelectionChip["range"],
   ) {
     const measure = startLookupMeasurement(vocabulary);
     let agentRequested = false;
@@ -66,7 +67,7 @@ export function useWordLookup({
     const { id, signal } = panelState.begin();
     audio.current?.pause();
     const key = locationKey(where);
-    const base = { where, form, rect, ...panelPlacement(rect) };
+    const base = { selectedRange, where, form, rect };
     const found = specific ? undefined : cache.current.get(key);
     if (found) {
       foreground.current = false;
@@ -141,7 +142,6 @@ export function useWordLookup({
       where,
       form: chip.text,
       rect: chip.rect,
-      ...panelPlacement(chip.rect),
     };
     setPanel({ ...base, busy: true, passage: { range } });
     try {

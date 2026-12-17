@@ -157,7 +157,7 @@ export function useReaderSelection({
     };
     clearSelection();
     const form = paragraphs[range.paragraph].slice(where.start, where.end);
-    void words.lookup(where, form, selection.rect);
+    void words.lookup(where, form, selection.rect, false, range);
     return true;
   }
 
@@ -170,11 +170,16 @@ export function useReaderSelection({
   function finishMouseSelection() {
     if (pointerType.current !== "mouse") return;
     const selection = readSelectionIn(article.current, countWords);
-    if (selection && !lookupSelection(selection)) translatePassage(selection);
+    if (
+      selection &&
+      (/[.!?;,:]/.test(selection.text) || !lookupSelection(selection))
+    )
+      translatePassage(selection);
   }
 
   return {
     chip,
+    clearSelection,
     contextual,
     setPointerType: (type: string) => {
       pointerType.current = type;
