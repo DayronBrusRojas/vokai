@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { ArrowUpRight } from "lucide-react";
 
 const chapters = [
   ["inicio", "Inicio"],
@@ -115,7 +116,8 @@ export function EditorialNavigation() {
             </span>
           </button>
           <Link href="/aprender" className="landing-enter">
-            Entrar <span aria-hidden="true">↗</span>
+            Entrar{" "}
+            <ArrowUpRight className="inline-icon" size="1em" aria-hidden />
           </Link>
         </div>
       </div>

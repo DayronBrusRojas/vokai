@@ -5,6 +5,13 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Rating } from "../../src/domain/decks";
 import { nextReview } from "../../src/domain/review";
+import {
+  ArrowDown,
+  ArrowDownRight,
+  ArrowUp,
+  ArrowUpRight,
+  Sparkle,
+} from "lucide-react";
 
 const grades = [
   ["again", "Otra vez"],
@@ -160,7 +167,8 @@ export function LandingDemo() {
           </header>
           <div className="reader-folio">
             <p className="landing-kicker folio-label">
-              <span aria-hidden="true">✦</span> El pasaje inundado
+              <Sparkle className="inline-icon" size="1em" aria-hidden /> El
+              pasaje inundado
             </p>
             <blockquote lang="en" className="demo-passage">
               <span className="demo-capital">M</span>ara lifted the{" "}
@@ -193,14 +201,19 @@ export function LandingDemo() {
                 onClick={() => void saveWord()}
               >
                 {saved ? "Volver a la tarjeta" : "Guardar y ver tarjeta"}{" "}
-                <span aria-hidden="true">↘</span>
+                <ArrowDownRight
+                  className="inline-icon"
+                  size="1em"
+                  aria-hidden
+                />
               </button>
             </div>
             <Link
               className="landing-alt reader-link"
               href="/aprender?modo=lectura"
             >
-              Abrir una lectura propia <span aria-hidden="true">↗</span>
+              Abrir una lectura propia{" "}
+              <ArrowUpRight className="inline-icon" size="1em" aria-hidden />
             </Link>
           </div>
         </div>
@@ -228,7 +241,8 @@ export function LandingDemo() {
               ver la respuesta.
             </p>
             <Link className="landing-alt" href="/aprender?modo=mazo">
-              Crear un mazo automático <span aria-hidden="true">↗</span>
+              Crear un mazo automático{" "}
+              <ArrowUpRight className="inline-icon" size="1em" aria-hidden />
             </Link>
           </header>
           <article
@@ -237,7 +251,8 @@ export function LandingDemo() {
             data-revealed={revealed || undefined}
           >
             <p className="landing-kicker card-caption">
-              <span aria-hidden="true">✦</span> Tarjeta de ejemplo
+              <Sparkle className="inline-icon" size="1em" aria-hidden /> Tarjeta
+              de ejemplo
             </p>
             <div className="demo-card-term">
               <strong lang="en">lantern</strong>
@@ -306,14 +321,15 @@ export function LandingDemo() {
                 </div>
                 {revealed && (
                   <a className="landing-alt" href="#recuerda">
-                    Probar el repaso <span aria-hidden="true">↓</span>
+                    Probar el repaso{" "}
+                    <ArrowDown className="inline-icon" size="1em" aria-hidden />
                   </a>
                 )}
               </>
             ) : (
               <a className="landing-alt" href="#descubre">
                 Guarda la palabra en el lector para activar la tarjeta{" "}
-                <span aria-hidden="true">↑</span>
+                <ArrowUp className="inline-icon" size="1em" aria-hidden />
               </a>
             )}
           </article>
@@ -343,7 +359,8 @@ export function LandingDemo() {
           <div className="recall-notebook">
             <div className="recall-log">
               <p className="landing-kicker">
-                <span aria-hidden="true">✦</span> Repaso de ejemplo
+                <Sparkle className="inline-icon" size="1em" aria-hidden />{" "}
+                Repaso de ejemplo
               </p>
               <p className="recall-term" lang="en">
                 lantern

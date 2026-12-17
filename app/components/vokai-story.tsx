@@ -20,6 +20,13 @@ import {
   type BeatId,
   type FocusRequest,
 } from "./story-motion";
+import {
+  ArrowDown,
+  ArrowDownRight,
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+} from "lucide-react";
 
 const base = "/vokai/story/";
 const fullSceneSizes = "max(100vw, 150svh)";
@@ -114,11 +121,13 @@ function ImportOptions({
         <StartWithUrl fieldId={last ? "next-reading-url" : "start-url"} />
       ) : (
         <Link className="story-action" href="/aprender?modo=mazo">
-          Crear mi mazo <span aria-hidden="true">↗</span>
+          Crear mi mazo{" "}
+          <ArrowUpRight className="inline-icon" size="1em" aria-hidden />
         </Link>
       )}
       <Link className="story-link" href="/aprender?modo=lectura">
-        Importar un archivo o pegar texto <span aria-hidden="true">↗</span>
+        Importar un archivo o pegar texto{" "}
+        <ArrowUpRight className="inline-icon" size="1em" aria-hidden />
       </Link>
     </div>
   );
@@ -258,7 +267,8 @@ export function VokaiStory({ urlEnabled }: { urlEnabled: boolean }) {
             <span className="visually-hidden"> movimiento</span>
           </button>
           <Link className="story-account" href="/aprender">
-            Entrar <span aria-hidden="true">↗</span>
+            Entrar{" "}
+            <ArrowUpRight className="inline-icon" size="1em" aria-hidden />
           </Link>
         </div>
       </header>
@@ -314,7 +324,8 @@ export function VokaiStory({ urlEnabled }: { urlEnabled: boolean }) {
               </div>
               <div className="cover-colophon">
                 <a href="#mundos" onClick={(event) => move("mundos", event)}>
-                  Leer el fragmento <span aria-hidden="true">↓</span>
+                  Leer el fragmento{" "}
+                  <ArrowDown className="inline-icon" size="1em" aria-hidden />
                 </a>
               </div>
             </section>
@@ -362,7 +373,12 @@ export function VokaiStory({ urlEnabled }: { urlEnabled: boolean }) {
                     href="#descubre"
                     onClick={(event) => move("descubre", event)}
                   >
-                    Encontrar la palabra <span aria-hidden="true">↘</span>
+                    Encontrar la palabra{" "}
+                    <ArrowDownRight
+                      className="inline-icon"
+                      size="1em"
+                      aria-hidden
+                    />
                   </a>
                 </div>
               </div>
@@ -415,7 +431,11 @@ export function VokaiStory({ urlEnabled }: { urlEnabled: boolean }) {
                     }}
                   >
                     {saved ? "Ver tarjeta" : "Guardar palabra"}{" "}
-                    <span aria-hidden="true">↗</span>
+                    <ArrowUpRight
+                      className="inline-icon"
+                      size="1em"
+                      aria-hidden
+                    />
                   </button>
                 </div>
               </div>
@@ -501,7 +521,8 @@ export function VokaiStory({ urlEnabled }: { urlEnabled: boolean }) {
                   href="#mazo"
                   onClick={(event) => move("mazo", event, false, true)}
                 >
-                  Ver el mazo <span aria-hidden="true">→</span>
+                  Ver el mazo{" "}
+                  <ArrowRight className="inline-icon" size="1em" aria-hidden />
                 </a>
               </div>
             </section>
@@ -520,7 +541,12 @@ export function VokaiStory({ urlEnabled }: { urlEnabled: boolean }) {
                   <em>Un mazo.</em>
                 </h2>
                 <Link className="story-action" href="/aprender?modo=mazo">
-                  Crear un mazo <span aria-hidden="true">↗</span>
+                  Crear un mazo{" "}
+                  <ArrowUpRight
+                    className="inline-icon"
+                    size="1em"
+                    aria-hidden
+                  />
                 </Link>
               </div>
               <div
@@ -618,7 +644,11 @@ export function VokaiStory({ urlEnabled }: { urlEnabled: boolean }) {
                             i === review?.day ? "Un repaso" : "Sin actividad"
                           }
                         >
-                          {i === review?.day ? "✓" : "·"}
+                          {i === review?.day ? (
+                            <Check size={14} aria-hidden />
+                          ) : (
+                            "·"
+                          )}
                         </b>
                       </li>
                     ))}
@@ -701,7 +731,8 @@ export function VokaiStory({ urlEnabled }: { urlEnabled: boolean }) {
           </a>
         </details>
         <Link className="story-link" href="/aprender">
-          Mi espacio de estudio <span aria-hidden="true">↗</span>
+          Mi espacio de estudio{" "}
+          <ArrowUpRight className="inline-icon" size="1em" aria-hidden />
         </Link>
       </footer>
     </div>

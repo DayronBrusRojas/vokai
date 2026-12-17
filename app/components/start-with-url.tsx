@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
+import { ArrowUpRight } from "lucide-react";
 
 export function StartWithUrl({ fieldId = "start-url" }: { fieldId?: string }) {
   const router = useRouter();
@@ -32,7 +33,8 @@ export function StartWithUrl({ fieldId = "start-url" }: { fieldId?: string }) {
         required
       />
       <button className="primary landing-primary" type="submit">
-        Crear mi mazo <span aria-hidden="true">↗</span>
+        Crear mi mazo{" "}
+        <ArrowUpRight className="inline-icon" size="1em" aria-hidden />
       </button>
     </form>
   );

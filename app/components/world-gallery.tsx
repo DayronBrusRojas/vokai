@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { WorldArtwork, worlds } from "./world-covers";
+import { Sparkle } from "lucide-react";
 
 export function WorldGallery({ privateEdition }: { privateEdition: boolean }) {
   const [{ selected, previous }, setSelection] = useState({
@@ -52,7 +53,8 @@ export function WorldGallery({ privateEdition }: { privateEdition: boolean }) {
             key={world.id}
           >
             <p className="landing-kicker">
-              {world.name} <span aria-hidden="true">✦</span>
+              {world.name}{" "}
+              <Sparkle className="inline-icon" size="1em" aria-hidden />
             </p>
             <strong lang="en">{world.term}</strong>
             <span>{world.meaning}</span>

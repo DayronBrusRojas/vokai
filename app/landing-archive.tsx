@@ -6,6 +6,7 @@ import { StartWithUrl } from "./components/start-with-url";
 import { WorldArtwork, worlds } from "./components/world-covers";
 import { WorldGallery } from "./components/world-gallery";
 import { hasPrivateCoverSet, localEditorialHost } from "./editorial-media";
+import { ArrowDown, ArrowUpRight, Sparkle } from "lucide-react";
 import "./landing.css";
 
 const sources = [
@@ -97,7 +98,8 @@ export default async function Home({
           </div>
           <div className="landing-intro landing-wrap">
             <p className="landing-kicker hero-kicker">
-              <span aria-hidden="true">✦</span> Inglés a partir de tus lecturas
+              <Sparkle className="inline-icon" size="1em" aria-hidden /> Inglés
+              a partir de tus lecturas
             </p>
             <h1 id="landing-title">
               Cada historia
@@ -117,21 +119,32 @@ export default async function Home({
                   className="primary landing-primary"
                   href="/aprender?modo=mazo"
                 >
-                  Crear mi mazo <span aria-hidden="true">↗</span>
+                  Crear mi mazo{" "}
+                  <ArrowUpRight
+                    className="inline-icon"
+                    size="1em"
+                    aria-hidden
+                  />
                 </Link>
               )}
               <div className="hero-links">
                 <Link className="landing-alt" href="/aprender?modo=lectura">
-                  Importar y elegir palabras <span aria-hidden="true">↗</span>
+                  Importar y elegir palabras{" "}
+                  <ArrowUpRight
+                    className="inline-icon"
+                    size="1em"
+                    aria-hidden
+                  />
                 </Link>
                 <a className="landing-alt" href="#descubre">
-                  Probar con un fragmento <span aria-hidden="true">↓</span>
+                  Probar con un fragmento{" "}
+                  <ArrowDown className="inline-icon" size="1em" aria-hidden />
                 </a>
               </div>
             </div>
           </div>
           <a className="hero-next" href="#mundos">
-            <span aria-hidden="true">↓</span>
+            <ArrowDown className="inline-icon" size="1em" aria-hidden />
             <span>Explorar mundos</span>
           </a>
         </section>
@@ -150,7 +163,8 @@ export default async function Home({
           <div className="close-book landing-wrap">
             <div className="close-copy">
               <p className="landing-kicker">
-                <span aria-hidden="true">✦</span> Tu próxima historia
+                <Sparkle className="inline-icon" size="1em" aria-hidden /> Tu
+                próxima historia
               </p>
               <h2 id="landing-close">
                 ¿Qué quieres <em>leer hoy?</em>
@@ -165,10 +179,20 @@ export default async function Home({
                   href="/aprender?modo=mazo"
                   className="primary landing-primary"
                 >
-                  Crear un mazo <span aria-hidden="true">↗</span>
+                  Crear un mazo{" "}
+                  <ArrowUpRight
+                    className="inline-icon"
+                    size="1em"
+                    aria-hidden
+                  />
                 </Link>
                 <Link href="/aprender?modo=lectura" className="landing-alt">
-                  Leer y guardar palabras <span aria-hidden="true">↗</span>
+                  Leer y guardar palabras{" "}
+                  <ArrowUpRight
+                    className="inline-icon"
+                    size="1em"
+                    aria-hidden
+                  />
                 </Link>
               </div>
             </div>
@@ -231,7 +255,8 @@ export default async function Home({
           </p>
         </details>
         <Link href="/aprender" className="landing-alt">
-          Mi espacio de estudio <span aria-hidden="true">↗</span>
+          Mi espacio de estudio{" "}
+          <ArrowUpRight className="inline-icon" size="1em" aria-hidden />
         </Link>
       </footer>
     </div>
