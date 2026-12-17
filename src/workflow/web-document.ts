@@ -73,7 +73,7 @@ export interface RecoveredDocument {
 }
 
 const subtitleKind =
-  /^(?:prologue|epilogue|interlude|side story|extra|afterword|special|bonus|final|finale)/i;
+  /^(?:prologue|epilogue|interlude|side story|extra|afterword|special|bonus|final|finale)\b/i;
 
 /** Detects a secondary chapter heading such as "Epilogue 1" next to "Chapter 270". */
 function detectSubtitle(document: Document) {
@@ -88,10 +88,10 @@ function detectSubtitle(document: Document) {
     ? normalized(next.textContent ?? "")
     : "";
   const siblingKind = subtitleKind.test(sibling) ? sibling : "";
-  const fromTitle = new RegExp(
-    "^(?:chapter|ch\.?|cap[ií]tulo)\s*#?\d+(?:\.\d+)?\s*[:\-–—|]\s*(.+)$",
-    "iu",
-  ).exec(normalized(heading?.textContent ?? ""))?.[1];
+  const fromTitle =
+    /^(?:chapter|ch\.?|cap[ií]tulo)\s*#?\d+(?:\.\d+)?\s*[:|–—-]\s*(.+)$/iu.exec(
+      normalized(heading?.textContent ?? ""),
+    )?.[1];
   const found =
     [marked, siblingKind].find((value) => value && value.length <= 120) ||
     (fromTitle && subtitleKind.test(fromTitle) ? fromTitle : "");
