@@ -86,8 +86,14 @@ export function ReaderBottomBar({
           <button
             type="button"
             className="reader-bar-button"
-            aria-label="Traducir capítulo al español"
-            title="Traducir capítulo"
+            aria-label={
+              translation.active
+                ? "Volver al texto en inglés"
+                : "Traducir capítulo al español"
+            }
+            title={
+              translation.active ? "Volver al inglés" : "Traducir capítulo"
+            }
             aria-pressed={translation.active}
             aria-busy={translation.busy}
             onClick={onTranslate}

@@ -10,6 +10,8 @@ import { readingWords, type ReadingTerm } from "../../../../src/domain/reading";
 import type { ReaderPanelState } from "../lookup/reader-lookup-panel";
 import { spanInPassage } from "../selection/reader-selection";
 import type { ReaderSelection } from "../selection/use-reader-selection";
+import type { ChapterTranslation } from "./use-chapter-translation";
+import { ParagraphEnd, SpanishParagraph } from "./paragraph-language";
 
 interface ProseProps {
   book: Notebook;
@@ -22,8 +24,8 @@ interface ProseProps {
   figures: (at: number) => ReactNode;
   /** Taps, double taps, mouse selections and touch drags. */
   selection: ReaderSelection;
-  /** Spanish text by paragraph when the whole chapter is translated. */
-  translations?: Record<number, string>;
+  /** Spanish in place of English, per chapter or per paragraph. */
+  translation: ChapterTranslation;
 }
 
 /** Left/right arrows move focus between the words of a paragraph. */
@@ -130,8 +132,33 @@ function Paragraph({
           </span>
         );
       })}
-      {renderSlice(tail, text.length)}
+      <ParagraphEnd
+        spanish={false}
+        pending={props.translation.pending(index)}
+        onToggle={() => props.translation.toggleParagraph(index)}
+      >
+        {renderSlice(tail, text.length)}
+      </ParagraphEnd>
     </p>
+  );
+}
+
+function ProseParagraph(item: {
+  index: number;
+  text: string;
+  props: ProseProps;
+}) {
+  const { translation, speakingParagraph } = item.props;
+  const spanish = translation.spanish(item.index);
+  return spanish ? (
+    <SpanishParagraph
+      index={item.index}
+      text={spanish}
+      speaking={speakingParagraph === item.index}
+      onToggle={() => translation.toggleParagraph(item.index)}
+    />
+  ) : (
+    <Paragraph {...item} />
   );
 }
 
@@ -168,12 +195,7 @@ export function ReaderProse(props: ProseProps) {
         <Fragment key={index}>
           {props.figures(index)}
           {index >= props.first && (
-            <Paragraph index={index} text={text} props={props} />
-          )}
-          {index >= props.first && props.translations?.[index] && (
-            <p className="reader-translation" lang="es">
-              {props.translations[index]}
-            </p>
+            <ProseParagraph index={index} text={text} props={props} />
           )}
         </Fragment>
       ))}

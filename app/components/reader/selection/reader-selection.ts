@@ -43,9 +43,12 @@ export function readSelectionIn(
     );
   const startEl = paragraphOf(range.startContainer);
   const endEl = paragraphOf(range.endContainer);
+  // Spanish paragraphs replace the original text: their offsets differ.
   if (
     !startEl ||
     !endEl ||
+    startEl.lang === "es" ||
+    endEl.lang === "es" ||
     !container?.contains(startEl) ||
     !container.contains(endEl)
   )

@@ -267,7 +267,7 @@ export function ReadingPage({
               />
             )}
             selection={selection}
-            translations={chapterTranslation.translations}
+            translation={chapterTranslation}
           />
           <ChapterActions
             chapter={chapter}

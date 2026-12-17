@@ -26,17 +26,29 @@
 .reader .reader-token {
   font-weight: inherit;
 }
-/* Whole-chapter Spanish translation, read right under its paragraph. */
-.reader .reader-prose p:has(+ .reader-translation) {
-  margin-bottom: 0.3em;
-}
-.reader .reader-prose .reader-translation {
-  padding-left: 0.8em;
-  border-left: 2px solid color-mix(in srgb, var(--brand) 45%, transparent);
-  color: var(--soft-ink, var(--muted));
-  font-size: 0.86em;
-  line-height: 1.6;
+/* Spanish shown in place of the English paragraph. */
+.reader .reader-prose .reader-spanish {
   hyphens: manual;
+}
+/* Final punctuation plus room after it: a double tap switches language. */
+.reader .reader-paragraph-end {
+  display: inline;
+  margin: 0 -0.6em 0 0;
+  padding: 0 0.6em 0 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+.reader .reader-paragraph-end[aria-busy] {
+  animation: reader-pending 1s ease-in-out infinite alternate;
+}
+@keyframes reader-pending {
+  to {
+    opacity: 0.35;
+  }
 }
 
 /* Chapter header */

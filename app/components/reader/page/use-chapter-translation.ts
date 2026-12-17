@@ -8,16 +8,22 @@ import { api, messageOf } from "../reading-api";
 type Progress = {
   chapter: number;
   translations: Record<number, string>;
-  next: number | null;
+  /** Whole-chapter cursor: null once every paragraph is translated. */
+  next?: number | null;
   error?: string;
+  /** Paragraphs shown in the other language than the chapter mode. */
+  flipped: number[];
+  pending: number[];
 };
 
 const parseFlag = (raw: string | null) => raw === "true";
+const without = (list: number[], item: number) =>
+  list.filter((value) => value !== item);
 
 /**
- * Spanish translation of the whole chapter under every paragraph. The
- * choice persists, so the next chapter is translated as soon as it opens.
- * It uses the local model only: no agent tokens are spent.
+ * Spanish in place of the English text. The bar button switches the whole
+ * chapter (and the next ones while it stays on); a double tap at the end of
+ * a paragraph switches only that paragraph. Uses the local model only.
  */
 export function useChapterTranslation({
   endpoint,
@@ -35,10 +41,41 @@ export function useChapterTranslation({
     false,
     parseFlag,
   );
-  const [progress, setProgress] = useState<Progress>();
+  const [stored, setProgress] = useState<Progress>();
   const [attempt, setAttempt] = useState(0);
-  const current = progress?.chapter === chapter ? progress : undefined;
-  const done = current?.next === null;
+  const blank: Progress = {
+    chapter,
+    translations: {},
+    flipped: [],
+    pending: [],
+  };
+  const current = stored?.chapter === chapter ? stored : blank;
+  const done = current.next === null;
+
+  /** Applies a change to this chapter's state, starting fresh on a new one. */
+  function update(change: (value: Progress) => Partial<Progress>) {
+    setProgress((value) => {
+      const base = value?.chapter === chapter ? value : blank;
+      return { ...base, ...change(base) };
+    });
+  }
+
+  async function fetchSlice(
+    from: number,
+    signal?: AbortSignal,
+    limit?: number,
+  ) {
+    const slice = await api<ChapterTranslationSlice>(
+      `${endpoint}/translation/chapter`,
+      { chapter, from, ...(limit ? { limit } : {}) },
+      "POST",
+      signal,
+    );
+    update((value) => ({
+      translations: { ...value.translations, ...slice.translations },
+    }));
+    return slice;
+  }
 
   useEffect(() => {
     if (!active || done) return;
@@ -47,60 +84,74 @@ export function useChapterTranslation({
     async function run() {
       while (!controller.signal.aborted) {
         try {
-          const slice = await api<ChapterTranslationSlice>(
-            `${endpoint}/translation/chapter`,
-            { chapter, from },
-            "POST",
-            controller.signal,
-          );
+          const slice = await fetchSlice(from, controller.signal);
           if (controller.signal.aborted) return;
-          setProgress((value) => ({
-            chapter,
-            translations: {
-              ...(value?.chapter === chapter ? value.translations : {}),
-              ...slice.translations,
-            },
-            next: slice.next,
-          }));
+          update(() => ({ next: slice.next, error: undefined }));
           if (slice.next === null) return;
           from = slice.next;
         } catch (failure) {
-          if (controller.signal.aborted) return;
-          setProgress((value) => ({
-            chapter,
-            translations: value?.chapter === chapter ? value.translations : {},
-            next: from,
-            error: messageOf(failure),
-          }));
+          if (!controller.signal.aborted)
+            update(() => ({ error: messageOf(failure) }));
           return;
         }
       }
     }
     void run();
     return () => controller.abort();
+    // fetchSlice and update only close over chapter and endpoint.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, attempt, chapter, done, endpoint, first]);
 
-  const ready = current ? Object.keys(current.translations).length : 0;
+  /** Double tap at the end of a paragraph: switch only that paragraph. */
+  async function toggleParagraph(paragraph: number) {
+    const flipped = current.flipped.includes(paragraph);
+    update((value) => ({
+      flipped: flipped
+        ? without(value.flipped, paragraph)
+        : [...value.flipped, paragraph],
+    }));
+    const wantsSpanish = active === flipped;
+    if (!wantsSpanish || current.translations[paragraph]) return;
+    update((value) => ({ pending: [...value.pending, paragraph] }));
+    try {
+      await fetchSlice(paragraph, undefined, 1);
+    } catch (failure) {
+      update((value) => ({
+        flipped: without(value.flipped, paragraph),
+        error: messageOf(failure),
+      }));
+    } finally {
+      update((value) => ({ pending: without(value.pending, paragraph) }));
+    }
+  }
+
+  const ready = Object.keys(current.translations).length;
   const total = Math.max(1, paragraphCount - first);
   return {
     active,
-    translations: active ? current?.translations : undefined,
-    busy: active && !done && !current?.error,
-    error: active ? current?.error : undefined,
+    busy: active && !done && !current.error,
+    /** Spanish text to show instead of the English paragraph, if any. */
+    spanish: (paragraph: number) =>
+      active !== current.flipped.includes(paragraph)
+        ? current.translations[paragraph]
+        : undefined,
+    pending: (paragraph: number) => current.pending.includes(paragraph),
+    toggleParagraph: (paragraph: number) => void toggleParagraph(paragraph),
     /** Short status for the reader bar while the chapter is translated. */
-    status:
-      active && !done
-        ? current?.error
-          ? "Traducción en pausa · toca para reintentar"
-          : `Traduciendo capítulo · ${Math.min(ready, total)}/${total}`
+    status: current.error
+      ? "Traducción en pausa · toca el botón para reintentar"
+      : active && !done
+        ? `Traduciendo capítulo · ${Math.min(ready, total)}/${total}`
         : undefined,
     toggle: () => {
-      if (active && current?.error) {
-        setProgress({ ...current, error: undefined });
-        setAttempt((value) => value + 1);
-        return;
+      if (current.error) {
+        update(() => ({ error: undefined }));
+        if (active) return setAttempt((value) => value + 1);
       }
+      update(() => ({ flipped: [] }));
       setActive(!active);
     },
   };
 }
+
+export type ChapterTranslation = ReturnType<typeof useChapterTranslation>;
