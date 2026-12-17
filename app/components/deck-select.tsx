@@ -1,8 +1,9 @@
-﻿"use client";
+"use client";
 
 import { useId, useState } from "react";
 import type { DeckSummary } from "../../src/domain/decks";
 import { deckOptionLabel } from "../../src/domain/deck-option";
+import { SelectMenu } from "./ui/select-menu";
 
 export function DeckSelect({
   decks,
@@ -53,34 +54,34 @@ export function DeckSelect({
           />
         </label>
       )}
-      <label htmlFor={id}>{label}</label>
-      <select
-        id={id}
+      <SelectMenu
+        label={label}
         name={name}
-        value={current}
         required={required}
-        onChange={(event) => {
-          setSelected(event.target.value);
-          onChange?.(event.target.value);
-        }}
-      >
-        <option value="">{empty}</option>
-        {options
-          .filter(
-            (option) => option.item.id === current || matches.includes(option),
-          )
-          .map((option) => (
-            <option key={option.item.id} value={option.item.id}>
-              {options.some(
+        value={current}
+        options={[
+          { value: "", label: empty },
+          ...options
+            .filter(
+              (option) =>
+                option.item.id === current || matches.includes(option),
+            )
+            .map((option) => ({
+              value: option.item.id,
+              label: options.some(
                 (other) =>
                   other.item.id !== option.item.id &&
                   other.label === option.label,
               )
                 ? deckOptionLabel(option.item, true)
-                : option.label}
-            </option>
-          ))}
-      </select>
+                : option.label,
+            })),
+        ]}
+        onChange={(next) => {
+          setSelected(next);
+          onChange?.(next);
+        }}
+      />
       {query && matches.length === 0 && (
         <small role="status">Ningún mazo coincide.</small>
       )}

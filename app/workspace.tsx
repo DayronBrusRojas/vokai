@@ -48,6 +48,7 @@ import {
   TrashIcon,
 } from "./components/icons";
 import { SettingsView } from "./components/settings-view";
+import { SelectMenu } from "./components/ui/select-menu";
 import { StudyView } from "./components/study-view";
 import { ReadingStatistics, ReadingWorkspace } from "./components/readings";
 import { LearningHome } from "./components/learning-home";
@@ -931,6 +932,27 @@ export function Workspace({
   );
 }
 
+const LEVEL_OPTIONS = [
+  { value: "A1", label: "A1 · Principiante" },
+  { value: "A2", label: "A2 · Básico" },
+  { value: "B1", label: "B1 · Intermedio" },
+  { value: "B2", label: "B2 · Intermedio alto" },
+  { value: "C1", label: "C1 · Avanzado" },
+  { value: "C2", label: "C2 · Maestría" },
+];
+const VOICE_OPTIONS = [
+  { value: "", label: "Usar mi preferencia de Ajustes" },
+  { value: "af_heart", label: "Estados Unidos · Heart" },
+  { value: "am_michael", label: "Estados Unidos · Michael" },
+  { value: "bf_emma", label: "Reino Unido · Emma" },
+  { value: "bm_george", label: "Reino Unido · George" },
+];
+const SPEED_OPTIONS = [
+  { value: "0.85", label: "0,85× (más pausada)" },
+  { value: "1", label: "1× (natural)" },
+  { value: "1.15", label: "1,15× (ágil)" },
+];
+
 function CreateForm({
   library,
   targetDeckId,
@@ -959,6 +981,8 @@ function CreateForm({
   const [count, setCount] = useState(10);
   const [url, setUrl] = useState("");
   const [level, setLevel] = useState("B1");
+  const [voice, setVoice] = useState("");
+  const [speed, setSpeed] = useState("1");
   const [analysisId, setAnalysisId] = useState("");
   const [analysis, setAnalysis] = useState<AnalysisView>();
   const [analyzing, setAnalyzing] = useState(false);
@@ -1204,25 +1228,17 @@ function CreateForm({
         )}
 
         <div className="form-grid">
-          <label>
-            Tu nivel de inglés
-            <select
-              name="level"
-              value={level}
-              disabled={analyzing}
-              onChange={(event) => {
-                setLevel(event.target.value);
-                resetAnalysis();
-              }}
-            >
-              <option value="A1">A1 · Principiante</option>
-              <option value="A2">A2 · Básico</option>
-              <option value="B1">B1 · Intermedio</option>
-              <option value="B2">B2 · Intermedio alto</option>
-              <option value="C1">C1 · Avanzado</option>
-              <option value="C2">C2 · Maestría</option>
-            </select>
-          </label>
+          <SelectMenu
+            label="Tu nivel de inglés"
+            name="level"
+            value={level}
+            disabled={analyzing}
+            options={LEVEL_OPTIONS}
+            onChange={(next) => {
+              setLevel(next);
+              resetAnalysis();
+            }}
+          />
         </div>
 
         {kind === "url" && (
@@ -1388,24 +1404,20 @@ function CreateForm({
             <details>
               <summary>Opciones avanzadas</summary>
               <div className="form-grid">
-                <label>
-                  Voz de pronunciación
-                  <select name="voice" defaultValue="">
-                    <option value="">Usar mi preferencia de Ajustes</option>
-                    <option value="af_heart">Estados Unidos · Heart</option>
-                    <option value="am_michael">Estados Unidos · Michael</option>
-                    <option value="bf_emma">Reino Unido · Emma</option>
-                    <option value="bm_george">Reino Unido · George</option>
-                  </select>
-                </label>
-                <label>
-                  Velocidad de pronunciación
-                  <select name="speed" defaultValue="1">
-                    <option value="0.85">0,85× (más pausada)</option>
-                    <option value="1">1× (natural)</option>
-                    <option value="1.15">1,15× (ágil)</option>
-                  </select>
-                </label>
+                <SelectMenu
+                  label="Voz de pronunciación"
+                  name="voice"
+                  value={voice}
+                  options={VOICE_OPTIONS}
+                  onChange={setVoice}
+                />
+                <SelectMenu
+                  label="Velocidad de pronunciación"
+                  name="speed"
+                  value={speed}
+                  options={SPEED_OPTIONS}
+                  onChange={setSpeed}
+                />
               </div>
             </details>
 
@@ -1754,6 +1766,32 @@ function GenerationView({
 }
 
 const difficultyLabels = { low: "Baja", medium: "Media", high: "Alta" };
+const DIFFICULTY_FILTERS = [
+  { value: "", label: "Todas" },
+  ...Object.entries(difficultyLabels).map(([value, label]) => ({
+    value,
+    label,
+  })),
+];
+const FREQUENCY_FILTERS = [
+  { value: "", label: "Todas" },
+  { value: "source", label: "Verificada" },
+  { value: "estimate", label: "Estimada" },
+  { value: "unknown", label: "Sin datos" },
+];
+const MEDIA_FILTERS = [
+  { value: "", label: "Todas" },
+  { value: "with-image", label: "Con imagen" },
+  { value: "pending", label: "Pendiente de IA" },
+  { value: "no-image", label: "Sin imagen" },
+  { value: "no-audio", label: "Sin audio completo" },
+];
+const LEARNING_FILTERS = [
+  { value: "", label: "Todos" },
+  { value: "new", label: "Nuevas" },
+  { value: "learning", label: "Aprendiendo" },
+  { value: "review", label: "En repaso" },
+];
 
 function DeckView({
   deck,
@@ -1877,57 +1915,30 @@ function DeckView({
             placeholder="Palabra, traducción o etiqueta"
           />
         </label>
-        <label>
-          Dificultad
-          <select
-            value={difficulty}
-            onChange={(event) => setDifficulty(event.target.value)}
-          >
-            <option value="">Todas</option>
-            {Object.entries(difficultyLabels).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Frecuencia
-          <select
-            value={frequency}
-            onChange={(event) => setFrequency(event.target.value)}
-          >
-            <option value="">Todas</option>
-            <option value="source">Verificada</option>
-            <option value="estimate">Estimada</option>
-            <option value="unknown">Sin datos</option>
-          </select>
-        </label>
-        <label>
-          Imagen
-          <select
-            value={mediaFilter}
-            onChange={(event) => setMediaFilter(event.target.value)}
-          >
-            <option value="">Todas</option>
-            <option value="with-image">Con imagen</option>
-            <option value="pending">Pendiente de IA</option>
-            <option value="no-image">Sin imagen</option>
-            <option value="no-audio">Sin audio completo</option>
-          </select>
-        </label>
-        <label>
-          Estado de aprendizaje
-          <select
-            value={learning}
-            onChange={(event) => setLearning(event.target.value)}
-          >
-            <option value="">Todos</option>
-            <option value="new">Nuevas</option>
-            <option value="learning">Aprendiendo</option>
-            <option value="review">En repaso</option>
-          </select>
-        </label>
+        <SelectMenu
+          label="Dificultad"
+          value={difficulty}
+          options={DIFFICULTY_FILTERS}
+          onChange={setDifficulty}
+        />
+        <SelectMenu
+          label="Frecuencia"
+          value={frequency}
+          options={FREQUENCY_FILTERS}
+          onChange={setFrequency}
+        />
+        <SelectMenu
+          label="Imagen"
+          value={mediaFilter}
+          options={MEDIA_FILTERS}
+          onChange={setMediaFilter}
+        />
+        <SelectMenu
+          label="Estado de aprendizaje"
+          value={learning}
+          options={LEARNING_FILTERS}
+          onChange={setLearning}
+        />
       </div>
 
       {error && (
