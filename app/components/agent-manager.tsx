@@ -11,6 +11,7 @@ import type { DeckSummary } from "../../src/domain/decks";
 import { AgentUsageHistory } from "./generation-usage";
 import { SelectMenu, type SelectMenuOption } from "./ui/select-menu";
 import { ArrowUpRight } from "lucide-react";
+import { formatDateTime } from "./ui/format-date";
 
 const REASONING_MODES: SelectMenuOption<PilotAccount["reasoning_mode"]>[] = [
   { value: "fast", label: "Rápido" },
@@ -345,7 +346,7 @@ export function AgentManager({ library }: { library: DeckSummary[] }) {
             <div className="agent-section-head">
               <p className="muted">
                 {quota?.checkedAt
-                  ? `Última sincronización · ${new Date(quota.checkedAt).toLocaleString("es")}`
+                  ? `Última sincronización · ${formatDateTime(quota.checkedAt)}`
                   : "Consulta la cuota informada por Google."}
               </p>
               <button
@@ -396,8 +397,7 @@ export function AgentManager({ library }: { library: DeckSummary[] }) {
                           )}
                           {bucket.resetsAt && (
                             <small>
-                              Se renueva{" "}
-                              {new Date(bucket.resetsAt).toLocaleString("es")}
+                              Se renueva {formatDateTime(bucket.resetsAt)}
                             </small>
                           )}
                         </div>

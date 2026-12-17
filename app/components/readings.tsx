@@ -58,6 +58,7 @@ import {
   useWakeLock,
   useWakeLockSupport,
 } from "./reader-controls";
+import { formatDay } from "./ui/format-date";
 import { ReadingFigure } from "./reader-figure";
 import { ReadingFilePicker } from "./reading-file-picker";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
@@ -609,12 +610,7 @@ export function ReadingWorkspace({
                   )}
                   {r.deckId && <small>Mazo asociado</small>}
                   {r.lastReadAt && (
-                    <small>
-                      Leída el{" "}
-                      {new Date(r.lastReadAt).toLocaleDateString("es", {
-                        dateStyle: "medium",
-                      })}
-                    </small>
+                    <small>Leída el {formatDay(r.lastReadAt)}</small>
                   )}
                 </span>
               </button>

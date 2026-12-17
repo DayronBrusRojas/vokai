@@ -5,6 +5,7 @@ import type { ExecutionReport } from "../../src/domain/agent-usage";
 import type { DeckSummary } from "../../src/domain/decks";
 import { DeckSelect } from "./deck-select";
 import { SelectMenu } from "./ui/select-menu";
+import { formatDay } from "./ui/format-date";
 
 const PERIODS = [
   { value: "1", label: "Hoy" },
@@ -186,7 +187,7 @@ export function DeckGenerationDetails({ deck }: { deck: DeckSummary }) {
               {deck.createdAt && (
                 <div>
                   <dt>Fecha</dt>
-                  <dd>{new Date(deck.createdAt).toLocaleDateString("es")}</dd>
+                  <dd>{formatDay(deck.createdAt)}</dd>
                 </div>
               )}
               <div>
