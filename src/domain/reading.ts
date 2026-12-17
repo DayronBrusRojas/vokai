@@ -14,8 +14,40 @@ export function readingFileFormat(name: string) {
     : undefined;
 }
 
+export type ReadingIllustration = {
+  paragraph: number;
+  assetKey: string;
+  alt: string;
+  caption?: string;
+  sourceUrl: string;
+  width?: number;
+  height?: number;
+}; // shown BEFORE paragraphs[paragraph]; === paragraphs.length means after the last one
+export type ReadingNovel = {
+  title: string;
+  titleSource:
+    | "toc"
+    | "jsonld"
+    | "og"
+    | "title-pattern"
+    | "breadcrumb"
+    | "chapter";
+  cover?: {
+    assetKey: string;
+    alt: string;
+    sourceUrl: string;
+    width?: number;
+    height?: number;
+  };
+  description?: string;
+  author?: string;
+  pageUrl?: string;
+};
+
 export type ReadingChapter = {
   title: string;
+  subtitle?: string;
+  illustrations?: ReadingIllustration[];
   paragraphs: string[];
   url?: string;
   loaded?: boolean;
@@ -24,6 +56,7 @@ export type ReadingChapter = {
   tocUrl?: string;
 };
 export type ReadingMetadata = {
+  novel?: ReadingNovel;
   coverage: AccessState;
   recoveredWords: number;
   words: number;
@@ -58,6 +91,8 @@ export type ReadingSummary = {
   error?: string;
   createdAt: string;
   lastReadAt: string | null;
+  /** Title of the chapter at the saved position, for the library list. */
+  chapterTitle?: string;
   metadata?: ReadingMetadata;
   position: ReadingPosition;
   deckId: string | null;
@@ -68,8 +103,15 @@ export type ReadingSummary = {
   generated: number;
   activeMs: number;
 };
+export type ReadingChapterOutline = {
+  title: string;
+  subtitle?: string;
+  count: number;
+  url?: string;
+  loaded?: boolean;
+};
 export type ReadingView = ReadingSummary & {
-  chapters: { title: string; count: number; url?: string; loaded?: boolean }[];
+  chapters: ReadingChapterOutline[];
   chapter?: ReadingChapter;
   terms: ReadingTerm[];
   linkedDecks: ReadingDeck[];
@@ -298,3 +340,12 @@ export function readingMetadata(
     ...fields,
   };
 }
+
+/** URL of an illustration or cover stored for a reading. */
+export const readingMediaUrl = (readingId: string, assetKey: string) =>
+  `/api/readings/${readingId}/media/${assetKey}`;
+
+/** Novel title shown in the library and reader; falls back to the reading title. */
+export const readingNovelTitle = (
+  reading: Pick<ReadingSummary, "title" | "metadata">,
+) => reading.metadata?.novel?.title?.trim() || reading.title;

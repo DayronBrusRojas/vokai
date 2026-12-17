@@ -20,6 +20,7 @@ import {
   type ReadingLocation,
   type ReadingMetadata,
   type ReadingPosition,
+  type ReadingChapterOutline,
   type ReadingSummary,
   type ReadingTerm,
   type ReadingView,
@@ -77,6 +78,16 @@ const readingColumns = `r.*, a.stage,
   (SELECT count(*)::int FROM vokai_deck d CROSS JOIN LATERAL jsonb_array_elements(d.cards) c
     WHERE d.owner_id=r.owner_id AND d.id=r.deck_id AND c->'readingReference'->>'id'=r.id::text) AS generated`;
 
+function chapterOutline(c: ReadingChapter): ReadingChapterOutline {
+  return {
+    title: c.title,
+    ...(c.subtitle ? { subtitle: c.subtitle } : {}),
+    count: c.paragraphs.length,
+    ...(c.url ? { url: c.url } : {}),
+    loaded: c.loaded !== false,
+  };
+}
+
 function summarize(r: ReadingRow): ReadingSummary {
   return {
     id: r.id,
@@ -88,6 +99,7 @@ function summarize(r: ReadingRow): ReadingSummary {
     error: r.result ? accessStates[r.result.state] : undefined,
     createdAt: r.created_at.toISOString(),
     lastReadAt: r.last_read_at?.toISOString() ?? null,
+    chapterTitle: r.chapters?.[r.position_chapter]?.title,
     metadata: r.metadata.coverage ? (r.metadata as ReadingMetadata) : undefined,
     deckId: r.deck_id,
     position: {
@@ -330,12 +342,7 @@ export async function getReading(
   );
   return {
     ...summarize(row),
-    chapters: row.chapters.map((c) => ({
-      title: c.title,
-      count: c.paragraphs.length,
-      ...(c.url ? { url: c.url } : {}),
-      loaded: c.loaded !== false,
-    })),
+    chapters: row.chapters.map(chapterOutline),
     chapter: row.chapters[number],
     terms: terms.map((row) => ({
       ...termRow(row),
@@ -906,12 +913,7 @@ export async function saveLoadedReadingChapter(
     return {
       chapterIndex,
       chapter: updatedChapter,
-      chapters: chapters.map((c) => ({
-        title: c.title,
-        count: c.paragraphs.length,
-        ...(c.url ? { url: c.url } : {}),
-        loaded: c.loaded !== false,
-      })),
+      chapters: chapters.map(chapterOutline),
     };
   } catch (error) {
     await client.query("ROLLBACK");
@@ -973,12 +975,7 @@ export async function appendNextReadingChapter(
       return {
         chapterIndex: existingIndex,
         chapter: merged,
-        chapters: chapters.map((c) => ({
-          title: c.title,
-          count: c.paragraphs.length,
-          ...(c.url ? { url: c.url } : {}),
-          loaded: c.loaded !== false,
-        })),
+        chapters: chapters.map(chapterOutline),
       };
     }
     if (row.chapters.length >= 500) {
@@ -1002,12 +999,7 @@ export async function appendNextReadingChapter(
     return {
       chapterIndex,
       chapter: chapters[chapterIndex],
-      chapters: chapters.map((c) => ({
-        title: c.title,
-        count: c.paragraphs.length,
-        ...(c.url ? { url: c.url } : {}),
-        loaded: c.loaded !== false,
-      })),
+      chapters: chapters.map(chapterOutline),
     };
   } catch (error) {
     await client.query("ROLLBACK");
@@ -1074,12 +1066,7 @@ export async function mergeReadingTocChapters(
     await client.query("COMMIT");
     return {
       added: additions.length,
-      chapters: chapters.map((c) => ({
-        title: c.title,
-        count: c.paragraphs.length,
-        ...(c.url ? { url: c.url } : {}),
-        loaded: c.loaded !== false,
-      })),
+      chapters: chapters.map(chapterOutline),
     };
   } catch (error) {
     await client.query("ROLLBACK");
