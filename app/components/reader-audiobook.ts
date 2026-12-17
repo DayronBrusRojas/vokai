@@ -9,6 +9,7 @@ import {
   type RefObject,
   type SetStateAction,
 } from "react";
+import { useStoredState } from "./ui/use-stored-state";
 
 export const AUDIOBOOK_VOICES_ES = [
   { id: "ef_dora", label: "Dora · femenina" },
@@ -49,12 +50,9 @@ export const defaultAudiobookSettings: AudiobookSettings = {
 
 const STORAGE_KEY = "vokai-audiobook-settings";
 
-function loadSettings(): AudiobookSettings {
+function parseSettings(raw: string | null): AudiobookSettings {
   try {
-    return {
-      ...defaultAudiobookSettings,
-      ...JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}"),
-    };
+    return { ...defaultAudiobookSettings, ...JSON.parse(raw ?? "{}") };
   } catch {
     return defaultAudiobookSettings;
   }
@@ -96,7 +94,11 @@ export function useReaderAudiobook({
   setShowPlayer,
   showPlayer,
 }: ReaderAudiobookOptions) {
-  const [settings, setSettings] = useState<AudiobookSettings>(loadSettings);
+  const [settings, setSettings] = useStoredState(
+    STORAGE_KEY,
+    defaultAudiobookSettings,
+    parseSettings,
+  );
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
   const [paragraph, setParagraph] = useState<number | null>(null);
@@ -281,11 +283,6 @@ export function useReaderAudiobook({
     ) => {
       const next = { ...settings, [key]: value };
       setSettings(next);
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        /* optional preference */
-      }
       // Voice, language or speed changed mid-playback: restart this paragraph.
       if (
         playing &&
@@ -298,7 +295,7 @@ export function useReaderAudiobook({
         void start(paragraph, next);
       }
     },
-    [paragraph, playing, settings, start],
+    [paragraph, playing, settings, setSettings, start],
   );
 
   const toggle = useCallback(() => {

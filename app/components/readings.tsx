@@ -62,6 +62,7 @@ import { formatDay } from "./ui/format-date";
 import { ReadingFigure } from "./reader-figure";
 import { ReadingFilePicker } from "./reading-file-picker";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
+import { useStoredState } from "./ui/use-stored-state";
 
 type ReadingMode = "url" | "text" | "file";
 const locationKey = (location: ReadingLocation) =>
@@ -143,6 +144,14 @@ function useReadingList(openId = "") {
     };
   }, [openId]);
   return { items, error };
+}
+
+function parseReaderSettings(raw: string | null): ReaderSettings {
+  try {
+    return raw ? migrateReaderSettings(JSON.parse(raw)) : defaultReaderSettings;
+  } catch {
+    return defaultReaderSettings;
+  }
 }
 
 export function ReadingStatistics() {
@@ -664,16 +673,11 @@ function ReadingPage({
   autoPlayAudio?: boolean;
   onAutoPlayHandled?: () => void;
 }) {
-  const [settings, setSettings] = useState<ReaderSettings>(() => {
-    try {
-      const stored = localStorage.getItem("vokai-reader-settings");
-      return stored
-        ? migrateReaderSettings(JSON.parse(stored))
-        : defaultReaderSettings;
-    } catch {
-      return defaultReaderSettings;
-    }
-  });
+  const [settings, setSettings] = useStoredState(
+    "vokai-reader-settings",
+    defaultReaderSettings,
+    parseReaderSettings,
+  );
   const prefersDark = usePrefersDark();
   const wakeLockSupported = useWakeLockSupport();
   const [focus, setFocus] = useState(false);
@@ -1504,14 +1508,6 @@ function ReadingPage({
     flashThemeChange();
     setSettings(defaultReaderSettings);
   }
-
-  useEffect(() => {
-    try {
-      localStorage.setItem("vokai-reader-settings", JSON.stringify(settings));
-    } catch {
-      /* optional preference */
-    }
-  }, [settings]);
 
   const modalOpen = showChapters || showSettings || Boolean(panel);
   useWakeLock(settings.wakeLock && wakeLockSupported);
