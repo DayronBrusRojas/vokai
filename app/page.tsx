@@ -1,4 +1,4 @@
-﻿import { VokaiStory } from "./components/vokai-story";
+﻿import { VokaiStory } from "./components/landing/vokai-story";
 import "./story.css";
 
 export default async function Home({

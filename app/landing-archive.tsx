@@ -1,10 +1,10 @@
 ﻿import { headers } from "next/headers";
 import Link from "next/link";
-import { EditorialNavigation } from "./components/editorial-motion";
-import { LandingDemo } from "./components/landing-demo";
-import { StartWithUrl } from "./components/start-with-url";
-import { WorldArtwork, worlds } from "./components/world-covers";
-import { WorldGallery } from "./components/world-gallery";
+import { EditorialNavigation } from "./components/landing/editorial-motion";
+import { LandingDemo } from "./components/landing/landing-demo";
+import { StartWithUrl } from "./components/landing/start-with-url";
+import { WorldArtwork, worlds } from "./components/landing/world-covers";
+import { WorldGallery } from "./components/landing/world-gallery";
 import { hasPrivateCoverSet, localEditorialHost } from "./editorial-media";
 import { ArrowDown, ArrowUpRight, Sparkle } from "lucide-react";
 import "./landing.css";

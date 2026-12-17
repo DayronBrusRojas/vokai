@@ -5,7 +5,7 @@ import {
   storyAudio,
   storyAudioVersion,
   storyVoice,
-} from "../app/components/story-audio-data.ts";
+} from "../app/components/landing/story-audio-data.ts";
 import {
   KOKORO_VOICES,
   renderSpeech,

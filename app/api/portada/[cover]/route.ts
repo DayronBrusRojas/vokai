@@ -3,7 +3,7 @@ import {
   editorialCoverPath,
   localEditorialHost,
 } from "../../../editorial-media";
-import { worlds } from "../../../components/world-covers";
+import { worlds } from "../../../components/landing/world-covers";
 
 export async function GET(
   request: Request,

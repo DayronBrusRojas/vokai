@@ -3,8 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useRef, useState, type MouseEvent } from "react";
-import type { Rating } from "../../src/domain/decks";
-import { nextReview } from "../../src/domain/review";
+import type { Rating } from "../../../src/domain/decks";
+import { nextReview } from "../../../src/domain/review";
 import { StartWithUrl } from "./start-with-url";
 import {
   storyAudio,

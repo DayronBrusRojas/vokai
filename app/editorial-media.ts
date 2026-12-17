@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { worlds, type WorldId } from "./components/world-covers";
+import { worlds, type WorldId } from "./components/landing/world-covers";
 
 export function editorialCoverPath(id: WorldId) {
   return path.join(

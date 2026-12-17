@@ -3,8 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import type { Rating } from "../../src/domain/decks";
-import { nextReview } from "../../src/domain/review";
+import type { Rating } from "../../../src/domain/decks";
+import { nextReview } from "../../../src/domain/review";
 import {
   ArrowDown,
   ArrowDownRight,
