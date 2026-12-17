@@ -38,7 +38,6 @@ export function LearningHome({
       .catch(() => {});
     const query = new URLSearchParams({
       zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      year: String(new Date().getFullYear()),
     });
     void fetch(`/api/activity?${query}`, config)
       .then(async (response) => {

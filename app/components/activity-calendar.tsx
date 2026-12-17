@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
+  activityDate,
   establishedReviewDays,
   type ActivityReport,
 } from "../../src/domain/activity";
@@ -32,18 +33,21 @@ export function ActivityCalendar({
   deckId?: string;
   pending?: number;
 }) {
-  const [year, setYear] = useState(() => new Date().getFullYear());
+  // The server resolves "today" in the learner's zone; the client never guesses it.
+  const [chosenYear, setYear] = useState<number>();
   const [report, setReport] = useState<ActivityReport>();
   const [error, setError] = useState("");
   const [selectedDay, setSelectedDay] = useState("");
-  const currentYear = new Date().getFullYear();
+  const reportedYear = report ? Number(report.today.slice(0, 4)) : undefined;
+  const year = chosenYear ?? reportedYear;
+  const currentYear = reportedYear ?? year ?? 0;
 
   useEffect(() => {
     const abort = new AbortController();
     const query = new URLSearchParams({
-      year: String(year),
       zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     });
+    if (chosenYear) query.set("year", String(chosenYear));
     if (deckId) query.set("deck", deckId);
     fetch(`/api/activity?${query}`, { signal: abort.signal, cache: "no-store" })
       .then(async (response) => {
@@ -55,7 +59,22 @@ export function ActivityCalendar({
         if (!abort.signal.aborted) setError(failure.message);
       });
     return () => abort.abort();
-  }, [year, deckId]);
+  }, [chosenYear, deckId]);
+
+  if (year === undefined) {
+    return (
+      <section className="activity-section" aria-labelledby="activity-title">
+        <div className="learning-section-head">
+          <h2 id="activity-title">Actividad de estudio</h2>
+        </div>
+        {error && (
+          <p className="alert" role="alert">
+            {error}
+          </p>
+        )}
+      </section>
+    );
+  }
 
   const days = new Map(report?.days.map((day) => [day.date, day]));
   const first = new Date(Date.UTC(year, 0, 1));
@@ -73,7 +92,7 @@ export function ActivityCalendar({
       ? Math.floor((Date.parse(report.today) - first.getTime()) / 86400000) + 1
       : length;
   const tooltip = (date: Date) => {
-    const day = days.get(date.toISOString().slice(0, 10));
+    const day = days.get(activityDate(date, "UTC"));
     return [
       dateLabel.format(date),
       `${day?.reviews ?? 0} repasos`,
@@ -167,7 +186,7 @@ export function ActivityCalendar({
                 </span>
               ))}
               {slots.map((date, index) => {
-                const key = date.toISOString().slice(0, 10);
+                const key = activityDate(date, "UTC");
                 const reviews = days.get(key)?.reviews ?? 0;
                 const intensity =
                   reviews === 0
