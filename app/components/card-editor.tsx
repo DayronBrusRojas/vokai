@@ -11,6 +11,28 @@ import {
   SearchIcon,
   TrashIcon,
 } from "./icons";
+import { SelectMenu, type SelectMenuOption } from "./ui/select-menu";
+
+const DIFFICULTIES: SelectMenuOption<"low" | "medium" | "high">[] = [
+  { value: "low", label: "Baja" },
+  { value: "medium", label: "Media" },
+  { value: "high", label: "Alta" },
+];
+const ACCENTS: SelectMenuOption<"en-US" | "en-GB">[] = [
+  { value: "en-US", label: "Estados Unidos (en-US)" },
+  { value: "en-GB", label: "Reino Unido (en-GB)" },
+];
+const VOICES: SelectMenuOption<VoiceId>[] = [
+  { value: "af_heart", label: "Heart · EE. UU. (femenina)" },
+  { value: "am_michael", label: "Michael · EE. UU. (masculina)" },
+  { value: "bf_emma", label: "Emma · Reino Unido (femenina)" },
+  { value: "bm_george", label: "George · Reino Unido (masculina)" },
+];
+const SPEEDS = [
+  { value: "0.85", label: "0,85×" },
+  { value: "1", label: "1×" },
+  { value: "1.15", label: "1,15×" },
+];
 
 type CandidateWithMeta = ImageAsset & { score?: number; reason?: string };
 
@@ -489,19 +511,12 @@ export function CardEditor({
                 maxLength={60}
               />
             </label>
-            <label>
-              Dificultad
-              <select
-                value={difficulty}
-                onChange={(e) =>
-                  setDifficulty(e.target.value as "low" | "medium" | "high")
-                }
-              >
-                <option value="low">Baja</option>
-                <option value="medium">Media</option>
-                <option value="high">Alta</option>
-              </select>
-            </label>
+            <SelectMenu
+              label="Dificultad"
+              value={difficulty}
+              options={DIFFICULTIES}
+              onChange={setDifficulty}
+            />
           </div>
           <label>
             Traducción al español
@@ -713,24 +728,19 @@ export function CardEditor({
             </div>
 
             {card.phonetics?.variants && card.phonetics.variants.length > 1 && (
-              <label>
-                Variante contextual de pronunciación (heterónimo)
-                <select
-                  value={
-                    typeof selectedVariant === "number"
-                      ? String(selectedVariant)
-                      : ""
-                  }
-                  onChange={(e) => handleVariantChange(e.target.value)}
-                >
-                  {card.phonetics.variants.map((v, idx) => (
-                    <option key={v.entryKey + idx} value={String(idx)}>
-                      {v.ipa} — {v.senseHint || v.posHint || v.entryKey} (
-                      {v.accent})
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <SelectMenu
+                label="Variante contextual de pronunciación (heterónimo)"
+                value={
+                  typeof selectedVariant === "number"
+                    ? String(selectedVariant)
+                    : ""
+                }
+                options={card.phonetics.variants.map((v, idx) => ({
+                  value: String(idx),
+                  label: `${v.ipa} — ${v.senseHint || v.posHint || v.entryKey} (${v.accent})`,
+                }))}
+                onChange={handleVariantChange}
+              />
             )}
 
             <div className="form-grid">
@@ -743,20 +753,15 @@ export function CardEditor({
                   maxLength={160}
                 />
               </label>
-              <label>
-                Acento
-                <select
-                  value={accent}
-                  onChange={(e) => {
-                    const nextAccent = e.target.value as "en-US" | "en-GB";
-                    setAccent(nextAccent);
-                    setVoice(nextAccent === "en-GB" ? "bf_emma" : "af_heart");
-                  }}
-                >
-                  <option value="en-US">Estados Unidos (en-US)</option>
-                  <option value="en-GB">Reino Unido (en-GB)</option>
-                </select>
-              </label>
+              <SelectMenu
+                label="Acento"
+                value={accent}
+                options={ACCENTS}
+                onChange={(nextAccent) => {
+                  setAccent(nextAccent);
+                  setVoice(nextAccent === "en-GB" ? "bf_emma" : "af_heart");
+                }}
+              />
             </div>
 
             <div className="form-grid">
@@ -807,33 +812,18 @@ export function CardEditor({
           <div className="subcard form">
             <strong>Síntesis de audio (Kokoro)</strong>
             <div className="form-grid">
-              <label>
-                Voz y acento
-                <select
-                  value={voice}
-                  onChange={(e) => setVoice(e.target.value as VoiceId)}
-                >
-                  <option value="af_heart">Heart · EE. UU. (femenina)</option>
-                  <option value="am_michael">
-                    Michael · EE. UU. (masculina)
-                  </option>
-                  <option value="bf_emma">Emma · Reino Unido (femenina)</option>
-                  <option value="bm_george">
-                    George · Reino Unido (masculina)
-                  </option>
-                </select>
-              </label>
-              <label>
-                Velocidad de generación
-                <select
-                  value={String(speed)}
-                  onChange={(e) => setSpeed(Number(e.target.value))}
-                >
-                  <option value="0.85">0,85×</option>
-                  <option value="1">1×</option>
-                  <option value="1.15">1,15×</option>
-                </select>
-              </label>
+              <SelectMenu
+                label="Voz y acento"
+                value={voice}
+                options={VOICES}
+                onChange={setVoice}
+              />
+              <SelectMenu
+                label="Velocidad de generación"
+                value={String(speed)}
+                options={SPEEDS}
+                onChange={(value) => setSpeed(Number(value))}
+              />
             </div>
 
             <div className="audio-editor-grid">
