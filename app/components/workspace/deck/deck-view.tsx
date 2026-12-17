@@ -9,40 +9,8 @@ import {
 } from "../../../../src/domain/decks";
 import { CardEditor } from "../../decks/card-editor";
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
-import { SelectMenu } from "../../ui/select-menu";
+import { CardFilterBar, filterCards, NO_FILTERS } from "./card-filters";
 import { errorMessage, request } from "../request";
-
-const difficultyLabels = { low: "Baja", medium: "Media", high: "Alta" };
-
-const DIFFICULTY_FILTERS = [
-  { value: "", label: "Todas" },
-  ...Object.entries(difficultyLabels).map(([value, label]) => ({
-    value,
-    label,
-  })),
-];
-
-const FREQUENCY_FILTERS = [
-  { value: "", label: "Todas" },
-  { value: "source", label: "Verificada" },
-  { value: "estimate", label: "Estimada" },
-  { value: "unknown", label: "Sin datos" },
-];
-
-const MEDIA_FILTERS = [
-  { value: "", label: "Todas" },
-  { value: "with-image", label: "Con imagen" },
-  { value: "pending", label: "Pendiente de IA" },
-  { value: "no-image", label: "Sin imagen" },
-  { value: "no-audio", label: "Sin audio completo" },
-];
-
-const LEARNING_FILTERS = [
-  { value: "", label: "Todos" },
-  { value: "new", label: "Nuevas" },
-  { value: "learning", label: "Aprendiendo" },
-  { value: "review", label: "En repaso" },
-];
 
 export function DeckView({
   deck,
@@ -55,61 +23,28 @@ export function DeckView({
   initialCardId: string;
   onRefresh: () => Promise<DeckDetail>;
 }) {
-  const [search, setSearch] = useState("");
-  const [difficulty, setDifficulty] = useState("");
-  const [frequency, setFrequency] = useState("");
-  const [mediaFilter, setMediaFilter] = useState("");
-  const [learning, setLearning] = useState("");
+  const [filters, setFilters] = useState(NO_FILTERS);
   const [editing, setEditing] = useState(initialCardId);
   const [confirmDeleteId, setConfirmDeleteId] = useState("");
   const [busyCardId, setBusyCardId] = useState("");
   const [error, setError] = useState("");
   const [moving, setMoving] = useState("");
+  const visible = filterCards(deck, filters);
+  const canMove = library.some(
+    (item) => item.id !== deck.id && item.stage === "completed",
+  );
 
-  const visible = deck.cards.filter((card) => {
-    const query = search.toLowerCase().trim();
-    const matchesQuery =
-      !query ||
-      card.lemma.toLowerCase().includes(query) ||
-      card.originalForm.toLowerCase().includes(query) ||
-      card.translation.toLowerCase().includes(query) ||
-      card.gloss.toLowerCase().includes(query) ||
-      card.tags.some((t) => t.toLowerCase().includes(query));
-    if (!matchesQuery) return false;
-    if (difficulty && card.difficulty !== difficulty) return false;
-    if (frequency && card.classification.frequency.origin !== frequency)
-      return false;
-    if (mediaFilter === "with-image" && card.imageStatus !== "attached")
-      return false;
-    if (mediaFilter === "pending" && card.imageStatus !== "pending")
-      return false;
-    if (mediaFilter === "no-image" && card.imageStatus === "attached")
-      return false;
-    if (mediaFilter === "no-audio" && card.audioStatus === "ready")
-      return false;
-    const interval = deck.reviewStates[card.id];
-    if (
-      learning &&
-      learning !==
-        (interval === undefined
-          ? "new"
-          : interval === 0
-            ? "learning"
-            : "review")
-    )
-      return false;
-    return true;
-  });
-
-  async function reorder(cardId: string, direction: "up" | "down") {
+  /** Sends one card mutation, then reloads the deck. */
+  async function cardAction(
+    cardId: string,
+    body: Record<string, string>,
+    after?: () => void,
+  ) {
     setBusyCardId(cardId);
     setError("");
     try {
-      await request(`/api/decks/${deck.id}`, "PATCH", {
-        action: "reorderCard",
-        cardId,
-        direction,
-      });
+      await request(`/api/decks/${deck.id}`, "PATCH", { ...body, cardId });
+      after?.();
       await onRefresh();
     } catch (failure) {
       setError(errorMessage(failure));
@@ -118,79 +53,25 @@ export function DeckView({
     }
   }
 
-  async function removeCard(cardId: string) {
-    setBusyCardId(cardId);
-    setError("");
-    try {
-      await request(`/api/decks/${deck.id}`, "PATCH", {
-        action: "deleteCard",
-        cardId,
-      });
+  const closeEditorFor = (cardId: string) => () => {
+    if (editing === cardId) setEditing("");
+  };
+  const reorder = (cardId: string, direction: "up" | "down") =>
+    cardAction(cardId, { action: "reorderCard", direction });
+  const removeCard = (cardId: string) =>
+    cardAction(cardId, { action: "deleteCard" }, () => {
       setConfirmDeleteId("");
-      if (editing === cardId) setEditing("");
-      await onRefresh();
-    } catch (failure) {
-      setError(errorMessage(failure));
-    } finally {
-      setBusyCardId("");
-    }
-  }
-
-  async function move(cardId: string, target: string) {
-    setBusyCardId(cardId);
-    setError("");
-    try {
-      await request(`/api/decks/${deck.id}`, "PATCH", {
-        action: "moveCard",
-        cardId,
-        target,
-      });
+      closeEditorFor(cardId)();
+    });
+  const move = (cardId: string, target: string) =>
+    cardAction(cardId, { action: "moveCard", target }, () => {
       setMoving("");
-      if (editing === cardId) setEditing("");
-      await onRefresh();
-    } catch (failure) {
-      setError(errorMessage(failure));
-    } finally {
-      setBusyCardId("");
-    }
-  }
+      closeEditorFor(cardId)();
+    });
 
   return (
     <>
-      <div className="filters">
-        <label>
-          Buscar
-          <input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Palabra, traducción o etiqueta"
-          />
-        </label>
-        <SelectMenu
-          label="Dificultad"
-          value={difficulty}
-          options={DIFFICULTY_FILTERS}
-          onChange={setDifficulty}
-        />
-        <SelectMenu
-          label="Frecuencia"
-          value={frequency}
-          options={FREQUENCY_FILTERS}
-          onChange={setFrequency}
-        />
-        <SelectMenu
-          label="Imagen"
-          value={mediaFilter}
-          options={MEDIA_FILTERS}
-          onChange={setMediaFilter}
-        />
-        <SelectMenu
-          label="Estado de aprendizaje"
-          value={learning}
-          options={LEARNING_FILTERS}
-          onChange={setLearning}
-        />
-      </div>
+      <CardFilterBar filters={filters} onChange={setFilters} />
 
       {error && (
         <p className="alert" role="alert">
@@ -257,9 +138,7 @@ export function DeckView({
               >
                 {editing === card.id ? "Cerrar" : "Editar"}
               </button>
-              {library.some(
-                (item) => item.id !== deck.id && item.stage === "completed",
-              ) && (
+              {canMove && (
                 <button
                   className="secondary compact"
                   onClick={() => setMoving(moving === card.id ? "" : card.id)}
