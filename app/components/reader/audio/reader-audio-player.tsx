@@ -16,7 +16,7 @@ import {
   AUDIOBOOK_VOICES_ES,
   type AudiobookSettings,
 } from "./reader-audiobook";
-import { SelectMenu } from "./ui/select-menu";
+import { SelectMenu } from "../../ui/select-menu";
 
 export type ReaderAudioPlayerProps = {
   settings: AudiobookSettings;

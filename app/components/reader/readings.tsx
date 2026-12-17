@@ -11,7 +11,7 @@ import {
   type FormEvent,
   type MouseEvent,
 } from "react";
-import { analysisStages } from "../../src/domain/document";
+import { analysisStages } from "../../../src/domain/document";
 import {
   maxReadingCharacters,
   readingNovelTitle,
@@ -21,22 +21,22 @@ import {
   type ReadingSummary,
   type ReadingTerm,
   type ReadingView,
-} from "../../src/domain/reading";
-import type { DeckSummary } from "../../src/domain/decks";
-import { readContextEngine } from "./context-engine";
-import { ReaderAudioPlayer } from "./reader-audio-player";
-import { useReaderAudiobook } from "./reader-audiobook";
+} from "../../../src/domain/reading";
+import type { DeckSummary } from "../../../src/domain/decks";
+import { readContextEngine } from "./lookup/context-engine";
+import { ReaderAudioPlayer } from "./audio/reader-audio-player";
+import { useReaderAudiobook } from "./audio/reader-audiobook";
 import {
   ReaderLookupPanel,
   type ReaderPanelState,
-} from "./reader-lookup-panel";
+} from "./lookup/reader-lookup-panel";
 import {
   readSelectionIn,
   spanInPassage,
   type SelectionChip,
-} from "./reader-selection";
+} from "./lookup/reader-selection";
 
-import { loadAudioSettings } from "./maze-options";
+import { loadAudioSettings } from "../maze-options";
 import {
   defaultReaderSettings,
   lineHeightCss,
@@ -45,9 +45,9 @@ import {
   readerWidths,
   resolveReaderTheme,
   type ReaderSettings,
-} from "../../src/domain/reader-settings";
-import { DeckSelect } from "./deck-select";
-import { NovelCover } from "./novel-cover";
+} from "../../../src/domain/reader-settings";
+import { DeckSelect } from "../deck-select";
+import { NovelCover } from "./library/novel-cover";
 import {
   ChaptersDrawer,
   READER_FONTS,
@@ -58,11 +58,11 @@ import {
   useWakeLock,
   useWakeLockSupport,
 } from "./reader-controls";
-import { formatDay } from "./ui/format-date";
+import { formatDay } from "../ui/format-date";
 import { ReadingFigure } from "./reader-figure";
-import { ReadingFilePicker } from "./reading-file-picker";
+import { ReadingFilePicker } from "./library/reading-file-picker";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
-import { useStoredState } from "./ui/use-stored-state";
+import { useStoredState } from "../ui/use-stored-state";
 
 type ReadingMode = "url" | "text" | "file";
 const locationKey = (location: ReadingLocation) =>

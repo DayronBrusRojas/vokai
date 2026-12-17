@@ -9,7 +9,7 @@ import {
   type RefObject,
   type SetStateAction,
 } from "react";
-import { useStoredState } from "./ui/use-stored-state";
+import { useStoredState } from "../../ui/use-stored-state";
 
 export const AUDIOBOOK_VOICES_ES = [
   { id: "ef_dora", label: "Dora · femenina" },

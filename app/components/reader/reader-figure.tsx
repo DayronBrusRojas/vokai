@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   readingMediaUrl,
   type ReadingIllustration,
-} from "../../src/domain/reading";
+} from "../../../src/domain/reading";
 
 /** Only http(s) links from imported pages are rendered as clickable sources. */
 function safeSource(url: string) {

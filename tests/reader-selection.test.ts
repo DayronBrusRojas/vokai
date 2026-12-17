@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { spanInPassage } from "../app/components/reader-selection.ts";
+import { spanInPassage } from "../app/components/reader/lookup/reader-selection.ts";
 
 test("spanInPassage highlights words and separators continuously inside a single paragraph", () => {
   const passage = { paragraph: 3, start: 4, endParagraph: 3, end: 17 };

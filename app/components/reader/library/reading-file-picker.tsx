@@ -5,7 +5,7 @@ import {
   maxReadingFileBytes,
   readingFileFormats,
   readingFileFormat,
-} from "../../src/domain/reading";
+} from "../../../../src/domain/reading";
 
 export function ReadingFilePicker({
   disabled = false,

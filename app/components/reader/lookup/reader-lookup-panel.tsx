@@ -1,9 +1,9 @@
 "use client";
 
 import type { CSSProperties, RefObject } from "react";
-import { GRAMMAR_ES } from "../../src/domain/learning-labels";
-import { preliminaryGloss } from "../../src/domain/reader-lexicon";
-import type { ReadingLocation, ReadingTerm } from "../../src/domain/reading";
+import { GRAMMAR_ES } from "../../../../src/domain/learning-labels";
+import { preliminaryGloss } from "../../../../src/domain/reader-lexicon";
+import type { ReadingLocation, ReadingTerm } from "../../../../src/domain/reading";
 import type { PassageRange, SelectionChip } from "./reader-selection";
 
 export type ReaderPanelState = {

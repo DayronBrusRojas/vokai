@@ -5,7 +5,7 @@ import {
   readContextEngine,
   saveContextEngine,
   type ContextEngine,
-} from "./context-engine";
+} from "./reader/lookup/context-engine";
 
 type AgentStatus = {
   enabled?: boolean;

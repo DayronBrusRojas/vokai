@@ -2,7 +2,7 @@
 
 import { DeckSelect } from "./components/deck-select";
 import { LearningSwitch } from "./components/ui/learning-controls";
-import { ReadingFilePicker } from "./components/reading-file-picker";
+import { ReadingFilePicker } from "./components/reader/library/reading-file-picker";
 import { GRAMMAR_ES } from "../src/domain/learning-labels";
 
 import {
@@ -52,7 +52,7 @@ import {
 import { SettingsView } from "./components/settings-view";
 import { SelectMenu } from "./components/ui/select-menu";
 import { StudyView } from "./components/study-view";
-import { ReadingStatistics, ReadingWorkspace } from "./components/readings";
+import { ReadingStatistics, ReadingWorkspace } from "./components/reader/readings";
 import { LearningHome } from "./components/learning-home";
 import Link from "next/link";
 

@@ -34,13 +34,13 @@ import {
   type ReaderSpacing,
   type ReaderWeight,
   type ReaderWidth,
-} from "../../src/domain/reader-settings";
+} from "../../../src/domain/reader-settings";
 import type {
   ReadingChapterOutline,
   ReadingNovel,
-} from "../../src/domain/reading";
-import { NovelCover } from "./novel-cover";
-import { SelectMenu, type SelectMenuOption } from "./ui/select-menu";
+} from "../../../src/domain/reading";
+import { NovelCover } from "./library/novel-cover";
+import { SelectMenu, type SelectMenuOption } from "../ui/select-menu";
 
 export const READER_FONTS: {
   id: ReaderFontFamily;
