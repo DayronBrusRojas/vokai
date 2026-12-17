@@ -662,9 +662,17 @@ html.reader-scroll-lock {
     sans-serif;
 }
 .reader-swatch[data-theme-id="sistema"] {
-  background: linear-gradient(135deg, #f7f2e7 50%, #1b1d21 50%) !important;
-  color: transparent;
   position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: #f7f2e7 !important;
+  color: transparent;
+}
+.reader-swatch[data-theme-id="sistema"]::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 50%;
+  background: #1b1d21;
 }
 .reader-swatch[data-theme-id="sistema"]::after {
   content: "Aa";
@@ -672,10 +680,8 @@ html.reader-scroll-lock {
   inset: 0;
   display: grid;
   place-items: center;
-  background: linear-gradient(135deg, #243e31 50%, #dcd9d0 50%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: #fff;
+  mix-blend-mode: difference;
 }
 .reader-swatch[aria-pressed="true"] {
   outline: 2px solid var(--brand);

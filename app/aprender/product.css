@@ -247,7 +247,7 @@
 .workspace-editorial .study-shell .flashcard {
   position: relative;
   max-width: none;
-  background: linear-gradient(163deg, #fffdf4, #fff7e6);
+  background: #fffaee;
   border-radius: var(--product-radius);
   box-shadow: var(--product-shadow);
   min-width: 0;
