@@ -709,11 +709,9 @@ html.reader-scroll-lock {
 .reader-select {
   width: 11rem;
   max-width: 55%;
-  min-height: 42px;
-  border-color: var(--product-border);
-  border-radius: 12px;
+}
+.reader-select .select-menu-trigger {
   background: var(--surface-alt);
-  color: var(--ink);
 }
 .reader-segmented {
   display: flex;

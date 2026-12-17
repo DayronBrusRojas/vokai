@@ -160,6 +160,8 @@ export function SelectMenu<T extends string>({
   };
 
   const onListKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
+    // Keys stay inside the menu so host shortcuts (play, close) do not fire.
+    if (event.key !== "Tab") event.stopPropagation();
     const last = options.length - 1;
     const moves: Record<string, number> = {
       ArrowDown: Math.min(last, active + 1),

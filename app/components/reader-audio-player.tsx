@@ -15,6 +15,7 @@ import {
   AUDIOBOOK_VOICES_ES,
   type AudiobookSettings,
 } from "./reader-audiobook";
+import { SelectMenu } from "./ui/select-menu";
 
 export type ReaderAudioPlayerProps = {
   settings: AudiobookSettings;
@@ -136,29 +137,26 @@ export function ReaderAudioPlayer({
           role="dialog"
           aria-label="Ajustes de voz"
         >
-          <label className="reader-player-field">
-            <span>Voz</span>
-            <select
-              value={voiceValue}
-              onChange={(e) =>
-                spanish
-                  ? onSettingChange(
-                      "voiceEs",
-                      e.target.value as AudiobookSettings["voiceEs"],
-                    )
-                  : onSettingChange(
-                      "voiceEn",
-                      e.target.value as AudiobookSettings["voiceEn"],
-                    )
-              }
-            >
-              {voices.map((voice) => (
-                <option key={voice.id} value={voice.id}>
-                  {voice.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SelectMenu
+            className="reader-player-field"
+            label="Voz"
+            value={voiceValue}
+            options={voices.map((voice) => ({
+              value: voice.id,
+              label: voice.label,
+            }))}
+            onChange={(voice) =>
+              spanish
+                ? onSettingChange(
+                    "voiceEs",
+                    voice as AudiobookSettings["voiceEs"],
+                  )
+                : onSettingChange(
+                    "voiceEn",
+                    voice as AudiobookSettings["voiceEn"],
+                  )
+            }
+          />
 
           <div className="reader-player-field" role="group" aria-label="Idioma">
             <span>Idioma</span>

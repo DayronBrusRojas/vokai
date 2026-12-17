@@ -29,6 +29,7 @@ import type {
   ReadingNovel,
 } from "../../src/domain/reading";
 import { NovelCover } from "./novel-cover";
+import { SelectMenu, type SelectMenuOption } from "./ui/select-menu";
 
 export const READER_FONTS: {
   id: ReaderFontFamily;
@@ -53,6 +54,14 @@ export const READER_FONTS: {
   },
   { id: "mono", label: "Mono", css: "var(--font-mono), monospace" },
 ];
+
+const FONT_OPTIONS: SelectMenuOption<ReaderFontFamily>[] = READER_FONTS.map(
+  (font) => ({
+    value: font.id,
+    label: font.label,
+    style: { fontFamily: font.css },
+  }),
+);
 
 /* ---------- icons ---------- */
 
@@ -800,28 +809,16 @@ export function ReaderSettingsPopover({
         </div>
 
         <div className="reader-set-row">
-          <label className="reader-set-label" htmlFor={`${title}-font`}>
+          <span className="reader-set-label" id={`${title}-font`}>
             Fuente
-          </label>
-          <select
-            id={`${title}-font`}
+          </span>
+          <SelectMenu
             className="reader-select"
+            labelledBy={`${title}-font`}
             value={settings.fontFamily}
-            style={{
-              fontFamily: READER_FONTS.find(
-                (font) => font.id === settings.fontFamily,
-              )?.css,
-            }}
-            onChange={(event) =>
-              onChange("fontFamily", event.target.value as ReaderFontFamily)
-            }
-          >
-            {READER_FONTS.map((font) => (
-              <option key={font.id} value={font.id}>
-                {font.label}
-              </option>
-            ))}
-          </select>
+            options={FONT_OPTIONS}
+            onChange={(font) => onChange("fontFamily", font)}
+          />
         </div>
 
         <Segmented<ReaderSpacing>
