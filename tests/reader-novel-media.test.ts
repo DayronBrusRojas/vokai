@@ -333,3 +333,28 @@ test("imageDimensions reads PNG, JPEG and WebP headers", () => {
   });
   assert.equal(imageDimensions(new Uint8Array(40)), undefined);
 });
+
+test("large covers are re-encoded as WebP under the media cap", async () => {
+  const { default: sharp } = await import("sharp");
+  const { fitWebImage } = await import("../src/workflow/web-media.ts");
+  // Random noise compresses badly, like the multi-megabyte PNG covers of web novels.
+  const raw = Buffer.alloc(1400 * 2000 * 3);
+  for (let i = 0; i < raw.length; i++) raw[i] = (i * 2654435761) >>> 24;
+  const large = await sharp(raw, {
+    raw: { width: 1400, height: 2000, channels: 3 },
+  })
+    .png({ compressionLevel: 0 })
+    .toBuffer();
+  assert.ok(large.byteLength > 2_000_000);
+
+  const fitted = await fitWebImage(new Uint8Array(large));
+  assert.ok(fitted);
+  assert.ok(fitted.byteLength <= 2_000_000);
+  const size = imageDimensions(fitted);
+  assert.equal(Buffer.from(fitted.subarray(8, 12)).toString(), "WEBP");
+  assert.ok(size && Math.max(size.width, size.height) <= 1600);
+  assert.ok(size && Math.abs(size.width / size.height - 0.7) < 0.01);
+
+  const small = new Uint8Array(png(400, 600, 9));
+  assert.equal(await fitWebImage(small), small);
+});

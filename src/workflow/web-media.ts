@@ -13,6 +13,43 @@ import {
 
 type Download = typeof fetchPublicHttps;
 const minCoverSide = 80;
+/** Raw download limit: web novel covers are often 3–5 MB PNGs. */
+const maxDownloadBytes = 8_000_000;
+/** Stored images stay under the media store's 2 MB cap and a reading-friendly size. */
+const maxStoredBytes = 1_500_000;
+const maxStoredSide = 1600;
+
+/**
+ * Re-encodes large images as WebP so they fit the media store. Small images are kept
+ * byte for byte. Returns undefined when the image cannot be decoded safely.
+ */
+export async function fitWebImage(
+  bytes: Uint8Array,
+): Promise<Uint8Array | undefined> {
+  const size = imageDimensions(bytes);
+  if (
+    bytes.byteLength <= maxStoredBytes &&
+    size &&
+    Math.max(size.width, size.height) <= maxStoredSide
+  )
+    return bytes;
+  try {
+    const { default: sharp } = await import("sharp");
+    const output = await sharp(bytes, { limitInputPixels: 40_000_000 })
+      .rotate()
+      .resize({
+        width: maxStoredSide,
+        height: maxStoredSide,
+        fit: "inside",
+        withoutEnlargement: true,
+      })
+      .webp({ quality: 80 })
+      .toBuffer();
+    return output.byteLength <= 2_000_000 ? new Uint8Array(output) : undefined;
+  } catch {
+    return undefined;
+  }
+}
 const imageTypes =
   /^(?:image\/(?:jpeg|jpg|png|webp)|(?:application|binary)\/octet-stream)$/;
 
@@ -25,7 +62,8 @@ export type StoredImage = {
 
 /**
  * Downloads the first usable URL through the SSRF-safe fetcher and stores it in the
- * content-addressed media folder (magic bytes validated, 2 MB cap). Never throws:
+ * content-addressed media folder (magic bytes validated, large images re-encoded
+ * as WebP to stay under the 2 MB cap). Never throws:
  * a remote image that cannot be fetched simply yields `undefined`.
  */
 export async function downloadWebImage(
@@ -39,7 +77,7 @@ export async function downloadWebImage(
     try {
       const response = await download(url, {
         signal: AbortSignal.any([signal, AbortSignal.timeout(8_000)]),
-        maxBytes: 2_000_000,
+        maxBytes: maxDownloadBytes,
         maxRedirects: 2,
         headers: {
           Accept: "image/webp,image/png,image/jpeg;q=0.9,*/*;q=0.1",
@@ -48,11 +86,13 @@ export async function downloadWebImage(
         allowedContentTypes: imageTypes,
       });
       if (!detectImageExtension(response.bytes)) continue;
-      const assetKey = await saveUploadedImage(response.bytes);
+      const bytes = await fitWebImage(response.bytes);
+      if (!bytes) continue;
+      const assetKey = await saveUploadedImage(bytes);
       return {
         assetKey,
         sourceUrl: url,
-        ...imageDimensions(response.bytes),
+        ...imageDimensions(bytes),
       };
     } catch {
       /* Try the next candidate. */
