@@ -29,6 +29,7 @@ export async function POST(
       reading: id,
       chapter: parsed.data.chapter,
       from: parsed.data.from,
+      limit: parsed.data.limit,
       budgetMs: 12_000,
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(40_000)]),
     });

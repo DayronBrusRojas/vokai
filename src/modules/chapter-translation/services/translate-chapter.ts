@@ -10,7 +10,7 @@ import {
 import type { ChapterTranslationSlice } from "../policy.ts";
 
 /**
- * Translates a chapter from `from` onwards with the local model and returns
+ * Translates a chapter (or `limit` paragraphs) from `from` onwards with the local model and returns
  * every paragraph ready within the time budget. Cached paragraphs (shared
  * with the Spanish audiobook) are always included; new ones are produced
  * one at a time so the audiobook and lookups can interleave.
@@ -20,6 +20,7 @@ export async function translateChapterSlice(input: {
   reading: string;
   chapter: number;
   from: number;
+  limit?: number;
   budgetMs: number;
   signal: AbortSignal;
 }): Promise<ChapterTranslationSlice | undefined> {
@@ -31,7 +32,11 @@ export async function translateChapterSlice(input: {
   const translations: Record<number, string> = {};
   let index = Math.max(0, from);
   let produced = 0;
-  for (; index < paragraphs.length; index++) {
+  const stop = Math.min(
+    paragraphs.length,
+    input.limit ? index + input.limit : paragraphs.length,
+  );
+  for (; index < stop; index++) {
     const text = paragraphs[index];
     if (!text.trim()) continue;
     const hash = paragraphSourceHash(text);
@@ -57,7 +62,7 @@ export async function translateChapterSlice(input: {
   }
   return {
     translations,
-    next: index < paragraphs.length ? index : null,
+    next: index < stop ? index : null,
     total: paragraphs.length,
   };
 }
