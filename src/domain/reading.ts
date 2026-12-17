@@ -26,12 +26,7 @@ export type ReadingIllustration = {
 export type ReadingNovel = {
   title: string;
   titleSource:
-    | "toc"
-    | "jsonld"
-    | "og"
-    | "title-pattern"
-    | "breadcrumb"
-    | "chapter";
+    "toc" | "jsonld" | "og" | "title-pattern" | "breadcrumb" | "chapter";
   cover?: {
     assetKey: string;
     alt: string;
