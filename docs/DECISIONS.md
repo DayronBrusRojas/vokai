@@ -57,3 +57,9 @@ Use the existing illustrated passage for the Stage A interaction and audio chang
 The founder deferred the replacement artwork. Retain the existing illustrations for this release.
 
 Run `npm run landing:audio` once in a clean checkout before previewing the landing. The command uses the existing Kokoro provider and FFmpeg with `libmp3lame`. Docker generates the same clips in the build stage.
+
+### D44 · 2026-12-16 · Interfaz de lectura de novela
+
+| ID | Estado | Decisión |
+| --- | --- | --- |
+| D44 | Accepted | Reproducir la estructura de un lector de novelas web (cabecera con novela/capítulo/subtítulo, barra inferior fija, panel de capítulos con búsqueda y ajustes en ventana o hoja inferior) con la identidad visual de Vokai y sin marca, tienda ni bloqueos de la referencia. Los ajustes viven en un módulo de dominio versionado (`src/domain/reader-settings.ts`) con migración desde la versión 1. «Según el sistema» resuelve a Papel o Noche según `prefers-color-scheme`. Las ilustraciones y la portada llegan por el contrato `ReadingIllustration`/`ReadingNovel` y se sirven desde `/api/readings/:id/media/:clave`; las figuras no participan en la numeración de párrafos. El título de la novela es `metadata.novel.title` con el título de la lectura como respaldo. |
