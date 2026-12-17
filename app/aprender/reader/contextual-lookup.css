@@ -1,0 +1,157 @@
+/* ---- Contextual meaning and translation ---- */
+/* Tokens never zoom on double tap: a double tap asks for the meaning in context. */
+.reader .reader-prose {
+  touch-action: manipulation;
+}
+.reader .reader-token[data-context] {
+  text-decoration: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: color-mix(in srgb, var(--brand) 70%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.28em;
+}
+/* Word panels inherit theme ink & border (body resolves --ink at :root),
+   and sit above the reader bar and the floating player. */
+.workspace-editorial .reader .reader-lookup,
+.workspace-editorial .reader .reader-words {
+  color: var(--ink);
+  border-color: var(--product-border);
+}
+.workspace-editorial:has(.reader[data-reader-tone="dark"])
+  .reader-lookup
+  .lookup-state {
+  color: var(--verified-ink);
+}
+.reader .reader-lookup {
+  z-index: 16;
+}
+.workspace-editorial .reader .reader-lookup {
+  padding: 0.95rem 1.05rem;
+}
+.workspace-editorial .reader .reader-lookup .reader-panel-head h2 {
+  font-size: clamp(1.5rem, 4.5vw, 2.15rem);
+}
+.workspace-editorial .reader .reader-lookup > p {
+  margin-block: 0.45rem;
+}
+.workspace-editorial .reader .reader-lookup .lookup-actions {
+  margin-top: 0.6rem;
+}
+@media (max-width: 760px) {
+  .workspace-editorial .reader .reader-lookup {
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+  }
+}
+@media (min-width: 761px) {
+  .workspace-editorial .reader .reader-lookup {
+    top: clamp(
+      14px,
+      var(--lookup-top),
+      calc(100dvh - min(33rem, 70dvh) - 14px - var(--reader-bar-height))
+    );
+  }
+}
+.reader-lookup .lookup-passage {
+  display: grid;
+  gap: 0.75rem;
+}
+.reader-lookup .lookup-passage blockquote {
+  margin: 0;
+  padding-inline-start: 0.75rem;
+  border-inline-start: 3px solid var(--line);
+  color: var(--muted);
+  font-family: var(--reader-font-family, var(--font-serif)), Georgia, serif;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.workspace-editorial .reader .reader-lookup .lookup-passage-translation,
+.workspace-editorial .reader .reader-lookup .lookup-sentence p:last-child {
+  font-family: var(--reader-font-family, var(--font-serif)), Georgia, serif;
+  font-size: 1.05rem;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.reader-lookup .lookup-sentence {
+  display: grid;
+  gap: 0.15rem;
+  margin-block: 0.35rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 10px;
+  background: var(--surface-alt, var(--soft));
+}
+.reader-lookup .lookup-senses {
+  margin-block: 0.35rem;
+}
+.reader-lookup .lookup-context-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-block: 0.5rem;
+}
+.reader-selection-chip {
+  position: fixed;
+  z-index: 17;
+  left: clamp(6rem, var(--chip-left), calc(100vw - 6rem));
+  top: min(
+    var(--chip-top),
+    calc(100dvh - var(--reader-bar-height, 60px) - 3.5rem)
+  );
+  translate: -50% 0;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--ink);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 22%);
+}
+.reader-selection-chip button {
+  min-height: 40px;
+  padding: 0.35rem 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--product-paper, #fff);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.reader-selection-chip button:active {
+  background: color-mix(in srgb, var(--product-paper, #fff) 16%, transparent);
+}
+/* The translated passage is shaded as one span, not boxed word by word. */
+.reader .reader-token[data-passage],
+.reader .reader-passage-gap[data-passage] {
+  background: color-mix(in srgb, var(--brand) 14%, transparent);
+  border-color: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+.reader .reader-passage-gap[data-passage] {
+  padding-block: 0.14em;
+}
+.reader-lookup[data-mode="passage"] .reader-panel-head h2 {
+  font-size: 1.35rem;
+}
+/* In the reader the word panel always opens next to the word it explains, so it
+   never covers that word on landscape tablets or wide laptops. */
+@media (min-width: 1120px) {
+  .workspace-editorial .reader .reader-lookup {
+    inset-inline: auto;
+    inset-inline-start: clamp(
+      14px,
+      var(--lookup-left),
+      calc(100% - 23rem - 14px)
+    );
+  }
+}
+/* Words in the lower half open their panel above them. */
+@media (min-width: 761px) {
+  .workspace-editorial .reader .reader-lookup[data-above] {
+    top: auto;
+    bottom: var(--lookup-bottom);
+    max-height: min(33rem, calc(100dvh - var(--lookup-bottom) - 14px));
+  }
+}

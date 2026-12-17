@@ -1,0 +1,183 @@
+/* Browser controls retain their form semantics inside the editorial workspace. */
+.workspace-editorial {
+  accent-color: var(--brand);
+}
+.deck-select {
+  display: grid;
+  gap: 6px;
+  min-inline-size: 0;
+  max-inline-size: min(100%, 44rem);
+}
+.deck-select > input {
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+.reader-import {
+  max-inline-size: 46rem;
+}
+.workspace-editorial .source-segment {
+  display: flex;
+  flex-wrap: wrap;
+  justify-self: start;
+  max-inline-size: 100%;
+}
+.workspace-editorial .source-segment .seg-btn {
+  min-block-size: 40px;
+  padding-inline: 9px;
+}
+.reader-import-title label {
+  margin-block-start: 8px;
+}
+.reader-import progress {
+  inline-size: min(8rem, 100%);
+}
+.reading-file {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.reading-file legend {
+  margin-block-end: 6px;
+  padding: 0;
+}
+.reading-file-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-inline-size: 0;
+  padding: 14px;
+  border: 1px dashed var(--product-border);
+  border-radius: var(--product-radius);
+  background-color: var(--product-paper);
+  transition:
+    background-color 150ms ease-out,
+    border-color 150ms ease-out;
+}
+.reading-file[data-dragging] .reading-file-main {
+  border-color: var(--brand);
+  border-style: solid;
+  background-color: var(--product-tab);
+}
+.reading-file-main > div {
+  min-inline-size: 0;
+}
+.reading-file-main :is(strong, small) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.reading-file-main small {
+  margin-block-start: 3px;
+}
+.reading-file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.reading-file-actions button {
+  min-block-size: 44px;
+}
+.reading-file-actions .link {
+  padding-inline: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--brand-hover);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .reading-file-actions .link:hover {
+    text-decoration: underline;
+  }
+}
+.reading-file > .alert {
+  margin-block: 7px 0;
+}
+
+.workspace-editorial .form label.learning-switch {
+  display: flex;
+}
+
+/* Reader appearance themes, brightness veil, typography & dictionary controls */
+.reader-no-transition,
+.reader-no-transition * {
+  transition: none !important;
+}
+
+.reader-light-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+}
+
+.reader-dim-layer,
+.reader-warmth-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.reader-dim-layer {
+  background: #000000;
+}
+
+.reader-warmth-layer {
+  background: #ff9c2a;
+  mix-blend-mode: multiply;
+}
+
+.reader .reader-page,
+.reader-focus .reader-page {
+  width: min(100%, var(--reader-page-width, 43rem));
+}
+
+.reader-series-banner {
+  margin-bottom: 1rem;
+}
+
+.reader-meaning-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.reader-term-gloss {
+  margin: 0.25rem 0 0.5rem;
+  font-size: 0.86rem;
+  color: var(--muted);
+  font-style: italic;
+}
+
+.lookup-senses {
+  margin-block: 0.55rem;
+}
+
+.lookup-sense-list {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lookup-sense-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.5rem;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-alt);
+}
+
+.lookup-sense-list small {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+}

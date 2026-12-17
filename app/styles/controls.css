@@ -1,0 +1,164 @@
+/* Buttons & Optical alignment */
+.primary,
+.secondary,
+.ghost,
+.ghost-danger,
+.icon-only,
+.pill-btn,
+.seg-btn {
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font-weight: 600;
+  font-size: 14px;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  transition-property: background-color, border-color, color, box-shadow;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+
+.primary {
+  padding: 9px 16px;
+  color: white;
+  background: var(--brand);
+}
+
+.secondary {
+  padding: 9px 15px;
+  background: var(--surface);
+  border-color: #beb8aa;
+  color: var(--ink);
+}
+
+.secondary.is-active {
+  background: var(--soft);
+  border-color: #d6a496;
+  color: var(--soft-ink);
+}
+
+.compact {
+  min-height: 36px;
+  padding: 7px 13px;
+  font-size: 13px;
+}
+
+.icon-btn {
+  padding-inline: 14px 12px;
+}
+
+.ghost {
+  padding: 7px 12px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.ghost-danger {
+  padding: 7px 12px;
+  background: #fdf0ed;
+  border-color: #e4b5aa;
+  color: #8b261d;
+}
+
+.icon-only {
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+.back {
+  margin-bottom: 16px;
+  padding: 6px 2px;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+/* Badges & pills */
+.badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #f1eee7;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pill-verified {
+  background: var(--verified-bg);
+  color: var(--verified-ink);
+}
+
+.pill-estimate {
+  background: var(--soft);
+  color: var(--soft-ink);
+}
+
+.pill-new {
+  background: var(--new-bg);
+  color: var(--new-ink);
+}
+
+.pill-due {
+  background: var(--soft);
+  color: var(--soft-ink);
+}
+
+.pill-link {
+  text-decoration: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.ipa-chip {
+  font-size: 13px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #f2efe8;
+  color: var(--ink);
+}
+
+.approx-chip {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  font-weight: 500;
+  background: rgba(25, 34, 54, 0.08);
+  color: var(--muted);
+}
+
+.kbd.on-brand {
+  background: rgba(255, 255, 255, 0.22);
+  color: white;
+}

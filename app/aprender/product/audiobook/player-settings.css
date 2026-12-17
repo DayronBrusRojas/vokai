@@ -1,0 +1,108 @@
+.reader-player-switch i {
+  position: relative;
+  flex: none;
+  width: 2.5rem;
+  height: 1.45rem;
+  border-radius: 999px;
+  background: var(--player-line);
+  transition: background-color 150ms ease-out;
+}
+
+.reader-player-switch i::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 0.2rem;
+  inset-inline-start: 0.2rem;
+  width: 1.05rem;
+  height: 1.05rem;
+  border-radius: 50%;
+  background: var(--player-bg);
+  transition: translate 150ms ease-out;
+}
+
+.reader-player-switch[aria-checked="true"] i {
+  background: var(--brand);
+}
+
+.reader-player-switch[aria-checked="true"] i::after {
+  translate: 1.05rem 0;
+}
+
+.reader-player-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+
+.reader-audiobook-caption {
+  margin: 0;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--player-line, var(--line));
+  border-radius: 14px;
+  background: var(--player-bg, var(--surface));
+  color: var(--player-ink, var(--ink));
+  font-size: 0.86rem;
+  line-height: 1.45;
+  max-height: 4.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.reader-audiobook-error {
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+@keyframes reader-player-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@keyframes reader-player-rise {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+@media (max-width: 640px) {
+  .reader-player {
+    inset-inline: 0.5rem;
+    max-width: none;
+  }
+
+  /* Bottom sheet: the popover docks full-width above everything else. */
+  .reader-player-popover {
+    position: fixed;
+    z-index: 13;
+    inset-inline: 0;
+    bottom: 0;
+    max-height: 80dvh;
+    overflow-y: auto;
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+    border-radius: 20px 20px 0 0;
+    animation-name: reader-player-sheet;
+  }
+}
+
+@keyframes reader-player-sheet {
+  from {
+    translate: 0 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-player *,
+  .reader-player-popover {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+  }
+
+  .reader-player-spinner {
+    animation: none;
+    border-style: dotted;
+  }
+}

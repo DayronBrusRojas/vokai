@@ -1,0 +1,119 @@
+/* ---- Page, prose and typography driven by CSS variables ---- */
+.reader {
+  /* Shared with the floating audio player, which adds the safe area itself. */
+  --reader-bottom-bar-height: 3.75rem;
+  --reader-bar-height: calc(
+    var(--reader-bottom-bar-height) + env(safe-area-inset-bottom, 0px)
+  );
+  padding-bottom: calc(var(--reader-bar-height) + 2.5rem);
+}
+.reader .reader-page {
+  width: min(100%, var(--reader-page-width, 43rem));
+  padding-inline: var(--reader-margin, 0px);
+}
+.reader .reader-prose {
+  font-family: var(--reader-font-family, var(--font-serif)), Georgia, serif;
+  font-size: calc(var(--reader-font-size, 21) * 1px);
+  line-height: var(--reader-line-height, 1.75);
+  letter-spacing: var(--reader-letter-spacing, 0);
+  font-weight: var(--reader-weight, 400);
+  text-align: var(--reader-align, left);
+  hyphens: auto;
+}
+.reader .reader-prose p {
+  margin-block: 0 var(--reader-paragraph-gap, 1.13em);
+}
+.reader .reader-token {
+  font-weight: inherit;
+}
+
+/* Chapter header */
+.reader-chapter-head {
+  margin-block: clamp(1.5rem, 5vw, 3.25rem) clamp(1.25rem, 3vw, 2rem);
+}
+.reader-novel-line {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 0.35rem;
+  color: var(--muted);
+  font-family: var(--reader-font-family, var(--font-serif)), Georgia, serif;
+  font-size: 0.98rem;
+}
+.reader-novel-line span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.reader-head-cover.reading-book-cover {
+  flex: 0 0 auto;
+  width: 1.9rem;
+  font-size: 0.9rem;
+  border-radius: 1px 4px 4px 1px;
+  box-shadow: inset 2px 0 oklch(0 0 0 / 0.15);
+}
+.reader-chapter-head h1 {
+  font-family: var(--reader-font-family, var(--font-serif)), Georgia, serif;
+  font-weight: 600;
+  font-size: clamp(1.9rem, 5.5vw, 2.8rem);
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+}
+.reader-subtitle {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+  font-family: var(--reader-font-family, var(--font-serif)), Georgia, serif;
+  font-size: 1.15rem;
+}
+.reader-chapter-meta {
+  margin: 0.85rem 0 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+.reader-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.85rem;
+}
+.reader-quick button {
+  min-height: 36px;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.reader-quick button:is([aria-expanded="true"], [aria-pressed="true"]) {
+  background: var(--soft);
+  border-color: transparent;
+  color: var(--soft-ink);
+}
+@media (hover: hover) {
+  .reader-quick button:hover {
+    border-color: var(--brand);
+  }
+}
+
+/* Thin chapter progress at the very top of the viewport */
+.reader-topbar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 15;
+  height: 3px;
+  background: color-mix(in srgb, var(--line) 70%, transparent);
+  pointer-events: none;
+}
+.reader-topbar span {
+  display: block;
+  height: 100%;
+  background: var(--brand);
+  transform-origin: left;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reader-topbar span {
+    transition: transform 200ms ease-out;
+  }
+}

@@ -1,0 +1,228 @@
+/* Floating Spanish Audiobook player & active paragraph highlight */
+.reader-prose p[data-speaking="true"] {
+  padding-inline-start: 0.75rem;
+  border-inline-start: 3px solid var(--brand);
+  border-radius: 0 6px 6px 0;
+  background: var(--soft);
+  transition-property: background-color, border-color;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+
+.reader:has(.reader-player) {
+  padding-bottom: calc(var(--reader-bottom-bar-height, 64px) + 9rem);
+}
+
+/* Floating reader player: colors come from the reader theme variables. */
+.reader-player {
+  --player-bg: var(--product-paper, var(--surface));
+  --player-ink: var(--product-ink, var(--ink));
+  --player-line: var(--product-border, var(--line));
+  position: fixed;
+  z-index: 12;
+  inset-inline: 0.75rem;
+  bottom: calc(
+    var(--reader-bottom-bar-height, 64px) + 0.75rem +
+      env(safe-area-inset-bottom, 0px)
+  );
+  width: auto;
+  max-width: 36rem;
+  margin-inline: auto;
+  display: grid;
+  gap: 0.5rem;
+  color: var(--player-ink);
+}
+
+.reader-player:focus {
+  outline: none;
+}
+
+.reader-player-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.5rem 0.4rem 0.4rem;
+  border: 1px solid var(--player-line);
+  border-radius: 999px;
+  background: var(--player-bg);
+  box-shadow:
+    0 2px 6px oklch(0 0 0 / 0.1),
+    0 14px 34px -10px oklch(0 0 0 / 0.3);
+}
+
+.reader-player-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.reader-player .reader-player-icon,
+.reader-player .reader-player-play {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  transition-property: background-color, color, scale;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+
+.reader-player .reader-player-icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  min-height: 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+.reader-player .reader-player-icon:hover:not(:disabled),
+.reader-player .reader-player-icon[aria-expanded="true"] {
+  background: var(--soft);
+  color: var(--soft-ink, var(--brand));
+}
+
+.reader-player .reader-player-icon:disabled {
+  opacity: 0.35;
+}
+
+.reader-player .reader-player-play {
+  width: 3rem;
+  height: 3rem;
+  min-height: 0;
+  background: var(--brand);
+  color: var(--player-bg);
+}
+
+.reader-player .reader-player-play:hover {
+  background: var(--brand-hover, var(--brand));
+}
+
+.reader-player .reader-player-play:active,
+.reader-player .reader-player-icon:active:not(:disabled) {
+  scale: 0.94;
+}
+
+.reader-player button:focus-visible,
+.reader-player input:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.reader-player-spinner {
+  width: 1.2rem;
+  height: 1.2rem;
+  border: 2px solid currentColor;
+  border-block-start-color: transparent;
+  border-radius: 50%;
+  animation: reader-player-spin 0.8s linear infinite;
+}
+
+.reader-player-label {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  padding-inline: 0.25rem;
+  line-height: 1.25;
+}
+
+.reader-player-label strong {
+  overflow: hidden;
+  font-size: 0.9rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reader-player-label small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reader-player-popover {
+  display: grid;
+  gap: 0.85rem;
+  padding: 1rem;
+  border: 1px solid var(--player-line);
+  border-radius: 18px;
+  background: var(--player-bg);
+  box-shadow: 0 18px 40px -12px oklch(0 0 0 / 0.35);
+  animation: reader-player-rise 160ms ease-out;
+}
+
+.reader-player-field {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.reader-player-field > label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.reader-player-field output {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.reader-player-field .select-menu-trigger {
+  min-height: 2.5rem;
+  font-size: 0.88rem;
+}
+
+.reader-player-field input[type="range"] {
+  width: 100%;
+  accent-color: var(--brand);
+}
+
+.reader-player-segment {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  border-radius: 999px;
+  background: var(--surface-alt);
+}
+
+.reader-player-segment button {
+  min-height: 2.1rem;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reader-player-segment button[aria-pressed="true"] {
+  background: var(--player-bg);
+  color: var(--player-ink);
+  box-shadow: 0 1px 3px oklch(0 0 0 / 0.18);
+}
+
+.reader-player-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.5rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--player-ink);
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}

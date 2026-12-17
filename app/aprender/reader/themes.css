@@ -1,0 +1,176 @@
+/* ---------------------------------------------------------------------------
+   Reader: themes, typography variables, bottom bar, chapters drawer,
+   reading settings, illustrations and the library covers.
+   The audiobook player styles live in product.css and are not touched here.
+   --------------------------------------------------------------------------- */
+
+/* ---- Palettes (applied to the whole workspace so the app header follows) ---- */
+.workspace-editorial:has(.reader[data-reader-theme]) .header {
+  background: var(--reader-header, #fbf7eb);
+}
+/* The wordmark keeps its contrast on dark reader themes. */
+.workspace-editorial:has(.reader[data-reader-tone="dark"]) .header .logo {
+  color: var(--ink);
+}
+.workspace-editorial:has(.reader[data-reader-theme="papel"]) {
+  --reader-header: #fbf7eb;
+}
+.workspace-editorial:has(.reader[data-reader-theme="claro"]) {
+  --background: #ffffff;
+  --surface: #f8f9fa;
+  --surface-alt: #f1f3f5;
+  --product-paper: #ffffff;
+  --product-ink: #1c1e21;
+  --ink: #1c1e21;
+  --muted: #525860;
+  --line: #dcdfe4;
+  --product-border: #c5cbd3;
+  --brand: #1f5c43;
+  --brand-hover: #164431;
+  --soft: #e6f0eb;
+  --soft-ink: #164431;
+  --reader-header: #ffffff;
+}
+.workspace-editorial:has(.reader[data-reader-theme="sepia"]) {
+  --background: #efe4ce;
+  --surface: #f7eedc;
+  --surface-alt: #e7d8bc;
+  --product-paper: #f7eedc;
+  --product-ink: #3b2f21;
+  --ink: #3b2f21;
+  --muted: #6c5944;
+  --line: #cfbc9b;
+  --product-border: #b69f79;
+  --brand: #8c3f26;
+  --brand-hover: #6c2d19;
+  --soft: #e5d2b3;
+  --soft-ink: #5a2817;
+  --reader-header: #ebe0c8;
+}
+.workspace-editorial:has(.reader[data-reader-theme="bruma"]) {
+  --background: #e8edf1;
+  --surface: #f3f6f8;
+  --surface-alt: #dbe3ea;
+  --product-paper: #f3f6f8;
+  --product-ink: #26323d;
+  --ink: #26323d;
+  --muted: #53606c;
+  --line: #c4cfd8;
+  --product-border: #a6b4c0;
+  --brand: #9c3e2c;
+  --brand-hover: #813323;
+  --soft: #f0dfd8;
+  --soft-ink: #7d3425;
+  --reader-header: #e1e8ee;
+}
+.workspace-editorial:has(.reader[data-reader-theme="menta"]) {
+  --background: #e5eee6;
+  --surface: #f1f6f1;
+  --surface-alt: #d8e5da;
+  --product-paper: #f1f6f1;
+  --product-ink: #22362b;
+  --ink: #22362b;
+  --muted: #526659;
+  --line: #c0d2c4;
+  --product-border: #9db5a3;
+  --brand: #2a6a4c;
+  --brand-hover: #1c4f37;
+  --soft: #d3e6da;
+  --soft-ink: #174432;
+  --reader-header: #dde9df;
+}
+
+/* Dark palettes share the terracotta accent, lifted for contrast. */
+.workspace-editorial:has(.reader[data-reader-tone="dark"]) {
+  --brand: #d9825b;
+  --brand-hover: #eb9c78;
+  --soft: #3a2f29;
+  --soft-ink: #f1c6ae;
+  --verified-bg: #24382c;
+  --verified-ink: #9fd3b2;
+  --reader-heading: #ece9e0;
+  --reader-learning-bg: #3d3321;
+  --reader-learning-ink: #f0cf8f;
+  color-scheme: dark;
+}
+.workspace-editorial:has(.reader[data-reader-theme="noche"]) {
+  --background: #1b1d21;
+  --surface: #24272d;
+  --surface-alt: #2d3138;
+  --product-paper: #24272d;
+  --product-ink: #e4e1d8;
+  --ink: #dcd9d0;
+  --muted: #9da3ae;
+  --line: #383d47;
+  --product-border: #484e5b;
+  --reader-header: #181a1e;
+}
+.workspace-editorial:has(.reader[data-reader-theme="grafito"]) {
+  --background: #2a2c30;
+  --surface: #34373c;
+  --surface-alt: #3d4147;
+  --product-paper: #34373c;
+  --product-ink: #ece9e1;
+  --ink: #e1ded6;
+  --muted: #a6abb4;
+  --line: #4a4e55;
+  --product-border: #5a5f67;
+  --reader-header: #26282c;
+}
+.workspace-editorial:has(.reader[data-reader-theme="bosque"]) {
+  --background: #16221c;
+  --surface: #1e2d25;
+  --surface-alt: #26382e;
+  --product-paper: #1e2d25;
+  --product-ink: #dde5d9;
+  --ink: #d3dccf;
+  --muted: #92a69a;
+  --line: #2f4538;
+  --product-border: #3e5a49;
+  --soft: #34342a;
+  --reader-header: #121c17;
+}
+.workspace-editorial:has(.reader[data-reader-theme="cacao"]) {
+  --background: #241b17;
+  --surface: #2e2420;
+  --surface-alt: #382c27;
+  --product-paper: #2e2420;
+  --product-ink: #ebdfd1;
+  --ink: #e2d6c8;
+  --muted: #ab9a88;
+  --line: #46372f;
+  --product-border: #5a483d;
+  --reader-header: #1f1713;
+}
+.workspace-editorial:has(.reader[data-reader-theme="oled"]) {
+  --background: #000000;
+  --surface: #0e1013;
+  --surface-alt: #171a1f;
+  --product-paper: #0e1013;
+  --product-ink: #dbd8cf;
+  --ink: #cfccc4;
+  --muted: #8c929d;
+  --line: #272b33;
+  --product-border: #363c46;
+  --soft: #2e231d;
+  --verified-bg: #182b20;
+  --verified-ink: #92caaa;
+  --reader-header: #000000;
+}
+.workspace-editorial:has(.reader[data-reader-tone="dark"]) .vocabulary-badge {
+  background: var(--verified-bg);
+  color: var(--verified-ink);
+}
+.workspace-editorial:has(.reader[data-reader-tone="dark"])
+  :is(.reader-lookup .lookup-translation, .vocabulary-destination) {
+  background: var(--surface-alt);
+  border-left-color: var(--brand);
+}
+.reader-chapter-head h1,
+.reader-lookup .reader-panel-head h2 {
+  color: var(--reader-heading, var(--ink));
+}
+.reader .reader-token[data-status="learning"] {
+  color: var(--reader-learning-ink, #735017);
+  background: var(--reader-learning-bg, #f9eed8);
+}

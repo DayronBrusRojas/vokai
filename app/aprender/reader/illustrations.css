@@ -1,0 +1,153 @@
+/* ---- Illustrations ---- */
+.reader-figure {
+  margin: 1.6em 0;
+  text-align: center;
+}
+.reader-figure-zoom {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  cursor: zoom-in;
+  overflow: hidden;
+}
+.reader-figure img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+  border-radius: 10px;
+}
+.reader-figure figcaption {
+  margin-top: 0.5rem;
+  color: var(--muted);
+  font:
+    400 0.82rem/1.45 var(--font-sans),
+    system-ui,
+    sans-serif;
+  letter-spacing: 0;
+  text-align: center;
+}
+.reader-figure figcaption a {
+  color: var(--brand);
+}
+.reader-figure-missing {
+  margin: 0;
+  padding: 1.5rem;
+  border: 1px dashed var(--product-border);
+  border-radius: 10px;
+  color: var(--muted);
+  font:
+    400 0.85rem var(--font-sans),
+    system-ui,
+    sans-serif;
+}
+.reader-lightbox {
+  width: min(96vw, 70rem);
+  max-width: none;
+  max-height: 94svh;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  overflow: hidden;
+}
+.reader-lightbox::backdrop {
+  background: oklch(0 0 0 / 0.82);
+}
+.reader-lightbox-body {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: center;
+  max-height: 94svh;
+  padding: 0.75rem;
+  overflow: auto;
+}
+.reader-lightbox-body img {
+  max-width: 100%;
+  max-height: calc(94svh - 6rem);
+  object-fit: contain;
+  border-radius: 8px;
+}
+.reader-lightbox-body p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-align: center;
+}
+.reader-lightbox-body a {
+  color: var(--brand);
+}
+.reader-lightbox-close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  border-radius: 50%;
+  background: oklch(0 0 0 / 0.6);
+  color: #fff;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+/* ---- Library: covers ---- */
+.reading-book-cover[data-image="true"] {
+  overflow: hidden;
+  background: var(--surface-alt);
+}
+.reading-book-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.reading-book-info .reading-book-title {
+  font:
+    600 1.3rem/1.2 var(--font-serif),
+    Georgia,
+    serif;
+}
+.reading-book-chapter {
+  color: var(--ink);
+  font-size: 0.86rem;
+}
+
+/* ---- Narrow screens ---- */
+@media (max-width: 540px) {
+  .reader-bar-inner {
+    padding-inline: 0.15rem;
+    gap: 0.25rem;
+  }
+  .reader-bar-button {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+  .reader-bar-title {
+    margin-left: 0.25rem;
+  }
+  .reader-bar-title small {
+    font-size: 0.7rem;
+  }
+  .reader-bar-title strong {
+    font-size: 0.86rem;
+  }
+}
+@media (max-width: 380px) {
+  .reader-bar-title {
+    display: none;
+  }
+  .reader-bar-start {
+    flex: 0 0 auto;
+  }
+  .reader-bar-inner {
+    justify-content: space-between;
+  }
+}

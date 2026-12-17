@@ -1,0 +1,231 @@
+/* Deck library and study activity */
+.learning-page h1 {
+  margin-block: 0 0.45em;
+}
+.learning-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-bottom: 1rem;
+}
+.learning-section-head :is(h1, h2, p) {
+  margin: 0;
+}
+.learning-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.learning-empty {
+  border-block: 1px solid var(--line);
+  padding: 1.15rem 0;
+  color: var(--muted);
+}
+.mazo-title {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  font-weight: 700;
+  padding: 0.3rem 0;
+  overflow-wrap: anywhere;
+}
+.mazo-title:hover {
+  color: var(--brand);
+  text-decoration: underline;
+}
+.count-new {
+  color: #244d87;
+  font-weight: 700;
+}
+.count-learning {
+  color: #974717;
+  font-weight: 700;
+}
+.count-review {
+  color: #24613b;
+  font-weight: 700;
+}
+.mazo-menu {
+  position: relative;
+}
+.mazo-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 3;
+  min-width: max-content;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 4px;
+  border-radius: 8px;
+}
+.mazo-popover button {
+  display: block;
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  background: transparent;
+  color: var(--ink);
+  border: 0;
+  text-align: left;
+  border-radius: 4px;
+}
+.mazo-popover button:hover {
+  background: var(--surface-alt);
+}
+.mazo-popover button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.delete-confirm {
+  margin-top: 0.7rem;
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.mazo-description {
+  white-space: pre-wrap;
+  color: var(--muted);
+}
+.mazo-detail-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2.3rem;
+  padding-block: 1rem;
+  border-block: 1px solid var(--line);
+  margin-block: 1.4rem;
+}
+.mazo-detail-counts dd,
+.learning-metrics dd {
+  margin: 0.25rem 0 0;
+  font-size: 1.28rem;
+  font-weight: 700;
+}
+.mazo-detail-counts dt,
+.learning-metrics dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.mazo-secondary {
+  margin-block: 1.45rem;
+}
+.learning-form {
+  display: grid;
+  gap: 0.85rem;
+  max-width: 36rem;
+  margin-block: 1rem;
+}
+.learning-form > button {
+  justify-self: start;
+}
+.collection-selector {
+  max-width: 22rem;
+  margin-bottom: 1.25rem;
+}
+.activity-section {
+  margin-block: 2.5rem 0;
+}
+.activity-section h2 {
+  font-size: 1.28rem;
+}
+.activity-section .muted {
+  font-size: 0.82rem;
+}
+.year-control {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-variant-numeric: tabular-nums;
+}
+.calendar-scroll {
+  overflow-x: auto;
+  padding: 4px;
+  margin-inline: -4px;
+}
+.calendar-grid {
+  --day-size: clamp(9px, 1.1vw, 15px);
+  display: grid;
+  grid-template-rows: 1.4rem repeat(7, var(--day-size));
+  gap: 3px;
+  width: max-content;
+}
+.calendar-month,
+.calendar-weekday {
+  color: var(--muted);
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+.calendar-day,
+.calendar-legend i {
+  border: 0;
+  border-radius: 2px;
+  padding: 0;
+  display: block;
+  min-width: 0;
+  min-height: 0;
+}
+.calendar-today {
+  outline: 1px solid var(--ink);
+  outline-offset: 1px;
+}
+.calendar-day:hover {
+  outline: 1px solid var(--verified-ink);
+}
+.heat-0 {
+  background: #ebece8;
+}
+.heat-1 {
+  background: #d1ebd9;
+}
+.heat-2 {
+  background: #a3d8b3;
+}
+.heat-3 {
+  background: #5cab77;
+}
+.heat-4 {
+  background: #247246;
+}
+.calendar-caption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 0.65rem 0 1.25rem;
+}
+.calendar-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.calendar-legend i {
+  width: 10px;
+  height: 10px;
+}
+.learning-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 1rem;
+  padding-block: 1rem;
+  border-top: 1px solid var(--line);
+}
+.learning-metrics small {
+  color: var(--muted);
+  font-size: 0.71rem;
+  font-weight: 400;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

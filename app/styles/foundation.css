@@ -1,0 +1,228 @@
+* {
+  box-sizing: border-box;
+}
+
+:root {
+  color-scheme: light;
+  --ink: #242923;
+  --muted: #555c52;
+  --line: #dedad0;
+  --surface: #fff;
+  --surface-alt: #f9f7f2;
+  --background: #f7f4ed;
+  --brand: #9c3e2c;
+  --brand-hover: #813323;
+  --soft: #f7e8de;
+  --soft-ink: #7d3425;
+  --verified-bg: #e7f3eb;
+  --verified-ink: #1f5c35;
+  --new-bg: #e9eff8;
+  --new-ink: #23497a;
+  --shadow-border:
+    0px 0px 0px 1px oklch(0 0 0 / 0.06), 0px 1px 2px -1px oklch(0 0 0 / 0.06),
+    0px 2px 4px 0px oklch(0 0 0 / 0.04);
+  --shadow-border-hover:
+    0px 0px 0px 1px oklch(0 0 0 / 0.09), 0px 2px 4px -1px oklch(0 0 0 / 0.08),
+    0px 4px 10px 0px oklch(0 0 0 / 0.06);
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--ink);
+  font-family: var(--font-sans), "Segoe UI", system-ui, sans-serif;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+.agent-manager.panel {
+  display: grid;
+  gap: 20px;
+  max-width: none;
+}
+
+.agent-manager :is(h2, h3, p) {
+  margin: 0;
+}
+
+.agent-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.agent-catalog {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 1050px) {
+  .agent-catalog {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .agent-catalog {
+    grid-template-columns: 1fr;
+  }
+}
+
+.agent-card,
+.agent-account {
+  display: grid;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 15px;
+}
+
+.agent-card {
+  grid-template-rows: auto 1fr auto;
+}
+
+.agent-logo {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.agent-logo img {
+  object-fit: contain;
+}
+
+.agent-card-foot,
+.agent-menu,
+.agent-preferences {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.agent-account {
+  background: var(--surface-alt);
+}
+
+.agent-account-details {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 20px;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.agent-menu summary {
+  cursor: pointer;
+  color: var(--brand-hover);
+  font-weight: 600;
+}
+
+.agent-name-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+  padding-block: 12px;
+}
+
+.agent-preferences {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  gap: 12px;
+}
+
+.agent-preferences p {
+  grid-column: 1 / -1;
+}
+
+.agent-manager label {
+  display: grid;
+  gap: 5px;
+  font-weight: 600;
+}
+
+.agent-manager input {
+  min-width: 0;
+  min-height: 42px;
+  padding: 7px 10px;
+  border: 1px solid #8e827a;
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.agent-dialog {
+  color: var(--ink);
+  width: min(480px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: 0 16px 48px rgb(0 0 0 / 14%);
+}
+
+.agent-dialog[open],
+.agent-auth-form,
+.agent-dialog-actions {
+  display: grid;
+  gap: 12px;
+}
+
+.agent-dialog::backdrop {
+  background: rgb(25 34 54 / 42%);
+}
+
+.agent-google {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  border-radius: 8px;
+  padding-inline: 12px;
+  background: var(--soft);
+  color: var(--soft-ink);
+  font-weight: 600;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+
+a {
+  color: #843523;
+}
+
+code,
+.mono {
+  font-family: var(--font-mono), ui-monospace, monospace;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}

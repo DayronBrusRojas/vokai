@@ -1,0 +1,247 @@
+/* Custom Audio Control */
+.audio-chip-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.audio-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 1px solid #d2cbbd;
+  background: var(--surface-alt);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  transition-property: background-color, border-color;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+
+.audio-btn.is-playing {
+  background: var(--soft);
+  border-color: #d6a496;
+  color: var(--soft-ink);
+}
+
+.audio-btn.fallback {
+  border-style: dashed;
+}
+
+.audio-icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.audio-meta {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.audio-note {
+  font-size: 12px;
+}
+
+.speed-pills {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.speed-pill {
+  border: 0;
+  background: var(--surface);
+  padding: 5px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.speed-pill.active {
+  background: var(--ink);
+  color: white;
+}
+
+/* Study View */
+.study-shell {
+  display: grid;
+  gap: 14px;
+  max-width: 740px;
+  margin: 0 auto;
+}
+
+.flashcard {
+  width: 100%;
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: clamp(1.3rem, 4vw, 2.75rem);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+}
+
+.flashcard-front {
+  min-height: clamp(19rem, 53vh, 29rem);
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1.4rem;
+}
+
+.front-context {
+  width: min(100%, 30rem);
+  border-top: 1px solid var(--line);
+  padding-top: 0.6rem;
+}
+
+.flashcard-word {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 0.35rem;
+}
+
+.flashcard-word h1 {
+  overflow-wrap: anywhere;
+  margin: 0;
+  font-size: clamp(2.8rem, 9vw, 4.8rem);
+  line-height: 1.05;
+}
+
+.flashcard-ipa {
+  color: var(--muted);
+  margin: 0;
+  font-size: clamp(1rem, 3vw, 1.3rem);
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+.flashcard-meaning {
+  text-align: center;
+  margin: 0.9rem 0 1.4rem;
+}
+
+.flashcard-meaning :is(h2, p) {
+  margin: 0;
+}
+
+.flashcard-meaning h2 {
+  color: var(--soft-ink);
+  font-size: clamp(1.45rem, 4vw, 2.1rem);
+  line-height: 1.25;
+}
+
+.flashcard-image {
+  width: min(100%, 34rem);
+  margin: 0 auto 1.6rem;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface-alt);
+}
+
+.flashcard-image img {
+  display: block;
+  width: 100%;
+  max-height: 21rem;
+  object-fit: contain;
+  outline: 1px solid rgb(0 0 0 / 10%);
+  outline-offset: -1px;
+}
+
+.flashcard-front .flashcard-image {
+  margin-bottom: 0;
+}
+
+.flashcard-image-status {
+  margin: 0 auto 1rem;
+  text-align: center;
+  font-size: 0.85rem;
+}
+
+.flashcard-context {
+  display: grid;
+  gap: 1.35rem;
+  max-width: 34rem;
+  margin-inline: auto;
+}
+
+.flashcard-section :is(h3, p) {
+  margin: 0;
+}
+
+.flashcard-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.flashcard-section h3 {
+  font:
+    650 0.79rem var(--font-sans),
+    system-ui,
+    sans-serif;
+  color: var(--muted);
+}
+
+.flashcard-sentence {
+  font-size: 1.05rem;
+}
+
+.flashcard-translation {
+  margin-top: 0.35rem;
+}
+
+.flashcard :is(.flashcard-translation, .flashcard-details) summary {
+  color: var(--brand-hover);
+  width: fit-content;
+  min-height: 32px;
+  cursor: pointer;
+  font-size: 0.88rem;
+}
+
+.flashcard-details {
+  margin-top: 0.35rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.flashcard-details dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 6px 16px;
+  margin: 0;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.flashcard-details dd {
+  margin: 0;
+}
+
+.study-audio .audio-btn {
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 999px;
+}
+
+.agent-manager label.audio-auto {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.agent-manager .audio-auto input {
+  flex: none;
+  width: 16px;
+  min-height: 16px;
+  margin: 0;
+}

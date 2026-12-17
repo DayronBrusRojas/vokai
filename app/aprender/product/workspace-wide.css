@@ -1,0 +1,147 @@
+@media (min-width: 1120px) {
+  .workspace-editorial .reader-lookup {
+    inset-inline: auto 22px;
+  }
+}
+.reader-lookup .reader-panel-head {
+  align-items: flex-start;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+}
+.reader-lookup .reader-panel-head h2 {
+  margin: 3px 0 0;
+  color: var(--product-ink);
+  font:
+    500 clamp(1.75rem, 6vw, 2.55rem)/1 var(--font-serif),
+    Georgia,
+    serif;
+  overflow-wrap: anywhere;
+}
+.reader-lookup .reader-panel-head h2:focus {
+  outline: none;
+}
+.reader-lookup .lookup-translation {
+  padding: 8px 10px;
+  margin-block: 11px 5px;
+  border-left: 2px solid #bca482;
+  background: #f3e8d1;
+}
+.lookup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 12px;
+}
+.lookup-actions .primary {
+  flex: 1;
+}
+.lookup-actions .primary,
+.lookup-actions .secondary {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.reader-lookup .lookup-state {
+  margin: 9px 0 0;
+  font-size: 0.78rem;
+  color: #395a45;
+}
+.reader-lookup .lookup-state:empty {
+  display: none;
+}
+.vocabulary-destination {
+  display: grid;
+  gap: 4px;
+  margin: 9px 0 12px;
+  padding: 10px;
+  border-left: 2px solid var(--brand);
+  background: #ecdfc7;
+  overflow-wrap: anywhere;
+}
+.vocabulary-destination .primary {
+  margin-top: 4px;
+  justify-self: start;
+}
+.vocabulary-filter button {
+  text-align: left;
+  white-space: normal;
+}
+.vocabulary-filter [aria-pressed="true"] {
+  background: #ddc5a1;
+  color: #632b1d;
+  border-color: #996d47;
+}
+.vocabulary-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.vocabulary-entries {
+  margin-top: 11px;
+}
+.vocabulary-entries p,
+.vocabulary-entries blockquote {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.vocabulary-entries blockquote {
+  font:
+    500 1rem/1.3 var(--font-serif),
+    Georgia,
+    serif;
+  padding-inline: 8px 0;
+}
+.vocabulary-entry-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+}
+.vocabulary-entry-title strong {
+  font:
+    600 1.23rem/1.15 var(--font-serif),
+    Georgia,
+    serif;
+}
+.vocabulary-badge {
+  padding: 2px 5px;
+  color: #36593e;
+  background: #e3ead7;
+  font-size: 0.67rem;
+}
+.workspace-editorial .reading-list-button.reading-book:hover {
+  background: #f0e5d0;
+}
+.learning-home-feature > div + div {
+  border-inline-start: 2px solid #879173;
+}
+@media (max-width: 550px) {
+  .flashcard-back:has(.flashcard-image) {
+    grid-template-columns: minmax(0, 1fr) minmax(78px, 27%);
+    column-gap: 8px;
+  }
+  .flashcard-back:has(.flashcard-image) .flashcard-word h1 {
+    font-size: clamp(1.85rem, 8vw, 2.8rem);
+  }
+  .flashcard-back .flashcard-image img {
+    max-height: 8rem;
+  }
+  .workspace-editorial .ratings .rating-btn {
+    padding-inline: 3px;
+    font-size: 0.74rem;
+  }
+  .audio-studio {
+    gap: 14px;
+  }
+  .voice-row {
+    padding: 4px 5px;
+  }
+  .voice-row label {
+    gap: 6px;
+  }
+  .voice-accent {
+    width: 28px;
+  }
+  .reader-lookup .lookup-actions {
+    gap: 4px;
+  }
+}

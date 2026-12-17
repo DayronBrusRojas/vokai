@@ -1,0 +1,187 @@
+/* Forms */
+.form,
+.form label,
+.filters label {
+  display: grid;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.form {
+  gap: 16px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+details .form-grid {
+  margin-top: 12px;
+}
+
+.advanced-note {
+  display: flex;
+  align-items: center;
+}
+
+input,
+textarea {
+  width: 100%;
+  min-height: 42px;
+  background: #fff;
+  border: 1px solid #8f8578;
+  border-radius: 9px;
+  padding: 8px 11px;
+  font-weight: 400;
+}
+
+textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.seg-btn {
+  min-height: 36px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.seg-btn.active {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-border);
+}
+
+.count-picker input {
+  width: 72px;
+  text-align: center;
+}
+
+/* Generation progress */
+.gen-shell {
+  display: grid;
+  gap: 20px;
+}
+
+.gen-stage-title {
+  color: var(--brand);
+  margin-top: 4px;
+}
+
+.gen-counters {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.counter-box {
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 12px;
+  display: grid;
+}
+
+.counter-box strong {
+  font-family: var(--font-serif), Georgia, serif;
+  font-size: 28px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.counter-box span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.stepper {
+  list-style: none;
+  margin: 14px 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.step.active {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.step.done {
+  color: var(--verified-ink);
+}
+
+.step-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  background: #edeae2;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.step.active .step-dot {
+  background: var(--brand);
+  color: white;
+}
+
+.step.done .step-dot {
+  background: var(--verified-bg);
+  color: var(--verified-ink);
+}
+
+.progressive-cards {
+  display: grid;
+  gap: 12px;
+}
+
+.progressive-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.card-mini {
+  background: var(--surface);
+  border: 1px solid transparent;
+  box-shadow: var(--shadow-border);
+  border-radius: 12px;
+  padding: 14px;
+  display: grid;
+  gap: 6px;
+}
+
+.card-mini-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: baseline;
+}
