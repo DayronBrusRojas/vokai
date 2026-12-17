@@ -331,3 +331,40 @@ export function readingMetadata(
     ...fields,
   };
 }
+
+/**
+ * Combines freshly detected novel data with what a reading already stores, so that a
+ * refresh never loses a better title source or an already downloaded cover.
+ */
+export function mergeNovel(
+  existing: ReadingNovel | undefined,
+  detected: ReadingNovel,
+): ReadingNovel {
+  const weaker =
+    existing &&
+    detected.titleSource === "chapter" &&
+    existing.titleSource !== "chapter";
+  const base = weaker ? existing : detected;
+  return {
+    ...base,
+    cover: detected.cover ?? existing?.cover,
+    description: detected.description ?? existing?.description,
+    author: detected.author ?? existing?.author,
+    pageUrl: base.pageUrl ?? detected.pageUrl ?? existing?.pageUrl,
+  } satisfies ReadingNovel;
+}
+
+/** True when a reading title was derived automatically, so a novel title may replace it. */
+export function replaceableTitle(
+  current: string,
+  previousNovelTitle: string | undefined,
+  chapterTitles: string[],
+) {
+  const title = current.trim();
+  return (
+    title === previousNovelTitle ||
+    chapterTitles.some((chapter) => chapter.trim() === title) ||
+    /^(?:chapter|ch\.?|episode|ep\.?|cap[ií]tulo)\s*#?\d+/iu.test(title) ||
+    (!/\s/u.test(title) && title.includes("."))
+  );
+}
