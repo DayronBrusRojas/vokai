@@ -1159,3 +1159,28 @@ export async function readingHasMedia(owner: string, id: string, key: string) {
   );
   return Boolean(rowCount);
 }
+
+/**
+ * Replaces the placeholder sentence translation of a dictionary lookup with a real
+ * translation, so cards built from it keep the meaning of the original sentence.
+ */
+export async function setLookupSentenceTranslation(
+  owner: string,
+  reading: string,
+  id: string,
+  translation: string,
+) {
+  await database().query(
+    `UPDATE vokai_reader_lookup
+     SET resolution=jsonb_set(resolution,'{translation}',to_jsonb($4::text))
+     WHERE owner_id=$1 AND reading_id=$2 AND id=$3
+       AND resolution->>'translation' LIKE 'Sentido en contexto:%'`,
+    [owner, reading, id, translation.slice(0, 520)],
+  );
+  await database().query(
+    `UPDATE vokai_reading_selection
+     SET prepared_entry=NULL
+     WHERE owner_id=$1 AND reading_id=$2 AND lookup_id=$3`,
+    [owner, reading, id],
+  );
+}
