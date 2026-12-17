@@ -22,6 +22,8 @@ import {
 import { preliminaryGloss } from "../../src/domain/reader-lexicon";
 import type { DeckSummary } from "../../src/domain/decks";
 import { loadAudioSettings } from "./maze-options";
+import { ReaderAudioPlayer } from "./reader-audio-player";
+import { useReaderAudiobook } from "./reader-audiobook";
 import { GRAMMAR_ES } from "../../src/domain/learning-labels";
 
 import { DeckSelect } from "./deck-select";
@@ -658,37 +660,6 @@ const readerSettings = {
   upcomingTranslations: true,
 };
 
-const AUDIOBOOK_VOICES_ES = [
-  { id: "ef_dora", label: "Dora · Español (femenina)" },
-  { id: "em_alex", label: "Alex · Español (masculina)" },
-  { id: "em_santa", label: "Santa · Español (narrador)" },
-] as const;
-
-const AUDIOBOOK_VOICES_EN = [
-  { id: "af_heart", label: "Heart · EE. UU. (femenina)" },
-  { id: "am_michael", label: "Michael · EE. UU. (masculina)" },
-  { id: "bf_emma", label: "Emma · Reino Unido (femenina)" },
-  { id: "bm_george", label: "George · Reino Unido (masculina)" },
-] as const;
-
-type AudiobookSettings = {
-  lang: "es" | "en";
-  voiceEs: "ef_dora" | "em_alex" | "em_santa";
-  voiceEn: "af_heart" | "am_michael" | "bf_emma" | "bm_george";
-  speed: number;
-  showCaption: boolean;
-  autoNextChapter: boolean;
-};
-
-const defaultAudiobookSettings: AudiobookSettings = {
-  lang: "es",
-  voiceEs: "ef_dora",
-  voiceEn: "af_heart",
-  speed: 1,
-  showCaption: true,
-  autoNextChapter: true,
-};
-
 function ReadingPage({
   reading,
   chapter,
@@ -735,29 +706,7 @@ function ReadingPage({
   const readerRoot = useRef<HTMLDivElement>(null);
   const prefetchedNext = useRef(false);
 
-  // Spanish / English Audiobook player state
-  const [audioSettings, setAudioSettings] = useState<AudiobookSettings>(() => {
-    try {
-      return {
-        ...defaultAudiobookSettings,
-        ...JSON.parse(localStorage.getItem("vokai-audiobook-settings") ?? "{}"),
-      };
-    } catch {
-      return defaultAudiobookSettings;
-    }
-  });
   const [showAudioBar, setShowAudioBar] = useState(Boolean(autoPlayAudio));
-  const [audioPlaying, setAudioPlaying] = useState(false);
-  const [audioLoading, setAudioLoading] = useState(false);
-  const [audioParagraph, setAudioParagraph] = useState<number | null>(null);
-  const [audioCaption, setAudioCaption] = useState<string>("");
-  const [audioError, setAudioError] = useState<string>("");
-  const audiobookEl = useRef<HTMLAudioElement | null>(null);
-  const audiobookAbort = useRef<AbortController | null>(null);
-  const audiobookRunId = useRef(0);
-  const audiobookMetaCache = useRef(
-    new Map<string, { audioUrl: string; spanishText: string | null }>(),
-  );
   const [terms, setTerms] = useState(reading.terms);
   const selectedTerms = new Map<string, ReadingTerm>();
   for (const term of terms) {
@@ -1480,231 +1429,21 @@ function ReadingPage({
     }
   }
 
-  function updateAudioSetting<K extends keyof AudiobookSettings>(
-    key: K,
-    value: AudiobookSettings[K],
-  ) {
-    const next = { ...audioSettings, [key]: value };
-    setAudioSettings(next);
-    try {
-      localStorage.setItem("vokai-audiobook-settings", JSON.stringify(next));
-    } catch {
-      /* optional preference */
-    }
-    // If voice/language/speed changed while playing, restart current paragraph cleanly
-    if (
-      audioPlaying &&
-      audioParagraph !== null &&
-      (key === "lang" ||
-        key === "voiceEs" ||
-        key === "voiceEn" ||
-        key === "speed")
-    ) {
-      void startAudiobookFrom(audioParagraph, next);
-    }
-  }
-
-  const stopAudiobook = useCallback(() => {
-    audiobookRunId.current++;
-    audiobookAbort.current?.abort();
-    audiobookAbort.current = null;
-    if (audiobookEl.current) {
-      audiobookEl.current.pause();
-      audiobookEl.current.onended = null;
-      audiobookEl.current.onerror = null;
-    }
-    setAudioPlaying(false);
-    setAudioLoading(false);
-  }, []);
-
-  const fetchAudiobookMeta = useCallback(
-    async (
-      paragraphIndex: number,
-      cfg: AudiobookSettings,
-      signal?: AbortSignal,
-    ) => {
-      const voice = cfg.lang === "es" ? cfg.voiceEs : cfg.voiceEn;
-      const cacheKey = `${chapter}:${paragraphIndex}:${cfg.lang}:${voice}:${cfg.speed.toFixed(2)}`;
-      const cached = audiobookMetaCache.current.get(cacheKey);
-      if (cached) return cached;
-      const url = `${endpoint}/audiobook?chapter=${chapter}&paragraph=${paragraphIndex}&lang=${cfg.lang}&voice=${voice}&speed=${cfg.speed.toFixed(2)}&mode=meta`;
-      const data = await api<{
-        audioUrl: string;
-        spanishText: string | null;
-      }>(url, undefined, "GET", signal);
-      audiobookMetaCache.current.set(cacheKey, data);
-      return data;
-    },
-    [chapter, endpoint],
-  );
-
-  const startAudiobookFrom = useCallback(
-    async (startParagraph: number, overrideCfg?: AudiobookSettings) => {
-      const cfg = overrideCfg ?? audioSettings;
-      if (startParagraph < 0 || startParagraph >= paragraphs.length) return;
-      const runId = ++audiobookRunId.current;
-      audiobookAbort.current?.abort();
-      const controller = new AbortController();
-      audiobookAbort.current = controller;
-
-      setShowAudioBar(true);
-      setAudioPlaying(true);
-      setAudioError("");
-
-      for (let p = startParagraph; p < paragraphs.length; p++) {
-        if (runId !== audiobookRunId.current || controller.signal.aborted) {
-          return;
-        }
-        setAudioParagraph(p);
-        setAudioLoading(true);
-
-        // Scroll active paragraph smoothly into view
-        article.current
-          ?.querySelector<HTMLElement>(`[data-paragraph="${p}"]`)
-          ?.scrollIntoView({ block: "center", behavior: "smooth" });
-
-        // Pre-warm next 2 paragraphs in background for zero-gap playback
-        if (p + 1 < paragraphs.length) {
-          void fetchAudiobookMeta(p + 1, cfg, controller.signal).catch(
-            () => {},
-          );
-        }
-        if (p + 2 < paragraphs.length) {
-          void fetchAudiobookMeta(p + 2, cfg, controller.signal).catch(
-            () => {},
-          );
-        }
-
-        let meta: { audioUrl: string; spanishText: string | null };
-        try {
-          meta = await fetchAudiobookMeta(p, cfg, controller.signal);
-        } catch (err) {
-          if (runId !== audiobookRunId.current || controller.signal.aborted) {
-            return;
-          }
-          setAudioLoading(false);
-          setAudioPlaying(false);
-          setAudioError(
-            err instanceof Error
-              ? err.message
-              : "No pudimos generar el audio en español para este párrafo.",
-          );
-          return;
-        }
-
-        if (runId !== audiobookRunId.current || controller.signal.aborted) {
-          return;
-        }
-
-        setAudioCaption(meta.spanishText ?? "");
-        setAudioLoading(false);
-
-        if ("mediaSession" in navigator) {
-          try {
-            navigator.mediaSession.metadata = new MediaMetadata({
-              title: reading.chapter?.title || reading.title,
-              artist: `${reading.title} · ${cfg.lang === "es" ? "Español" : "English"}`,
-            });
-            navigator.mediaSession.playbackState = "playing";
-          } catch {
-            /* optional browser MediaSession */
-          }
-        }
-
-        const played = await new Promise<boolean>((resolve) => {
-          if (!audiobookEl.current) audiobookEl.current = new Audio();
-          const player = audiobookEl.current;
-          player.pause();
-          player.src = meta.audioUrl;
-          player.onended = () => resolve(true);
-          player.onerror = () => resolve(false);
-          const onAbort = () => {
-            player.pause();
-            resolve(false);
-          };
-          controller.signal.addEventListener("abort", onAbort, { once: true });
-          void player.play().catch((playErr) => {
-            controller.signal.removeEventListener("abort", onAbort);
-            setAudioError(
-              playErr instanceof Error && playErr.name === "NotAllowedError"
-                ? "El navegador bloqueó el audio automático. Pulsa Reproducir para continuar."
-                : "No se pudo reproducir el audio.",
-            );
-            resolve(false);
-          });
-        });
-
-        if (!played || runId !== audiobookRunId.current) {
-          if (runId === audiobookRunId.current) setAudioPlaying(false);
-          return;
-        }
-      }
-
-      // Finished all paragraphs in this chapter!
-      if (runId !== audiobookRunId.current) return;
-      setAudioPlaying(false);
-      if (cfg.autoNextChapter && (hasNextInIndex || hasRemoteNext)) {
-        void goNextChapter(true);
-      }
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      audioSettings,
-      fetchAudiobookMeta,
-      hasNextInIndex,
-      hasRemoteNext,
-      paragraphs.length,
-      reading.chapter?.title,
-      reading.title,
-    ],
-  );
-
-  // Stop audiobook cleanly when leaving chapter/page
-  useEffect(() => {
-    return () => {
-      stopAudiobook();
-    };
-  }, [stopAudiobook]);
-
-  // Auto-start audio if we auto-advanced from the previous chapter
-  useEffect(() => {
-    if (!autoPlayAudio) return;
-    onAutoPlayHandled?.();
-    void startAudiobookFrom(0);
-  }, [autoPlayAudio, onAutoPlayHandled, startAudiobookFrom]);
-
-  // Bind lock-screen / earbuds MediaSession buttons
-  useEffect(() => {
-    if (!showAudioBar || !("mediaSession" in navigator)) return;
-    try {
-      navigator.mediaSession.setActionHandler("play", () => {
-        void startAudiobookFrom(audioParagraph ?? visibleParagraph);
-      });
-      navigator.mediaSession.setActionHandler("pause", () => {
-        stopAudiobook();
-      });
-      navigator.mediaSession.setActionHandler("previoustrack", () => {
-        const prev = Math.max(0, (audioParagraph ?? visibleParagraph) - 1);
-        void startAudiobookFrom(prev);
-      });
-      navigator.mediaSession.setActionHandler("nexttrack", () => {
-        const next = Math.min(
-          paragraphs.length - 1,
-          (audioParagraph ?? visibleParagraph) + 1,
-        );
-        void startAudiobookFrom(next);
-      });
-    } catch {
-      /* optional MediaSession actions */
-    }
-  }, [
-    audioParagraph,
-    paragraphs.length,
-    showAudioBar,
-    startAudiobookFrom,
-    stopAudiobook,
+  const audiobook = useReaderAudiobook({
+    endpoint,
+    chapter,
+    paragraphCount: paragraphs.length,
     visibleParagraph,
-  ]);
+    articleRef: article,
+    readingTitle: reading.title,
+    chapterTitle: reading.chapter?.title,
+    hasNextChapter: hasNextInIndex || hasRemoteNext,
+    onNextChapter: () => void goNextChapter(true),
+    autoPlay: autoPlayAudio,
+    onAutoPlayHandled: onAutoPlayHandled,
+    showPlayer: showAudioBar,
+    setShowPlayer: setShowAudioBar,
+  });
 
   async function handleDiscoverToc() {
     if (discoveringToc) return;
@@ -1783,20 +1522,11 @@ function ReadingPage({
                 type="button"
                 className="secondary compact"
                 aria-pressed={showAudioBar}
-                onClick={() => {
-                  if (audioPlaying) {
-                    stopAudiobook();
-                  } else if (!showAudioBar) {
-                    setShowAudioBar(true);
-                    void startAudiobookFrom(audioParagraph ?? visibleParagraph);
-                  } else {
-                    void startAudiobookFrom(audioParagraph ?? visibleParagraph);
-                  }
-                }}
+                onClick={audiobook.toggle}
               >
-                {audioPlaying
+                {audiobook.playing
                   ? "⏸ Pausar audio"
-                  : audioSettings.lang === "es"
+                  : audiobook.settings.lang === "es"
                     ? "🔊 Escuchar (ES)"
                     : "🔊 Escuchar (EN)"}
               </button>
@@ -2181,7 +1911,9 @@ function ReadingPage({
                   key={index}
                   data-paragraph={index}
                   data-speaking={
-                    showAudioBar && audioParagraph === index
+                    showAudioBar &&
+                    audiobook.settings.follow &&
+                    audiobook.paragraph === index
                       ? "true"
                       : undefined
                   }
@@ -2733,169 +2465,23 @@ function ReadingPage({
         </aside>
       )}
       {showAudioBar && (
-        <section
-          className="reader-audiobook panel"
-          aria-label="Reproductor de audiolibro"
-        >
-          <div className="reader-audiobook-top">
-            <div className="reader-audiobook-controls">
-              <button
-                type="button"
-                className="secondary compact"
-                aria-label="Párrafo anterior"
-                disabled={(audioParagraph ?? visibleParagraph) <= 0}
-                onClick={() =>
-                  void startAudiobookFrom(
-                    Math.max(0, (audioParagraph ?? visibleParagraph) - 1),
-                  )
-                }
-              >
-                ⏮
-              </button>
-              <button
-                type="button"
-                className="primary compact"
-                onClick={() => {
-                  if (audioPlaying) stopAudiobook();
-                  else
-                    void startAudiobookFrom(audioParagraph ?? visibleParagraph);
-                }}
-              >
-                {audioPlaying
-                  ? audioLoading
-                    ? "Preparando voz…"
-                    : "⏸ Pausar"
-                  : "▶ Escuchar"}
-              </button>
-              <button
-                type="button"
-                className="secondary compact"
-                aria-label="Siguiente párrafo"
-                disabled={
-                  (audioParagraph ?? visibleParagraph) >= paragraphs.length - 1
-                }
-                onClick={() =>
-                  void startAudiobookFrom(
-                    Math.min(
-                      paragraphs.length - 1,
-                      (audioParagraph ?? visibleParagraph) + 1,
-                    ),
-                  )
-                }
-              >
-                ⏭
-              </button>
-              <span className="reader-audiobook-progress">
-                Párrafo {(audioParagraph ?? visibleParagraph) + 1} /{" "}
-                {paragraphs.length}
-              </span>
-            </div>
-
-            <div className="reader-audiobook-options">
-              <select
-                aria-label="Idioma del audio"
-                value={audioSettings.lang}
-                onChange={(e) =>
-                  updateAudioSetting("lang", e.target.value as "es" | "en")
-                }
-              >
-                <option value="es">Español (traducido)</option>
-                <option value="en">Inglés (original)</option>
-              </select>
-              {audioSettings.lang === "es" ? (
-                <select
-                  aria-label="Voz en español"
-                  value={audioSettings.voiceEs}
-                  onChange={(e) =>
-                    updateAudioSetting(
-                      "voiceEs",
-                      e.target.value as AudiobookSettings["voiceEs"],
-                    )
-                  }
-                >
-                  {AUDIOBOOK_VOICES_ES.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.label}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <select
-                  aria-label="Voz en inglés"
-                  value={audioSettings.voiceEn}
-                  onChange={(e) =>
-                    updateAudioSetting(
-                      "voiceEn",
-                      e.target.value as AudiobookSettings["voiceEn"],
-                    )
-                  }
-                >
-                  {AUDIOBOOK_VOICES_EN.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.label}
-                    </option>
-                  ))}
-                </select>
-              )}
-              <select
-                aria-label="Velocidad de lectura"
-                value={audioSettings.speed}
-                onChange={(e) =>
-                  updateAudioSetting("speed", Number(e.target.value))
-                }
-              >
-                <option value={0.85}>0.85×</option>
-                <option value={1}>1.0×</option>
-                <option value={1.15}>1.15×</option>
-                <option value={1.3}>1.3×</option>
-                <option value={1.5}>1.5×</option>
-              </select>
-              <button
-                type="button"
-                className="secondary compact"
-                aria-pressed={audioSettings.autoNextChapter}
-                title="Avanzar automáticamente al siguiente capítulo"
-                onClick={() =>
-                  updateAudioSetting(
-                    "autoNextChapter",
-                    !audioSettings.autoNextChapter,
-                  )
-                }
-              >
-                {audioSettings.autoNextChapter
-                  ? "Auto-capítulo: Sí"
-                  : "Auto-capítulo: No"}
-              </button>
-              <button
-                type="button"
-                className="secondary compact"
-                aria-label="Cerrar reproductor"
-                onClick={() => {
-                  stopAudiobook();
-                  setShowAudioBar(false);
-                }}
-              >
-                Cerrar
-              </button>
-            </div>
-          </div>
-
-          {audioError && (
-            <p className="alert reader-audiobook-error" role="alert">
-              {audioError}
-            </p>
-          )}
-
-          {audioSettings.lang === "es" &&
-            audioSettings.showCaption &&
-            (audioCaption || audioLoading) && (
-              <p className="reader-audiobook-caption" aria-live="polite">
-                {audioLoading && !audioCaption
-                  ? "Traduciendo al español y generando voz natural…"
-                  : audioCaption}
-              </p>
-            )}
-        </section>
+        <ReaderAudioPlayer
+          settings={audiobook.settings}
+          onSettingChange={audiobook.updateSetting}
+          playing={audiobook.playing}
+          loading={audiobook.loading}
+          paragraph={audiobook.current}
+          paragraphCount={paragraphs.length}
+          caption={audiobook.caption}
+          error={audiobook.error}
+          onToggle={audiobook.toggle}
+          onPrevious={() => audiobook.step(-1)}
+          onNext={() => audiobook.step(1)}
+          onClose={() => {
+            audiobook.stop();
+            setShowAudioBar(false);
+          }}
+        />
       )}
     </div>
   );
