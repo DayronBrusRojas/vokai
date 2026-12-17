@@ -1,4 +1,4 @@
-import type { VoiceId } from "../../../src/domain/decks";
+import type { VoiceId } from "../../../../src/domain/decks";
 
 function titleFromUrl(source: string) {
   const url = new URL(source);

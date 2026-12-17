@@ -2,8 +2,8 @@
 
 import { useRef, type FormEvent } from "react";
 import { loadAudioSettings } from "../study/maze-options";
-import { generatedDeckInput, manualCardInput } from "./deck-input";
-import type { GenerationAction } from "./deck-screen";
+import { generatedDeckInput, manualCardInput } from "./create/deck-input";
+import type { GenerationAction } from "./deck/deck-screen";
 import { request } from "./request";
 import type { useDeckData } from "./use-deck-data";
 

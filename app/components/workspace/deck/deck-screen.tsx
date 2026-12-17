@@ -1,12 +1,12 @@
 "use client";
 
 import { ArrowLeft } from "lucide-react";
-import type { DeckDetail, StudyCard } from "../../../src/domain/decks";
-import { DeckGenerationDetails } from "../agents/generation-usage";
-import { MazoDetail } from "../decks/mazos";
-import { MazoOptions } from "../study/maze-options";
+import type { DeckDetail, StudyCard } from "../../../../src/domain/decks";
+import { DeckGenerationDetails } from "../../agents/generation-usage";
+import { MazoDetail } from "../../decks/mazos";
+import { MazoOptions } from "../../study/maze-options";
 import { GenerationView } from "./generation-view";
-import { request } from "./request";
+import { request } from "../request";
 
 export type GenerationAction = "retry" | "pause" | "cancel" | "retryFailed";
 

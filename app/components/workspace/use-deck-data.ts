@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { DeckDetail, DeckSummary } from "../../../src/domain/decks";
-import { isTerminalStage } from "./analysis-progress";
+import { isTerminalStage } from "./create/analysis-progress";
 import { errorMessage, request } from "./request";
 
 /** Views that show the deck library and therefore refresh it on entry. */

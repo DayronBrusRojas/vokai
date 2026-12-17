@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import type { DeckDetail, DeckSummary } from "../../../src/domain/decks";
-import { CardEditor } from "../decks/card-editor";
-import { DeckSelect } from "../decks/deck-select";
-import { ReadingStatistics } from "../reader/readings";
-import { ActivityCalendar } from "../study/activity-calendar";
+import type { DeckDetail, DeckSummary } from "../../../../src/domain/decks";
+import { CardEditor } from "../../decks/card-editor";
+import { DeckSelect } from "../../decks/deck-select";
+import { ReadingStatistics } from "../../reader/readings";
+import { ActivityCalendar } from "../../study/activity-calendar";
 import { DeckView } from "./deck-view";
 
 export function StatsView({ library }: { library: DeckSummary[] }) {

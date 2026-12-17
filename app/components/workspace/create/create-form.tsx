@@ -1,20 +1,20 @@
 "use client";
 
-import { DeckSelect } from "../decks/deck-select";
-import { LearningSwitch } from "../ui/learning-controls";
-import { ReadingFilePicker } from "../reader/library/reading-file-picker";
+import { DeckSelect } from "../../decks/deck-select";
+import { LearningSwitch } from "../../ui/learning-controls";
+import { ReadingFilePicker } from "../../reader/library/reading-file-picker";
 import { useEffect, useState, type FormEvent } from "react";
-import { maxGeneratedCards, type DeckSummary } from "../../../src/domain/decks";
-import { maxPastedCharacters } from "../../../src/domain/contracts";
-import { DocumentPreview } from "../decks/document-preview";
+import { maxGeneratedCards, type DeckSummary } from "../../../../src/domain/decks";
+import { maxPastedCharacters } from "../../../../src/domain/contracts";
+import { DocumentPreview } from "../../decks/document-preview";
 import {
   candidateKey,
   isUsable,
   type AnalysisView,
-} from "../../../src/domain/document";
+} from "../../../../src/domain/document";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { SelectMenu } from "../ui/select-menu";
-import { errorMessage, request } from "./request";
+import { SelectMenu } from "../../ui/select-menu";
+import { errorMessage, request } from "../request";
 import { AnalysisProgress } from "./analysis-progress";
 
 const analysisSessionKey = "vokai-document-analysis";

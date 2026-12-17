@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { stages, type DeckDetail } from "../../../src/domain/decks";
-import { DeckGenerationDetails } from "../agents/generation-usage";
+import { stages, type DeckDetail } from "../../../../src/domain/decks";
+import { DeckGenerationDetails } from "../../agents/generation-usage";
 import { RefreshCw } from "lucide-react";
-import { isTerminalStage } from "./analysis-progress";
+import { isTerminalStage } from "../create/analysis-progress";
 
 export function GenerationView({
   deck,

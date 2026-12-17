@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { type Stage } from "../../../src/domain/decks";
+import { type Stage } from "../../../../src/domain/decks";
 import {
   analysisStages,
   type AnalysisView,
-} from "../../../src/domain/document";
+} from "../../../../src/domain/document";
 import { Check } from "lucide-react";
 
 export const isTerminalStage = (stage: Stage) =>

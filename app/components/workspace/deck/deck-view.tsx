@@ -1,13 +1,13 @@
 "use client";
 
-import { DeckSelect } from "../decks/deck-select";
-import { GRAMMAR_ES } from "../../../src/domain/learning-labels";
+import { DeckSelect } from "../../decks/deck-select";
+import { GRAMMAR_ES } from "../../../../src/domain/learning-labels";
 import { useState } from "react";
-import { type DeckDetail, type DeckSummary } from "../../../src/domain/decks";
-import { CardEditor } from "../decks/card-editor";
+import { type DeckDetail, type DeckSummary } from "../../../../src/domain/decks";
+import { CardEditor } from "../../decks/card-editor";
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
-import { SelectMenu } from "../ui/select-menu";
-import { errorMessage, request } from "./request";
+import { SelectMenu } from "../../ui/select-menu";
+import { errorMessage, request } from "../request";
 
 const difficultyLabels = { low: "Baja", medium: "Media", high: "Alta" };
 
