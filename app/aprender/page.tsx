@@ -1,4 +1,4 @@
-import { Workspace } from "../workspace";
+import { Workspace } from "../components/workspace/workspace";
 import "./learning.css";
 import "./product.css";
 import "./reader.css";
