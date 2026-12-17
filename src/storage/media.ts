@@ -44,6 +44,70 @@ export function detectImageExtension(
   return undefined;
 }
 
+/** Reads pixel dimensions from the image header without decoding it. */
+export function imageDimensions(
+  bytes: Uint8Array,
+): { width: number; height: number } | undefined {
+  const kind = detectImageExtension(bytes);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const valid = (width: number, height: number) =>
+    width > 0 && height > 0 ? { width, height } : undefined;
+  if (kind === "png" && bytes.byteLength >= 24)
+    return valid(view.getUint32(16), view.getUint32(20));
+  if (kind === "webp" && bytes.byteLength >= 30) {
+    const chunk = String.fromCharCode(...bytes.subarray(12, 16));
+    if (chunk === "VP8X")
+      return valid(
+        1 + (bytes[24] | (bytes[25] << 8) | (bytes[26] << 16)),
+        1 + (bytes[27] | (bytes[28] << 8) | (bytes[29] << 16)),
+      );
+    if (chunk === "VP8L")
+      return valid(
+        1 + (bytes[21] | ((bytes[22] & 0x3f) << 8)),
+        1 + ((bytes[22] >> 6) | (bytes[23] << 2) | ((bytes[24] & 0x0f) << 10)),
+      );
+    if (chunk === "VP8 ")
+      return valid(
+        view.getUint16(26, true) & 0x3fff,
+        view.getUint16(28, true) & 0x3fff,
+      );
+  }
+  if (kind === "jpeg") {
+    let offset = 2;
+    while (offset + 9 < bytes.byteLength) {
+      if (bytes[offset] !== 0xff) {
+        offset++;
+        continue;
+      }
+      const marker = bytes[offset + 1];
+      if (marker === 0xff) {
+        offset++;
+        continue;
+      }
+      if (
+        marker === 0xd8 ||
+        marker === 0x01 ||
+        (marker >= 0xd0 && marker <= 0xd7)
+      ) {
+        offset += 2;
+        continue;
+      }
+      const length = view.getUint16(offset + 2);
+      if (
+        marker >= 0xc0 &&
+        marker <= 0xcf &&
+        marker !== 0xc4 &&
+        marker !== 0xc8 &&
+        marker !== 0xcc
+      )
+        return valid(view.getUint16(offset + 7), view.getUint16(offset + 5));
+      if (length < 2) return undefined;
+      offset += 2 + length;
+    }
+  }
+  return undefined;
+}
+
 export async function readMedia(assetKey: string) {
   const match = /^[a-f0-9]{64}\.(wav|jpeg|png|webp)$/.exec(assetKey);
   if (!match) return;

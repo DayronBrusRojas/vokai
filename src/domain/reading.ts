@@ -14,8 +14,40 @@ export function readingFileFormat(name: string) {
     : undefined;
 }
 
+export type ReadingIllustration = {
+  /** Shown immediately BEFORE paragraphs[paragraph]; paragraphs.length means after the last paragraph. */
+  paragraph: number;
+  /** Media key such as "<sha256>.webp", served by /api/readings/[id]/media/[key]. */
+  assetKey: string;
+  alt: string;
+  caption?: string;
+  sourceUrl: string;
+  width?: number;
+  height?: number;
+};
+export type ReadingNovel = {
+  title: string;
+  /** Evidence: which signal produced the title. */
+  titleSource:
+    "toc" | "jsonld" | "og" | "title-pattern" | "breadcrumb" | "chapter";
+  cover?: {
+    assetKey: string;
+    alt: string;
+    sourceUrl: string;
+    width?: number;
+    height?: number;
+  };
+  description?: string;
+  author?: string;
+  /** Page where the novel data was found (TOC page or chapter page). */
+  pageUrl?: string;
+};
+
 export type ReadingChapter = {
   title: string;
+  /** Extra heading next to the title, e.g. "Epilogue 1" beside "Chapter 270". */
+  subtitle?: string;
+  illustrations?: ReadingIllustration[];
   paragraphs: string[];
   url?: string;
   loaded?: boolean;
@@ -38,6 +70,7 @@ export type ReadingMetadata = {
     tocUrl?: string;
     totalDiscovered?: number;
   };
+  novel?: ReadingNovel;
 };
 
 export type ReadingPosition = {
