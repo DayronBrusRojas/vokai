@@ -112,3 +112,13 @@ Límites conocidos: el desplazamiento automático y el bloqueo de pantalla no se
 - **Traducción de pasajes seleccionados (`action: "translate"`)**: seleccionar un fragmento en ratón o pantalla táctil (chip flotante «Significado» / «Traducir») permite traducir hasta 6 párrafos (máximo 1500 caracteres) con la IA local y mostrar el pasaje resaltado como un continuo. Al guardar una palabra consultada por diccionario (`action: "save"`), Vokai sustituye el marcador preliminar por la traducción real de su oración para preservar el contexto en el mazo.
 - **Preferencia de motor (`Ajustes → Sentido en contexto`)**: permite elegir entre `Automático (recomendado)`, `IA local de Vokai` y `Agente conectado` (almacenado en `localStorage` bajo `vokai-context-engine`).
 - **Base de datos**: la migración `db/020_contextual_lookup.sql` amplía `vokai_reader_lookup_measurement` con el resultado `context_meaning`.
+
+## Anotaciones y consultas
+
+Al seleccionar un pasaje, el original queda marcado en la página y la consulta muestra la traducción en primer plano. Al tocar una palabra aparecen el significado, el audio y la acción de vocabulario. **Más opciones** agrupa la revisión en contexto, las acepciones, las variantes de pronunciación y la acción de marcar como conocido.
+
+- Selecciona un fragmento y elige un color y una herramienta para resaltar, subrayar, tachar o escribir una nota adhesiva. En pantallas táctiles, **Anotar** abre directamente el editor.
+- En el editor, **Dibujar** permite añadir trazos a la nota y deshacer el último. Las notas se abren desde el margen. **Anotaciones** en la cabecera reúne las marcas del capítulo y permite volver al pasaje, editar y eliminar con confirmación.
+- **Datos de la lectura → Datos editoriales iniciales** conserva el bloque detectado al comienzo del capítulo. La detección se detiene al llegar a la narración. Se mantienen los separadores internos y la numeración original de párrafos para las citas, el audio y el progreso.
+
+La migración `db/022_reader_annotations.sql` guarda cada marca por propietario, lectura y capítulo. El servidor valida los extremos de la selección sobre el texto original en unidades UTF-16. Se admiten hasta 100 párrafos por marca, 2000 caracteres de nota y 5000 puntos repartidos en hasta 100 trazos. Las coordenadas pertenecen al lienzo de la nota. La lectura puede cambiar de tamaño, fuente y ancho sin desplazar la marca a otra frase.
