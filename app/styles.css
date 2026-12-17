@@ -147,7 +147,7 @@ body {
   font-weight: 600;
 }
 
-.agent-manager :is(input, select) {
+.agent-manager input {
   min-width: 0;
   min-height: 42px;
   padding: 7px 10px;
@@ -192,8 +192,7 @@ body {
 
 button,
 input,
-textarea,
-select {
+textarea {
   font: inherit;
   color: inherit;
 }
@@ -769,7 +768,6 @@ details .form-grid {
 }
 
 input,
-select,
 textarea {
   width: 100%;
   min-height: 42px;

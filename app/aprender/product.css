@@ -6,13 +6,12 @@
   --product-radius: 12px;
   --product-shadow: 0 2px 3px #44332210, 0 17px 39px -22px #523c2740;
 }
-.workspace-editorial
-  :is(button, input, select, textarea, a, summary):focus-visible {
+.workspace-editorial :is(button, input, textarea, a, summary):focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 3px;
 }
 .workspace-editorial
-  :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+  :is(input:not([type="checkbox"], [type="radio"]), textarea) {
   border-color: var(--product-border);
 }
 .product-eyebrow {
@@ -603,87 +602,9 @@
   min-inline-size: 0;
   max-inline-size: min(100%, 44rem);
 }
-.deck-select > :is(input, select) {
+.deck-select > input {
   min-inline-size: 0;
   inline-size: 100%;
-}
-@supports (appearance: base-select) {
-  .workspace-editorial select,
-  .workspace-editorial select::picker(select) {
-    appearance: base-select;
-  }
-  .workspace-editorial select {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-block-size: 42px;
-    max-inline-size: 100%;
-    background-color: var(--product-paper);
-    color: var(--product-ink);
-    cursor: pointer;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  .workspace-editorial select:disabled {
-    cursor: default;
-  }
-  .workspace-editorial select::picker-icon {
-    color: var(--brand);
-    margin-inline-start: auto;
-  }
-  .workspace-editorial select::picker(select) {
-    inline-size: anchor-size(width);
-    max-inline-size: calc(100vw - 22px);
-    max-block-size: min(22rem, 52dvh);
-    margin-block: 4px;
-    padding: 4px;
-    overflow: auto;
-    overscroll-behavior: contain;
-    border: 1px solid var(--product-border);
-    border-radius: var(--product-radius);
-    background-color: var(--product-paper);
-    color: var(--product-ink);
-    box-shadow: var(--product-shadow);
-    opacity: 0;
-    transition:
-      opacity 150ms ease-out,
-      display 150ms allow-discrete,
-      overlay 150ms allow-discrete;
-  }
-  .workspace-editorial select:open::picker(select) {
-    opacity: 1;
-  }
-  @starting-style {
-    .workspace-editorial select:open::picker(select) {
-      opacity: 0;
-    }
-  }
-  .workspace-editorial select option {
-    min-block-size: 40px;
-    padding: 8px 10px;
-    border-radius: 7px;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  .workspace-editorial select option:checked {
-    color: var(--brand-hover);
-    background-color: #f1e4cf;
-    font-weight: 700;
-  }
-  .workspace-editorial select option:focus-visible {
-    outline: 2px solid var(--brand);
-    outline-offset: -2px;
-  }
-  @media (hover: hover) {
-    .workspace-editorial select option:hover {
-      background-color: #eaddc7;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .workspace-editorial select::picker(select) {
-      transition-duration: 0s;
-    }
-  }
 }
 .reader-import {
   max-inline-size: 46rem;
@@ -963,7 +884,6 @@
 }
 
 .reader-player button:focus-visible,
-.reader-player select:focus-visible,
 .reader-player input:focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
@@ -1032,9 +952,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.reader-player-field select {
+.reader-player-field .select-menu-trigger {
   min-height: 2.5rem;
-  width: 100%;
   font-size: 0.88rem;
 }
 
