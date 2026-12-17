@@ -210,6 +210,26 @@ async function patchReview(
   return data as { dueAt: string; intervalDays: number };
 }
 
+function loadStudyPrefs(deckId: string): StudyPrefs {
+  try {
+    const saved = localStorage.getItem(`vokai-study-prefs:${deckId}`);
+    const audio = loadAudioSettings();
+    return {
+      ...DEFAULT_PREFS,
+      ...JSON.parse(saved ?? "{}"),
+      playbackRate: audio.rate,
+      autoAudio: audio.auto,
+      autoFront: audio.autoFront,
+      autoWord: audio.autoWord,
+      autoSource: audio.autoSource,
+      autoExample: audio.autoExample,
+      audioPauseMs: audio.pauseMs,
+    };
+  } catch {
+    return DEFAULT_PREFS;
+  }
+}
+
 export function StudyView({
   deck,
   onBack,
@@ -239,26 +259,8 @@ export function StudyView({
   const [error, setError] = useState("");
   const [showPrefs, setShowPrefs] = useState(false);
   const [failedImage, setFailedImage] = useState("");
-  const [prefs, setPrefs] = useState<StudyPrefs>(() => {
-    if (typeof window === "undefined") return DEFAULT_PREFS;
-    try {
-      const saved = localStorage.getItem(`vokai-study-prefs:${deck.id}`);
-      const audio = loadAudioSettings();
-      return {
-        ...DEFAULT_PREFS,
-        ...JSON.parse(saved ?? "{}"),
-        playbackRate: audio.rate,
-        autoAudio: audio.auto,
-        autoFront: audio.autoFront,
-        autoWord: audio.autoWord,
-        autoSource: audio.autoSource,
-        autoExample: audio.autoExample,
-        audioPauseMs: audio.pauseMs,
-      };
-    } catch {
-      return DEFAULT_PREFS;
-    }
-  });
+  const [prefs, setPrefs] = useState<StudyPrefs>(DEFAULT_PREFS);
+  const [prefsReady, setPrefsReady] = useState(false);
   const previousRequest = useRef<{
     eventId: string;
     rating: Rating;
@@ -305,6 +307,15 @@ export function StudyView({
     (card?.classification.ipa.origin !== "unknown"
       ? card?.classification.ipa.value
       : undefined);
+
+  useEffect(() => {
+    // Browser-only preferences load after hydration.
+    const timer = setTimeout(() => {
+      setPrefs(loadStudyPrefs(deck.id));
+      setPrefsReady(true);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [deck.id]);
 
   useEffect(() => {
     activeTime.current = 0;
@@ -375,6 +386,7 @@ export function StudyView({
     const timer = setTimeout(() => {
       if (
         !cardId ||
+        !prefsReady ||
         editing ||
         !prefs.autoAudio ||
         lastAutomaticFace.current === face
@@ -391,6 +403,7 @@ export function StudyView({
     reveal,
     editing,
     clipKeys,
+    prefsReady,
     prefs.autoAudio,
     clipsForFace,
     startAudio,
