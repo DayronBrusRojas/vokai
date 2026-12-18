@@ -1,0 +1,197 @@
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { createInterface } from "node:readline";
+
+export const codexHome = "/home/node/.codex";
+
+// Vokai owns this isolated profile. The session stays in auth.json inside the
+// Docker volume; the policy keeps every learning turn text-only.
+const policy = `cli_auth_credentials_store = "file"
+approval_policy = "never"
+sandbox_mode = "read-only"
+web_search = "disabled"
+check_for_update_on_startup = false
+
+[features]
+shell_tool = false
+image_generation = false
+browser_use = false
+computer_use = false
+apps = false
+plugins = false
+multi_agent = false
+hooks = false
+memories = false
+`;
+
+export function applyCodexPolicy(home = codexHome) {
+  const path = home + "/config.toml";
+  let current = "";
+  try {
+    current = readFileSync(path, "utf8");
+  } catch (error) {
+    if (error.code !== "ENOENT") throw new Error("Invalid Codex settings");
+  }
+  if (current === policy) return;
+  mkdirSync(home, { recursive: true, mode: 0o700 });
+  const draft = home + "/vokai-config-" + randomUUID();
+  writeFileSync(draft, policy, { mode: 0o600, flag: "wx" });
+  renameSync(draft, path);
+}
+
+export function codexProcess(args) {
+  return spawn("codex", args, {
+    cwd: "/workspace",
+    env: {
+      HOME: "/home/node",
+      CODEX_HOME: codexHome,
+      PATH: process.env.PATH,
+      TMPDIR: "/tmp",
+      NO_COLOR: "1",
+    },
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+}
+
+export function classifyFailure(text) {
+  if (/usage limit|rate.?limit|quota|\b429\b/i.test(text)) return "quota";
+  if (
+    /not logged in|unauthori[sz]ed|\b401\b|log ?in again|sign in again|refresh.?token|token (?:is )?(?:expired|revoked|invalid)/i.test(
+      text,
+    )
+  )
+    return "session";
+  return "unavailable";
+}
+
+/** Reads the official device-code prompt: verification page and one-time code. */
+export function readDeviceLine(line, state) {
+  const text = line.replace(/\x1b\[[0-9;]*m/g, "").trim();
+  const url = text.match(
+    /^https:\/\/auth\.openai\.com\/codex\/device\S*$/,
+  )?.[0];
+  if (url && url.length <= 512) state.url = url;
+  const code = text.match(/^[A-Z0-9]{3,8}(?:-[A-Z0-9]{3,8}){1,3}$/)?.[0];
+  if (code && state.url) state.code ??= code;
+  return Boolean(state.url && state.code);
+}
+
+/**
+ * Follows `codex exec --json` events. Any tool or command item ends the turn:
+ * Vokai tasks are answered from the supplied data only.
+ */
+export function turnReader() {
+  let message;
+  let failure;
+  return {
+    push(line) {
+      if (line.length > 256_000) return (failure ??= "invalid");
+      let event;
+      try {
+        event = JSON.parse(line);
+      } catch {
+        return failure;
+      }
+      const item = event?.item;
+      if (typeof event?.type === "string" && event.type.startsWith("item.")) {
+        if (item?.type === "agent_message") {
+          if (event.type === "item.completed")
+            message = String(item.text ?? "");
+        } else if (!["reasoning", "error", "todo_list"].includes(item?.type))
+          failure ??= "unavailable";
+      }
+      if (event?.type === "turn.failed" || event?.type === "error")
+        failure ??= classifyFailure(JSON.stringify(event));
+      if ((message?.length ?? 0) > 70_000) failure ??= "invalid";
+      return failure;
+    },
+    result() {
+      if (failure) throw new Error(failure);
+      try {
+        return JSON.parse(
+          (message ?? "")
+            .trim()
+            .replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/g, ""),
+        );
+      } catch {
+        throw new Error("invalid");
+      }
+    },
+  };
+}
+
+const efforts = { fast: "low", balanced: "medium", advanced: "high" };
+
+export async function runCodex(signal, prompt, preference = "fast") {
+  signal.throwIfAborted();
+  const effort = efforts[preference] ?? "low";
+  const child = codexProcess([
+    "exec",
+    "--json",
+    "--ephemeral",
+    "--strict-config",
+    "--skip-git-repo-check",
+    "--ignore-rules",
+    "--sandbox",
+    "read-only",
+    "--color",
+    "never",
+    "-c",
+    `model_reasoning_effort="${effort}"`,
+    "-C",
+    "/workspace",
+    "-",
+  ]);
+  const reader = turnReader();
+  let failure;
+  let stderr = "";
+  const stop = (kind) => {
+    failure ??= kind;
+    child.kill("SIGKILL");
+  };
+  const abort = () => stop("timeout");
+  signal.addEventListener("abort", abort, { once: true });
+  const lines = createInterface({ input: child.stdout });
+  lines.on("line", (line) => {
+    const kind = reader.push(line);
+    if (kind) stop(kind);
+  });
+  child.stderr.on("data", (chunk) => {
+    if (stderr.length < 8_000) stderr += chunk;
+  });
+  child.stdin.on("error", () => stop("unavailable"));
+  child.stdin.end(prompt);
+  try {
+    const [code] = await once(child, "close");
+    if (failure) throw new Error(failure);
+    if (code !== 0) throw new Error(classifyFailure(stderr));
+    return { data: reader.result(), model: `Codex · ${effort}` };
+  } catch (error) {
+    throw new Error(
+      ["session", "quota", "timeout", "invalid"].includes(error.message)
+        ? error.message
+        : "unavailable",
+    );
+  } finally {
+    signal.removeEventListener("abort", abort);
+    lines.close();
+  }
+}
+
+export async function loginStatus() {
+  const child = codexProcess(["login", "status"]);
+  child.stdin.end();
+  child.stdout.resume();
+  child.stderr.resume();
+  const timer = setTimeout(() => child.kill("SIGKILL"), 15_000);
+  try {
+    const [code] = await once(child, "close");
+    return code === 0;
+  } catch {
+    throw new Error("unavailable");
+  } finally {
+    clearTimeout(timer);
+  }
+}

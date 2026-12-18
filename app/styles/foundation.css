@@ -179,6 +179,17 @@ body {
   background: rgb(25 34 54 / 42%);
 }
 
+.agent-device-code {
+  justify-self: start;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
 .agent-google {
   display: inline-flex;
   align-items: center;

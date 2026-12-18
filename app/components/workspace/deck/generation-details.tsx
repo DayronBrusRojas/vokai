@@ -10,7 +10,9 @@ function providerLabel(summary: GenerationSummary) {
   const provider =
     metrics?.providerId === "antigravity"
       ? "Antigravity"
-      : (metrics?.providerId ?? "Agente pendiente");
+      : metrics?.providerId === "codex"
+        ? "OpenAI Codex"
+        : (metrics?.providerId ?? "Agente pendiente");
   const model = metrics?.model ? ` · ${metrics.model}` : "";
   const time =
     metrics?.totalMs === undefined

@@ -50,7 +50,7 @@ test("the literary guide asks for agreement and Spanish dialogue marks", () => {
   assert.match(guide, /—Muerto\./);
   assert.match(guide, /em dash/);
   assert.match(guide, /«…»/);
-  const server = readFileSync("deploy/antigravity/server.mjs", "utf8");
+  const server = readFileSync("deploy/shared/learning-prompt.mjs", "utf8");
   assert.match(
     server,
     /readerChapter: \{ schemaKey: "paragraphs", prompts: \["literary"\] \}/,

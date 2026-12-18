@@ -6,44 +6,35 @@ import type { LanguageModelProvider } from "../domain/providers.ts";
 import type { ExecutionScope } from "../domain/agent-usage.ts";
 import { trackAgentExecution } from "../storage/agent-usage.ts";
 import { database } from "../storage/decks.ts";
+import { learningTask } from "./learning-task.ts";
 
-export interface PilotAccount {
-  name: string;
-  attached: boolean;
-  verified: boolean;
-  last_checked: string | null;
-  reasoning_mode: "fast" | "balanced" | "advanced";
-}
+import type { PilotAccount, PilotService } from "./pilot-types.ts";
 
-export interface PilotQuota {
-  checkedAt?: string;
-  groups: {
-    name: string;
-    buckets: {
-      window: string;
-      remaining: number | null;
-      resetsAt: string | null;
-    }[];
-  }[];
-}
+export type {
+  PilotAccount,
+  PilotAttempt,
+  PilotQuota,
+  PilotService,
+} from "./pilot-types.ts";
 
-export interface PilotAttempt {
-  id: string;
-  phase:
-    | "preparing"
-    | "waiting"
-    | "verifying"
-    | "connected"
-    | "expired"
-    | "cancelled"
-    | "failed";
-  url?: string;
-  expiresAt: number;
-}
+const services = {
+  antigravity: {
+    label: "Antigravity",
+    url: "http://antigravity:3812",
+    env: "VOKAI_AGENT_PILOT_URL",
+  },
+  codex: {
+    label: "OpenAI Codex",
+    url: "http://codex:3813",
+    env: "VOKAI_CODEX_PILOT_URL",
+  },
+} as const;
 
-export function pilotEnabled() {
+/** Without a service, reports whether any private agent service is enabled. */
+export function pilotEnabled(service?: PilotService): boolean {
+  if (!service) return pilotEnabled("antigravity") || pilotEnabled("codex");
   const origin = process.env.VOKAI_AGENT_PILOT_ORIGIN;
-  const url = process.env.VOKAI_AGENT_PILOT_URL;
+  const url = process.env[services[service].env];
   const token = process.env.VOKAI_AGENT_PILOT_TOKEN;
   if (!origin || !url || !token || token.length < 32) return false;
   try {
@@ -56,7 +47,7 @@ export function pilotEnabled() {
           /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(
             process.env.VOKAI_PERSONAL_WORKSPACE_ID ?? "",
           ) &&
-          url === "http://antigravity:3812")) &&
+          url === services[service].url)) &&
       new URL(origin).origin === origin &&
       /^https?:$/.test(new URL(url).protocol)
     );
@@ -80,10 +71,11 @@ export async function pilotCall<T>(
   method: "GET" | "POST",
   body?: unknown,
   signal?: AbortSignal,
+  service: PilotService = "antigravity",
 ): Promise<T> {
-  if (!pilotEnabled()) throw new AgentFailure("session");
+  if (!pilotEnabled(service)) throw new AgentFailure("session");
   const response = await fetch(
-    new URL(path, process.env.VOKAI_AGENT_PILOT_URL),
+    new URL(path, process.env[services[service].env]),
     {
       method,
       headers: {
@@ -100,7 +92,7 @@ export async function pilotCall<T>(
   });
   const result = await response.json();
   if (response.ok) return result as T;
-  if (response.status === 409) throw new PilotBusyError();
+  if (response.status === 409) throw new PilotBusyError(service);
   const kind: AgentFailureKind = [
     "session",
     "quota",
@@ -113,77 +105,78 @@ export async function pilotCall<T>(
 }
 
 export class PilotBusyError extends Error {
-  constructor() {
-    super("Antigravity está procesando otra solicitud.");
+  constructor(service: PilotService = "antigravity") {
+    super(`${services[service].label} está procesando otra solicitud.`);
   }
 }
 
-export async function getPilotAccount(owner: string) {
+export async function getPilotAccount(
+  owner: string,
+  service: PilotService = "antigravity",
+) {
   const {
     rows: [row],
   } = await database().query<PilotAccount>(
-    "SELECT name, attached, verified, last_checked, reasoning_mode FROM vokai_agent_pilot WHERE provider='antigravity' AND owner_id=$1",
-    [owner],
+    "SELECT name, attached, verified, last_checked, reasoning_mode, primary_agent FROM vokai_agent_pilot WHERE provider=$2 AND owner_id=$1",
+    [owner, service],
   );
   return row;
 }
 
-export async function claimPilot(owner: string) {
+export async function claimPilot(
+  owner: string,
+  service: PilotService = "antigravity",
+) {
   await database().query(
-    "INSERT INTO vokai_agent_pilot (provider, owner_id) VALUES ('antigravity', $1) ON CONFLICT DO NOTHING",
-    [owner],
+    "INSERT INTO vokai_agent_pilot (provider, owner_id, name) VALUES ($2, $1, $3) ON CONFLICT DO NOTHING",
+    [owner, service, services[service].label],
   );
-  return getPilotAccount(owner);
+  return getPilotAccount(owner, service);
 }
 
-export async function checkPilot(owner: string, attach: boolean) {
+export async function checkPilot(
+  owner: string,
+  attach: boolean,
+  service: PilotService = "antigravity",
+) {
   let connected = true;
   try {
-    await pilotCall("/check", "POST");
+    await pilotCall("/check", "POST", undefined, undefined, service);
   } catch (error) {
     if (!(error instanceof AgentFailure) || error.kind !== "session")
       throw error;
     connected = false;
   }
   await database().query(
-    "UPDATE vokai_agent_pilot SET verified=$2, last_checked=now(), attached=attached OR ($2 AND $3) WHERE provider='antigravity' AND owner_id=$1",
-    [owner, connected, attach],
+    "UPDATE vokai_agent_pilot SET verified=$2, last_checked=now(), attached=attached OR ($2 AND $3) WHERE provider=$4 AND owner_id=$1",
+    [owner, connected, attach, service],
   );
   return connected;
 }
 
-function learningTask(outputSchema: Record<string, unknown>) {
-  const properties = outputSchema.properties as Record<
-    string,
-    { items?: { properties?: object } }
-  >;
-  return properties.paragraphs
-    ? "readerChapter"
-    : properties.fragmentMeaning
-      ? "readerFragment"
-      : properties.sentences
-        ? "readerSentences"
-        : properties.lookup
-          ? "readerLookup"
-          : properties.englishExample
-            ? "example"
-            : properties.gloss
-              ? "meaning"
-              : properties.spanishMeaning
-                ? "translation"
-                : properties.spanishExample
-                  ? "exampleTranslation"
-                  : properties.blocks
-                    ? "document"
-                    : properties.candidates
-                      ? "vocabulary"
-                      : properties.entries?.items?.properties &&
-                          "spanishMeaning" in
-                            properties.entries.items.properties
-                        ? "gloss" in properties.entries.items.properties
-                          ? "combined"
-                          : "translations"
-                        : "meanings";
+/** Makes one attached account the agent that prepares the owner's work. */
+export async function choosePrimaryPilot(owner: string, service: PilotService) {
+  await database().query(
+    "UPDATE vokai_agent_pilot SET primary_agent = attached AND provider=$2 WHERE owner_id=$1",
+    [owner, service],
+  );
+}
+
+/** The primary connected account, otherwise Antigravity, otherwise Codex. */
+export async function activePilotService(owner: string) {
+  const { rows } = await database().query<{
+    provider: PilotService;
+    primary_agent: boolean;
+  }>(
+    "SELECT provider, primary_agent FROM vokai_agent_pilot WHERE owner_id=$1 AND attached AND verified",
+    [owner],
+  );
+  const ready = rows.filter((row) => pilotEnabled(row.provider));
+  return (
+    ready.find((row) => row.primary_agent) ??
+    ready.find((row) => row.provider === "antigravity") ??
+    ready[0]
+  )?.provider;
 }
 
 const authorizedProviders = new WeakSet<LanguageModelProvider>();
@@ -195,12 +188,13 @@ export function isAuthorizedPilotProvider(provider: LanguageModelProvider) {
 function accountProvider(
   owner: string,
   preference: PilotAccount["reasoning_mode"],
+  service: PilotService,
   scope?: ExecutionScope,
 ): LanguageModelProvider {
   let model: string | undefined;
   let attemptModel: string | undefined;
   const provider: LanguageModelProvider = {
-    id: "antigravity",
+    id: service,
     capabilities: ["structuredOutput", "textGeneration"],
     requiresApiKey: false,
     billingMode: "existing-plan",
@@ -211,7 +205,7 @@ function accountProvider(
         try {
           const finish = await trackAgentExecution(
             owner,
-            "antigravity",
+            service,
             "isolated-profile",
             scope,
             learningTask(schema),
@@ -232,7 +226,7 @@ function accountProvider(
     }),
     async generate({ outputSchema, data }, signal) {
       attemptModel = undefined;
-      const account = await getPilotAccount(owner);
+      const account = await getPilotAccount(owner, service);
       if (!account?.attached || !account.verified)
         throw new AgentFailure("session");
       try {
@@ -250,6 +244,7 @@ function accountProvider(
               scope?.operation === "reader_preparation",
           },
           signal,
+          service,
         );
         if (typeof response.model === "string")
           model = attemptModel = response.model.slice(0, 120);
@@ -257,8 +252,8 @@ function accountProvider(
       } catch (error) {
         if (error instanceof AgentFailure && error.kind === "session") {
           await database().query(
-            "UPDATE vokai_agent_pilot SET verified=false, last_checked=now() WHERE provider='antigravity' AND owner_id=$1 AND attached",
-            [owner],
+            "UPDATE vokai_agent_pilot SET verified=false, last_checked=now() WHERE provider=$2 AND owner_id=$1 AND attached",
+            [owner, service],
           );
         }
         throw error;
@@ -275,8 +270,14 @@ export async function pilotLanguageModel(
   preference?: PilotAccount["reasoning_mode"],
 ) {
   if (!pilotEnabled()) throw new AgentFailure("session");
-  const account = await getPilotAccount(owner);
-  if (account?.attached && account.verified)
-    return accountProvider(owner, preference ?? account.reasoning_mode, scope);
+  const service = await activePilotService(owner);
+  const account = service && (await getPilotAccount(owner, service));
+  if (service && account?.attached && account.verified)
+    return accountProvider(
+      owner,
+      preference ?? account.reasoning_mode,
+      service,
+      scope,
+    );
   throw new AgentFailure("session");
 }

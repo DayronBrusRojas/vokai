@@ -7,14 +7,18 @@ import {
   type ContextEngine,
 } from "../reader/lookup/context-engine";
 
+type AgentAccount = {
+  name?: string | null;
+  attached?: boolean;
+  verified?: boolean;
+  reasoning_mode?: "fast" | "balanced" | "advanced";
+};
+
 type AgentStatus = {
   enabled?: boolean;
-  account?: {
-    name?: string | null;
-    attached?: boolean;
-    verified?: boolean;
-    reasoning_mode?: "fast" | "balanced" | "advanced";
-  };
+  account?: AgentAccount;
+  codex?: { account?: AgentAccount };
+  active?: "antigravity" | "codex" | null;
 };
 
 const MODE_LABELS: Record<"fast" | "balanced" | "advanced", string> = {
@@ -41,11 +45,10 @@ export function ContextEngineSettings() {
     return () => request.abort();
   }, []);
 
-  const agentReady = Boolean(
-    agent?.account?.attached && agent.account.verified,
-  );
-  const modeLabel =
-    MODE_LABELS[agent?.account?.reasoning_mode ?? "fast"] ?? "rápido";
+  const usesCodex = agent?.active === "codex";
+  const account = usesCodex ? agent?.codex?.account : agent?.account;
+  const agentReady = Boolean(account?.attached && account.verified);
+  const modeLabel = MODE_LABELS[account?.reasoning_mode ?? "fast"] ?? "rápido";
   const choose = (value: ContextEngine) => {
     setEngine(value);
     saveContextEngine(value);
@@ -71,10 +74,12 @@ export function ContextEngineSettings() {
     {
       id: "agent",
       title: agentReady
-        ? `Agente conectado · ${agent?.account?.name || "Antigravity"}`
+        ? `Agente conectado · ${account?.name || (usesCodex ? "OpenAI Codex" : "Antigravity")}`
         : "Agente conectado",
       detail: agentReady
-        ? `Antigravity (Gemini · modo ${modeLabel}). Otras cuentas autorizadas aparecerán aquí al vincularse.`
+        ? usesCodex
+          ? `OpenAI Codex (ChatGPT · modo ${modeLabel}).`
+          : `Antigravity (Gemini · modo ${modeLabel}). Otras cuentas autorizadas aparecerán aquí al vincularse.`
         : "Disponible al vincular una cuenta en «Tus agentes».",
       disabled: !agentReady,
     },

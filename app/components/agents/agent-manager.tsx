@@ -9,8 +9,9 @@ import type {
 } from "../../../src/agents/pilot";
 import type { DeckSummary } from "../../../src/domain/decks";
 import { AgentUsageHistory } from "./generation-usage";
+import { CodexAccountCard } from "./codex-account";
+import { CodexDialog, type CodexView } from "./codex-connection";
 import { SelectMenu, type SelectMenuOption } from "../ui/select-menu";
-import { ArrowUpRight } from "lucide-react";
 import { formatDateTime } from "../ui/format-date";
 
 const REASONING_MODES: SelectMenuOption<PilotAccount["reasoning_mode"]>[] = [
@@ -30,7 +31,7 @@ const catalog = [
     id: "codex",
     logo: "codex.png",
     name: "OpenAI Codex",
-    description: "Integración web pendiente de autorización de OpenAI.",
+    description: "Vocabulario contextual con tu plan de ChatGPT.",
   },
   {
     id: "claude",
@@ -54,6 +55,8 @@ type PilotView = {
   busy?: boolean;
   error?: string;
   quota?: PilotQuota;
+  codex?: CodexView;
+  active?: "antigravity" | "codex" | null;
 };
 
 export function AgentManager({ library }: { library: DeckSummary[] }) {
@@ -70,11 +73,12 @@ export function AgentManager({ library }: { library: DeckSummary[] }) {
   const account = view?.account;
   const attempt = view?.attempt;
   const attached = Boolean(account?.attached);
+  const codex = view?.codex;
+  const codexAttached = Boolean(codex?.account?.attached);
 
   const refresh = useCallback(async () => {
     const response = await fetch("/api/agents", { cache: "no-store" });
-    if (!response.ok)
-      throw new Error("No se pudo consultar el piloto de Antigravity.");
+    if (!response.ok) throw new Error("No se pudo consultar tus agentes.");
     setView((await response.json()) as PilotView);
   }, []);
 
@@ -84,7 +88,7 @@ export function AgentManager({ library }: { library: DeckSummary[] }) {
       try {
         await refresh();
       } catch {
-        if (active) setError("No se pudo consultar el piloto de Antigravity.");
+        if (active) setError("No se pudo consultar tus agentes.");
       }
     }
     void tick();
@@ -114,7 +118,12 @@ export function AgentManager({ library }: { library: DeckSummary[] }) {
         const result = (await response.json()) as PilotView;
         if (!response.ok)
           throw new Error(result.error ?? "No se pudo actualizar la conexión.");
-        setView((previous) => ({ ...previous, ...result }));
+        const { active, ...state } = result;
+        setView((previous) =>
+          "provider" in data && data.provider === "codex"
+            ? { ...previous, active, codex: { ...previous?.codex, ...state } }
+            : { ...previous, ...result },
+        );
         setNotice(message);
         return result;
       } catch (failure) {
@@ -160,8 +169,21 @@ export function AgentManager({ library }: { library: DeckSummary[] }) {
     setDialogOpen(true);
   }
 
+  const codexPerform = useCallback(
+    (action: string, data: object = {}, message = "") =>
+      perform(action, { ...data, provider: "codex" }, message),
+    [perform],
+  );
+
   async function closeConnection() {
     if (saving) return;
+    const codexAttempt = codex?.attempt;
+    if (
+      selection === "codex" &&
+      codexAttempt &&
+      ["preparing", "waiting"].includes(codexAttempt.phase)
+    )
+      await codexPerform("cancel", { id: codexAttempt.id });
     if (
       selection === "antigravity" &&
       attempt &&
@@ -194,6 +216,9 @@ export function AgentManager({ library }: { library: DeckSummary[] }) {
       <div className="agent-catalog">
         {catalog.map((agent) => {
           const isPilot = agent.id === "antigravity";
+          const isCodex = agent.id === "codex";
+          const state = isPilot ? view : isCodex ? codex : undefined;
+          const connected = isPilot ? attached : isCodex && codexAttached;
           return (
             <article className="agent-card" key={agent.id}>
               <div className="agent-section-head">
@@ -207,15 +232,13 @@ export function AgentManager({ library }: { library: DeckSummary[] }) {
                   />
                 </span>
                 <span
-                  className={`pill ${isPilot && view?.enabled ? "pill-verified" : ""}`}
+                  className={`pill ${state?.enabled ? "pill-verified" : ""}`}
                 >
-                  {isPilot
-                    ? view?.enabled
+                  {isPilot || isCodex
+                    ? state?.enabled
                       ? "Disponible"
                       : "Piloto privado"
-                    : agent.id === "codex"
-                      ? "Autorización pendiente"
-                      : "Próximamente"}
+                    : "Próximamente"}
                 </span>
               </div>
               <div>
@@ -224,29 +247,18 @@ export function AgentManager({ library }: { library: DeckSummary[] }) {
               </div>
               <div className="agent-section-head agent-card-foot">
                 <small className="muted">
-                  {isPilot && attached
-                    ? "1 cuenta conectada"
-                    : "0 cuentas conectadas"}
+                  {connected ? "1 cuenta conectada" : "0 cuentas conectadas"}
                 </small>
                 <button
                   type="button"
                   className="secondary"
-                  disabled={
-                    agent.id !== "codex" &&
-                    (!isPilot || !view?.enabled || attached)
-                  }
+                  disabled={!state?.enabled || connected}
                   aria-label={`Agregar cuenta de ${agent.name}`}
                   onClick={() =>
-                    openConnection(
-                      agent.id === "codex" ? "codex" : "antigravity",
-                    )
+                    openConnection(isCodex ? "codex" : "antigravity")
                   }
                 >
-                  {isPilot && attached
-                    ? "Conectada"
-                    : agent.id === "codex"
-                      ? "Ver requisitos"
-                      : "Agregar cuenta"}
+                  {connected ? "Conectada" : "Agregar cuenta"}
                 </button>
               </div>
             </article>
@@ -281,6 +293,23 @@ export function AgentManager({ library }: { library: DeckSummary[] }) {
               </span>
             )}
           </div>
+          {codexAttached && view?.active !== "antigravity" && (
+            <div className="action-bar">
+              <button
+                className="secondary"
+                disabled={saving || !account.verified}
+                onClick={() =>
+                  void perform(
+                    "primary",
+                    {},
+                    "Antigravity prepara ahora tu trabajo.",
+                  )
+                }
+              >
+                Usar como agente principal
+              </button>
+            </div>
+          )}
           <details className="agent-menu">
             <summary>Administrar cuenta</summary>
             <form
@@ -416,6 +445,16 @@ export function AgentManager({ library }: { library: DeckSummary[] }) {
           </details>
         </div>
       )}
+      {codexAttached && codex?.account && (
+        <CodexAccountCard
+          codex={{ ...codex, account: codex.account }}
+          primary={view?.active === "codex"}
+          canChoose={attached}
+          saving={saving}
+          perform={codexPerform}
+          onReconnect={() => openConnection("codex")}
+        />
+      )}
       {!dialogOpen && error && (
         <p role="alert" className="alert">
           {error}
@@ -462,6 +501,7 @@ export function AgentManager({ library }: { library: DeckSummary[] }) {
               <button
                 type="button"
                 className="secondary"
+                disabled={!codex?.enabled || codexAttached}
                 onClick={() => setSelection("codex")}
               >
                 OpenAI Codex
@@ -469,44 +509,23 @@ export function AgentManager({ library }: { library: DeckSummary[] }) {
             </div>
           </>
         ) : selection === "codex" ? (
-          <>
-            <div className="agent-section-head">
-              <span className="agent-logo">
-                <Image
-                  src="/agents/codex.png"
-                  width={32}
-                  height={32}
-                  alt=""
-                  unoptimized
-                />
-              </span>
-              <button
-                className="secondary"
-                type="button"
-                onClick={() => void closeConnection()}
-              >
-                Cerrar
-              </button>
-            </div>
-            <h2 id="agent-dialog-title">Conectar OpenAI Codex</h2>
-            <p className="muted">
-              Vokai necesita autorización de OpenAI para usar tu plan de ChatGPT
-              desde este servicio.
-            </p>
-            <p className="notice" role="status">
-              Requiere autorización adicional
-            </p>
-            <div className="agent-dialog-actions">
-              <a
-                href="https://developers.openai.com/siwc/request-client-id"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Consultar el proceso de autorización de OpenAI{" "}
-                <ArrowUpRight className="inline-icon" size="1em" aria-hidden />
-              </a>
-            </div>
-          </>
+          <CodexDialog
+            codex={codex}
+            open={dialogOpen}
+            saving={saving}
+            error={error}
+            notice={notice}
+            perform={codexPerform}
+            onClose={() => void closeConnection()}
+            onCopy={async (code) => {
+              try {
+                await navigator.clipboard.writeText(code);
+                setNotice("Código copiado.");
+              } catch {
+                setError("No se pudo copiar. Escribe el código en OpenAI.");
+              }
+            }}
+          />
         ) : (
           <>
             <div className="agent-section-head">

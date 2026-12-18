@@ -18,7 +18,13 @@ services:
     env_file: !reset []
     environment:
       VOKAI_AGENT_PILOT_TOKEN: "${VOKAI_AGENT_PILOT_TOKEN:?Set a private pilot service token}"
+  codex:
+    env_file: !reset []
+    environment:
+      VOKAI_AGENT_PILOT_TOKEN: "${VOKAI_AGENT_PILOT_TOKEN:?Set a private pilot service token}"
 
 volumes:
   antigravity-profile:
     name: "${VOKAI_AGENT_PROFILE_VOLUME:-vokai-antigravity-phase4-account}"
+  codex-profile:
+    name: "${VOKAI_CODEX_PROFILE_VOLUME:-vokai-codex-account}"

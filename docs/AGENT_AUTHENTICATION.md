@@ -25,6 +25,18 @@ Plan-use preview has restrictions for streamed Responses, and image generation i
 - [Codex app-server with authorized plan credentials](https://developers.openai.com/siwc/token-sharing-open-source/codex-app-server)
 - [Preview restrictions](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations)
 
+### Piloto privado de Codex
+
+El 18 de diciembre de 2026, el fundador pidió conectar su cuenta de ChatGPT en su instalación personal, igual que Antigravity. El piloto ejecuta la CLI oficial de Codex (`@openai/codex` 0.177.3) en el contenedor `codex` de la red privada `agents`, con el perfil en el volumen `codex-profile`. Es el caso de un cliente propio en la máquina de la cuenta, no el cliente alojado para terceros que sigue pendiente del proceso de registro de OpenAI.
+
+**Ajustes → Tus agentes → OpenAI Codex → Conectar** inicia `codex login --device-auth`. Vokai muestra la página oficial `https://auth.openai.com/codex/device` y el código de un solo uso que imprime la CLI, válido 15 minutos. La persona inicia sesión en OpenAI con su cuenta e introduce el código; la CLI detecta la autorización sin que Vokai reciba contraseñas, tokens ni cookies. Las credenciales quedan en `auth.json` dentro del volumen y nunca llegan a PostgreSQL ni a los registros. Si OpenAI rechaza el código, la cuenta debe permitir el inicio con código de dispositivo para Codex en la configuración de seguridad de ChatGPT.
+
+Cada tarea usa `codex exec --json --ephemeral` con la misma guía versionada que Antigravity (`deploy/shared/learning-prompt.mjs`). El perfil desactiva shell, búsqueda web, imágenes, navegador, aplicaciones, plugins, hooks y memoria; cualquier evento de herramienta termina el turno. El modo de razonamiento se traduce a `model_reasoning_effort` (rápido = low, equilibrado = medium, avanzado = high). El uso cuenta contra el plan de ChatGPT; Codex no expone aquí la cuota restante.
+
+Si Antigravity y Codex están conectados, la cuenta marcada como agente principal prepara mazos y lecturas; conectar Codex lo marca como principal. **Desconectar de Vokai** retira la selección y conserva la sesión en el volumen; revócala desde la configuración de seguridad de ChatGPT o borrando el volumen.
+
+Verificado: la imagen se construye, el contenedor endurecido (`read_only`, `cap_drop: ALL`) muestra la página oficial y el código, cancela el intento y responde `session` sin credenciales. Pendiente: completar la autorización con la cuenta del fundador y una tarea real de vocabulario.
+
 ## Google Antigravity
 
 `agy -p` offers non-interactive JSON or newline-delimited JSON and uses an existing CLI login. `agy acp` exposes the unmodified harness to an editor or other ACP client. The documented SSH login has a browser authorization page and one-time code returned to the official runtime. Google documents remote Linux environments and separate Google-managed Remote Agents; Remote Agents are rolling out for eligible personal Google AI Pro and Ultra accounts.
