@@ -23,6 +23,7 @@ import {
 } from "../../../../../src/storage/audiobook";
 import { readMedia } from "../../../../../src/storage/media";
 import { mediaResponse } from "../../../../../src/http/media-response";
+import { savedParagraphTranslation } from "../../../../../src/modules/chapter-translation/server";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -95,13 +96,16 @@ export async function GET(request: Request, { params }: Context) {
 
     if (lang === "es") {
       const hash = paragraphSourceHash(englishText);
-      spanishText = await getCachedSpanishParagraph(
-        owner,
-        id,
-        chapter,
-        paragraph,
-        hash,
-      );
+      // Prefer the literary translation shown in the reader, if any.
+      spanishText =
+        (await savedParagraphTranslation(
+          owner,
+          id,
+          chapter,
+          paragraph,
+          hash,
+        )) ??
+        (await getCachedSpanishParagraph(owner, id, chapter, paragraph, hash));
       if (!spanishText) {
         spanishText = await translateEnglishToSpanish(englishText, signal);
         if (spanishText) {

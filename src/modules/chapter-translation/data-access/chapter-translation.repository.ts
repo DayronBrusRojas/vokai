@@ -17,8 +17,8 @@ export async function chapterParagraphs(
   return Array.isArray(row?.paragraphs) ? row.paragraphs : undefined;
 }
 
-/** Every cached Spanish paragraph of the chapter in a single query. */
-export async function cachedChapterSpanish(
+/** Every saved literary translation of the chapter in a single query. */
+export async function savedChapterTranslations(
   owner: string,
   reading: string,
   chapter: number,
@@ -29,7 +29,7 @@ export async function cachedChapterSpanish(
     spanish_text: string;
   }>(
     `SELECT paragraph, source_hash, spanish_text
-     FROM vokai_chapter_spanish_cache
+     FROM vokai_paragraph_translation
      WHERE owner_id=$1 AND reading_id=$2 AND chapter=$3`,
     [owner, reading, chapter],
   );
@@ -38,5 +38,51 @@ export async function cachedChapterSpanish(
       row.paragraph,
       { hash: row.source_hash, text: row.spanish_text },
     ]),
+  );
+}
+
+/** Saved translation of one paragraph if its source text is unchanged. */
+export async function savedParagraphTranslation(
+  owner: string,
+  reading: string,
+  chapter: number,
+  paragraph: number,
+  hash: string,
+): Promise<string | undefined> {
+  const {
+    rows: [row],
+  } = await database().query<{ spanish_text: string }>(
+    `SELECT spanish_text FROM vokai_paragraph_translation
+     WHERE owner_id=$1 AND reading_id=$2 AND chapter=$3 AND paragraph=$4 AND source_hash=$5`,
+    [owner, reading, chapter, paragraph, hash],
+  );
+  return row?.spanish_text;
+}
+
+/** Stores a batch of translations with one statement. */
+export async function saveChapterTranslations(
+  owner: string,
+  reading: string,
+  chapter: number,
+  items: { paragraph: number; hash: string; text: string }[],
+) {
+  if (!items.length) return;
+  await database().query(
+    `INSERT INTO vokai_paragraph_translation
+       (owner_id, reading_id, chapter, paragraph, source_hash, spanish_text, updated_at)
+     SELECT $1, $2, $3, item.paragraph, item.hash, item.text, now()
+     FROM unnest($4::int[], $5::text[], $6::text[]) AS item(paragraph, hash, text)
+     ON CONFLICT (owner_id, reading_id, chapter, paragraph)
+     DO UPDATE SET source_hash=excluded.source_hash,
+                   spanish_text=excluded.spanish_text,
+                   updated_at=now()`,
+    [
+      owner,
+      reading,
+      chapter,
+      items.map((item) => item.paragraph),
+      items.map((item) => item.hash),
+      items.map((item) => item.text),
+    ],
   );
 }

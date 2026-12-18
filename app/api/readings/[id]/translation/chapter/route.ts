@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AgentFailure } from "../../../../../../src/domain/agent-runtime";
 import {
   currentOwner,
   fail,
@@ -10,7 +11,7 @@ import {
   translateChapterSlice,
 } from "../../../../../../src/modules/chapter-translation/server";
 
-/** Whole-chapter Spanish translation with the local model, in slices. */
+/** Literary chapter translation by the connected agent, one batch per call. */
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -30,8 +31,8 @@ export async function POST(
       chapter: parsed.data.chapter,
       from: parsed.data.from,
       limit: parsed.data.limit,
-      budgetMs: 12_000,
-      signal: AbortSignal.any([request.signal, AbortSignal.timeout(40_000)]),
+      translate: parsed.data.translate,
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(110_000)]),
     });
     return slice
       ? Response.json(slice, {
@@ -40,6 +41,13 @@ export async function POST(
       : fail("Capítulo no disponible.", 404);
   } catch (error) {
     if (request.signal.aborted) return new Response(null, { status: 499 });
+    if (error instanceof AgentFailure)
+      return fail(
+        error.kind === "session"
+          ? "Conecta tu agente en Ajustes para traducir con contexto."
+          : error.message,
+        error.kind === "quota" ? 429 : 409,
+      );
     return serviceFailure(error);
   }
 }
