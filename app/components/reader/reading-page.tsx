@@ -112,8 +112,16 @@ export function ReadingPage({
     passage,
     endpoint,
   });
+  const chapterTranslation = useChapterTranslation({
+    endpoint,
+    chapter,
+    first,
+    paragraphCount: paragraphs.length,
+    visibleParagraph: position.visibleParagraph,
+  });
+  // One agent turn at a time: the chapter translation owns it while on.
   const translated = useTranslationPrefetch({
-    enabled: settings.upcomingTranslations,
+    enabled: settings.upcomingTranslations && !chapterTranslation.active,
     endpoint,
     chapter,
     paragraph: Math.max(first, position.visibleParagraph),
@@ -145,13 +153,6 @@ export function ReadingPage({
     onAutoPlayHandled,
     showPlayer: showAudioBar,
     setShowPlayer: setShowAudioBar,
-  });
-
-  const chapterTranslation = useChapterTranslation({
-    endpoint,
-    chapter,
-    first,
-    paragraphCount: paragraphs.length,
   });
 
   const destination = vocabularyTarget(reading, decks, saved, target);
