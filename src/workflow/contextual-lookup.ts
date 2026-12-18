@@ -100,6 +100,8 @@ export async function resolveTermFromTranslation(
     partOfSpeech,
     gloss,
     evidenceText: term.quote,
+    targetOffset: targetStart,
+    targetEnd,
     accent: "en-US",
   });
   return {

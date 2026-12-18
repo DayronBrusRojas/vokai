@@ -236,6 +236,9 @@ export async function resolveSpeechPlan(
         partOfSpeech: lower === targetLower ? ctx.partOfSpeech : undefined,
         gloss: lower === targetLower ? ctx.gloss : undefined,
         evidenceText: localWindow,
+        ...(localWindow === trimmed
+          ? { targetOffset: start, targetEnd: end }
+          : {}),
         accent,
       });
       if (info.origin === "unavailable" || !info.kokoroIpa) {

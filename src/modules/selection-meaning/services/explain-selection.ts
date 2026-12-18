@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { pilotLanguageModel } from "../../../agents/pilot.ts";
+import { resolvePromptSpec } from "../../../../prompts/registry.mjs";
 import { runStructured } from "../../../workflow/generate.ts";
 import { AgentFailure } from "../../../domain/agent-runtime.ts";
 import { translateEnglishToSpanish } from "../../../providers/local-translator.ts";
@@ -43,6 +44,7 @@ async function withAgent(
     { sentence, selection },
     signal,
     z.toJSONSchema(agentSchema),
+    resolvePromptSpec("readerFragment"),
   );
   const translated = result.sentenceTranslation;
   const at = translated.indexOf(result.highlight);

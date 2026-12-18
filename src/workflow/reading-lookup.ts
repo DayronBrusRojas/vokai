@@ -3,6 +3,7 @@ import { resolutionSchema, type ReadingTerm } from "../domain/reading.ts";
 import { resolveWordPhonetics } from "../domain/phonetics.ts";
 import { preliminaryGloss } from "../domain/reader-lexicon.ts";
 import type { LanguageModelProvider } from "../domain/providers.ts";
+import { resolvePromptSpec } from "../../prompts/registry.mjs";
 import { COMMON_SYSTEM_PROMPT, runStructured } from "./generate.ts";
 
 const lookupOutput = z.object({ lookup: resolutionSchema });
@@ -26,6 +27,8 @@ export async function resolveReadingTerm(
         : {}),
     },
     signal,
+    undefined,
+    resolvePromptSpec("readerLookup"),
   );
   if (lookup.translation.toLowerCase() === term.quote.toLowerCase())
     throw new Error("La traducción devuelta no está en español.");

@@ -45,15 +45,19 @@ test("ornaments need no translation", () => {
   assert.equal(needsTranslation('"Dead."'), true);
 });
 
-test("the literary guide asks for agreement and Spanish dialogue marks", () => {
+test("the literary guide asks for agreement and Spanish dialogue marks", async () => {
   const guide = readFileSync("prompts/literary/v2.md", "utf8");
   assert.match(guide, /—Muerto\./);
   assert.match(guide, /em dash/);
   assert.match(guide, /«…»/);
+  const { PROMPT_TASKS } = await import("../prompts/registry.mjs");
+  assert.deepEqual(PROMPT_TASKS.readerChapter, {
+    version: "v2",
+    schemaKey: "paragraphs",
+    templateFiles: ["literary"],
+    systemLines: [],
+  });
+  assert.equal(PROMPT_TASKS.readerFragment.schemaKey, "fragmentMeaning");
   const server = readFileSync("deploy/antigravity/server.mjs", "utf8");
-  assert.match(
-    server,
-    /readerChapter: \{ schemaKey: "paragraphs", prompts: \["literary"\] \}/,
-  );
-  assert.match(server, /readerFragment/);
+  assert.match(server, /assembleAuthoritativePrompt/);
 });

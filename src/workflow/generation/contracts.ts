@@ -37,6 +37,8 @@ export interface GenerateHooks {
   skipAudio?: boolean;
   knownReadingSenses?: ReadonlySet<string>;
   renderAudio?: typeof renderSpeech;
+  now?: number;
+  mediaMaxAttempts?: number;
 }
 
 type MediaWork = NonNullable<DeckProgress["mediaWork"]>;
@@ -53,4 +55,6 @@ export interface MediaBatch {
   mediaWork: MediaWork;
   elapsed: () => number;
   markResource: CompleteResource;
+  now: number;
+  mediaMaxAttempts: number;
 }

@@ -176,8 +176,17 @@ test("classification can select only real blocks and mining can select only exac
     [p1, p2],
   );
   assert.deepEqual(result.candidates, [
-    { lemma: "deckhand", form: "deckhands", sentenceId: "s2" },
+    {
+      lemma: "deckhand",
+      form: "deckhands",
+      sentenceId: "s2",
+      startOffset: 17,
+      endOffset: 26,
+      documentStart: 64,
+      documentEnd: 73,
+    },
   ]);
+  assert.equal(result.text.slice(64, 73), "deckhands");
 });
 
 test("does not call a model for a Spanish passage or an access screen", async () => {

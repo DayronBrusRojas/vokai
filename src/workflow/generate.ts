@@ -2,7 +2,9 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { requestSchema, validateDeckResult } from "../domain/contracts.ts";
 import {
+  DEFAULT_MEDIA_MAX_ATTEMPTS,
   hasPreparedReadingPlan,
+  isCardMediaRecoverable,
   studyCardSchema,
   type DeckInput,
   type DeckMetrics,
@@ -24,7 +26,10 @@ import {
   contextualSenseKey,
   readerSense,
 } from "../domain/reading.ts";
-import { citeStudyExcerpt } from "../domain/study-evidence.ts";
+import {
+  citeStudyExcerpt,
+  resolveCandidateOccurrence,
+} from "../domain/study-evidence.ts";
 import { classifyVisualStrategy } from "../domain/visuals.ts";
 import {
   estimateIpaWithPhonemizer,
@@ -32,10 +37,22 @@ import {
 } from "../providers/kokoro.ts";
 import { readMedia } from "../storage/media.ts";
 import { extractSource } from "./source.ts";
-import { candidateKey, isUsable } from "../domain/document.ts";
+import {
+  candidateKey,
+  isLegacyCandidateKey,
+  isUsable,
+} from "../domain/document.ts";
 import type { GenerateHooks } from "./generation/contracts.ts";
 import { completeAudio } from "./generation/media-audio.ts";
 import { completeImages } from "./generation/media-images.ts";
+import { resolvePromptSpec } from "../../prompts/registry.mjs";
+import {
+  indexCombinedBatch,
+  indexUniqueByCandidate,
+  type CombinedPair,
+  type MeaningEntry,
+  type TranslationEntry,
+} from "./generation/entry-association.ts";
 import {
   COMMON_SYSTEM_PROMPT,
   loadPromptsV2,
@@ -291,6 +308,9 @@ export async function generateDeck(
           input.level,
           input.maxCards,
           signal,
+          false,
+          undefined,
+          (message) => warnings.push(message),
         ));
   if (!prepared && !hooks?.plan)
     metrics.miningMs =
@@ -307,24 +327,59 @@ export async function generateDeck(
   const unique = selected
     .flatMap((item) => {
       const sentence = sentences.find((value) => value.id === item.sentenceId);
+      if (!sentence) return [];
       const readingEntry = hooks?.plan?.reading?.entries[candidateKey(item)];
-      return sentence && sentence.text.includes(item.form)
-        ? [
-            {
+      const normalizedLemma = item.lemma.toLowerCase().trim();
+      const candidateForResolution =
+        readingEntry?.sentenceOffset !== undefined
+          ? {
               ...item,
-              readingEntry,
-              sentence,
-              excerpt: citeStudyExcerpt(
-                sentence,
-                item.form,
-                passage.sentences.find(
-                  (original) => original.id === sentence.id.split("-")[0],
-                ) ?? sentence,
-                readingEntry?.sentenceOffset,
-              ),
-            },
-          ]
-        : [];
+              lemma: normalizedLemma,
+              startOffset: readingEntry.sentenceOffset,
+              endOffset: readingEntry.sentenceOffset + item.form.length,
+            }
+          : { ...item, lemma: normalizedLemma };
+      const resolved = resolveCandidateOccurrence(
+        sentence,
+        candidateForResolution,
+      );
+      if (resolved.status === "ambiguous") {
+        warnings.push(
+          `Se omitió «${normalizedLemma}» por aparición ambigua sin posición explícita en ${sentence.id}.`,
+        );
+        return [];
+      }
+      if (resolved.status === "invalid_offset") {
+        warnings.push(
+          `Se omitió «${normalizedLemma}» por coordenadas inválidas (${resolved.reason}) en ${sentence.id}.`,
+        );
+        return [];
+      }
+      if (resolved.status !== "resolved") return [];
+      const resolvedItem = {
+        ...item,
+        lemma: normalizedLemma,
+        form: resolved.form,
+        startOffset: item.startOffset ?? resolved.startOffset,
+        endOffset: item.endOffset ?? resolved.endOffset,
+        documentStart: resolved.documentStart,
+        documentEnd: resolved.documentEnd,
+      };
+      return [
+        {
+          ...resolvedItem,
+          readingEntry,
+          sentence,
+          excerpt: citeStudyExcerpt(
+            sentence,
+            resolved.form,
+            passage.sentences.find(
+              (original) => original.id === sentence.id.split("-")[0],
+            ) ?? sentence,
+            resolved.startOffset,
+          ),
+        },
+      ];
     })
     .slice(0, input.maxCards);
 
@@ -349,8 +404,25 @@ export async function generateDeck(
     .filter(
       (item) =>
         !existingCards.some((card) => {
+          const itemKey = candidateKey(item);
           if (card.generationCandidateKey) {
-            return card.generationCandidateKey === candidateKey(item);
+            if (card.generationCandidateKey === itemKey) return true;
+            // Compatibility with historical keys without `@start-end`:
+            // match only when lemma and exact occurrence position agree,
+            // never mutating the stored card or inventing offsets.
+            if (
+              isLegacyCandidateKey(card.generationCandidateKey) &&
+              card.lemma.toLowerCase() === item.lemma.toLowerCase() &&
+              card.evidence.targetOffset !== undefined &&
+              item.startOffset !== undefined
+            ) {
+              const cardSentenceOffset =
+                card.evidence.start +
+                card.evidence.targetOffset -
+                item.sentence.start;
+              return cardSentenceOffset === item.startOffset;
+            }
+            return false;
           }
           if (card.lemma.toLowerCase() !== item.lemma.toLowerCase()) {
             return false;
@@ -370,13 +442,17 @@ export async function generateDeck(
         Math.max(0, input.maxCards - existingCards.length),
     );
 
-  const enrichmentPrompts = await loadPromptsV2([
-    "context",
-    "examples",
-    "visual",
-    "validation",
-  ]);
-  const [translationPrompt] = await loadPromptsV2(["translation"]);
+  let enrichmentPromptsPromise: Promise<string[]> | undefined;
+  let translationPromptPromise: Promise<string[]> | undefined;
+  const getEnrichmentPrompts = () =>
+    (enrichmentPromptsPromise ??= loadPromptsV2([
+      "context",
+      "examples",
+      "visual",
+      "validation",
+    ]));
+  const getTranslationPrompt = () =>
+    (translationPromptPromise ??= loadPromptsV2(["translation"]));
   const accent = speechLocale(input.voice);
 
   // A shorter first request prioritizes time to the first review.
@@ -412,7 +488,6 @@ export async function generateDeck(
         image: false,
         audio: false,
         ...card.mediaCheckpoint,
-        [medium]: true,
       };
       signal.throwIfAborted();
       const stage = medium === "image" ? "images" : "audio";
@@ -432,6 +507,8 @@ export async function generateDeck(
       mediaWork,
       elapsed,
       markResource,
+      now: hooks?.now ?? Date.now(),
+      mediaMaxAttempts: hooks?.mediaMaxAttempts ?? DEFAULT_MEDIA_MAX_ATTEMPTS,
     };
     if (medium !== "audio") {
       await completeImages({
@@ -454,8 +531,8 @@ export async function generateDeck(
 
   const unfinished = existingCards.filter(
     (card) =>
-      card.mediaCheckpoint &&
-      (!card.mediaCheckpoint.image || !card.mediaCheckpoint.audio),
+      isCardMediaRecoverable(card, "image") ||
+      isCardMediaRecoverable(card, "audio"),
   );
   let imageTail = Promise.resolve();
   let audioTail = Promise.resolve();
@@ -506,27 +583,28 @@ export async function generateDeck(
         };
       });
 
-      const enrich = (candidates: typeof batchInputs) =>
+      const enrich = async (candidates: typeof batchInputs) =>
         runStructured(
           provider,
           meaningsSchema,
           [
             COMMON_SYSTEM_PROMPT,
-            ...enrichmentPrompts,
+            ...(await getEnrichmentPrompts()),
             "Work ONLY in English in this pass. Return one entry per numbered candidate. Choose visualStrategy ('search' for concrete recognizable nouns/objects/places/animals, 'generate' for verbs/actions/emotions/abstract concepts/phrasal verbs/idioms, 'none' for purely grammatical items). Describe the exact contextual meaning in visualDescription & generationPrompt (no text/watermarks inside illustrations), list requiredVisualElements and avoidTerms/forbiddenAssociations excluding unrelated props from the source sentence.",
           ].join("\n"),
           { level: input.level, candidates },
           signal,
+          undefined,
+          resolvePromptSpec("meanings"),
         );
       let result: z.infer<typeof meaningsSchema>;
-      const combinedTranslations: z.infer<
-        typeof translationsSchema
-      >["entries"] = [];
+      const combinedPairs = new Map<number, CombinedPair>();
+      const batchNumbers = new Set(batchInputs.map((item) => item.candidate));
       try {
         if (provider.combinedLearning) {
           const cachedEntries = batch.flatMap((item, index) => {
             const entry = item.readingEntry?.preparedEntry;
-            return entry ? [{ ...entry, candidate: index + 1 }] : [];
+            return entry ? [{ candidate: index + 1, entry }] : [];
           });
           const preparedNumbers = new Set(
             cachedEntries.map((entry) => entry.candidate),
@@ -534,6 +612,7 @@ export async function generateDeck(
           const missing = batchInputs.filter(
             (item) => !preparedNumbers.has(item.candidate),
           );
+          const missingNumbers = new Set(missing.map((item) => item.candidate));
           metrics.preparedEntriesReused =
             (metrics.preparedEntriesReused ?? 0) + cachedEntries.length;
           const fresh = missing.length
@@ -548,26 +627,44 @@ export async function generateDeck(
                 throw error;
               })
             : { entries: [] };
-          const combined = { entries: [...cachedEntries, ...fresh.entries] };
-          const entries = combined.entries.flatMap((entry) => {
-            const meaning = meaningsSchema.shape.entries.element.safeParse({
-              altVisualQuery: "",
-              generationPrompt: "",
-              requiredVisualElements: [],
-              sceneKeywords: [],
-              avoidTerms: [],
-              reasoning: "",
-              ...(typeof entry === "object" && entry !== null ? entry : {}),
-            });
-            const translation =
-              translationsSchema.shape.entries.element.safeParse(entry);
-            if (meaning.success && translation.success)
-              combinedTranslations.push(translation.data);
-            return meaning.success ? [meaning.data] : [];
+          const indexed = indexCombinedBatch({
+            cachedEntries,
+            freshEntries: fresh.entries,
+            allowedFreshCandidates: missingNumbers,
           });
-          result = { entries };
+          if (indexed.duplicateIds.length) {
+            warnings.push(
+              `Respuestas duplicadas descartadas para candidatos: ${indexed.duplicateIds.join(", ")}.`,
+            );
+          }
+          if (indexed.unknownIds.length) {
+            warnings.push(
+              `Identificadores desconocidos ignorados en el lote: ${indexed.unknownIds.join(", ")}.`,
+            );
+          }
+          for (const [candidate, pair] of indexed.pairs) {
+            combinedPairs.set(candidate, pair);
+          }
+          result = {
+            entries: [...combinedPairs.values()].map((pair) => pair.meaning),
+          };
         } else {
-          result = await enrich(batchInputs);
+          const rawResult = await enrich(batchInputs);
+          const indexed = indexUniqueByCandidate(
+            rawResult.entries,
+            batchNumbers,
+          );
+          if (indexed.duplicateIds.length) {
+            warnings.push(
+              `Respuestas duplicadas descartadas para candidatos: ${indexed.duplicateIds.join(", ")}.`,
+            );
+          }
+          if (indexed.unknownIds.length) {
+            warnings.push(
+              `Identificadores desconocidos ignorados en el lote: ${indexed.unknownIds.join(", ")}.`,
+            );
+          }
+          result = { entries: [...indexed.unique.values()] };
         }
       } catch (error) {
         if (
@@ -597,13 +694,10 @@ export async function generateDeck(
         (metrics.llmEnrichMs ?? 0) +
         Math.round(performance.now() - enrichStart);
 
-      const acceptedCandidates = new Map<
-        number,
-        (typeof result.entries)[number]
-      >();
-      function acceptEntry(entry: (typeof result.entries)[number]) {
+      const acceptedCandidates = new Map<number, MeaningEntry>();
+      function acceptEntry(entry: MeaningEntry) {
         const candidate = batch[entry.candidate - 1];
-        if (!candidate || acceptedCandidates.has(entry.candidate)) return;
+        if (!candidate || acceptedCandidates.has(entry.candidate)) return false;
         const roots =
           (candidate.lemma + " " + candidate.form)
             .toLowerCase()
@@ -618,16 +712,26 @@ export async function generateDeck(
             candidate.sentence.text.trim().toLowerCase();
         if (exampleValid) {
           acceptedCandidates.set(entry.candidate, entry);
-        } else if (!combinedLearning) {
+          return true;
+        }
+        if (!combinedLearning) {
           warnings.push(
             `Ejemplo omitido por validación para «${candidate.lemma}».`,
           );
         }
+        return false;
       }
-      for (const entry of result.entries) acceptEntry(entry);
+      for (const entry of result.entries) {
+        if (!acceptEntry(entry) && provider.combinedLearning) {
+          // Reject the whole atomic pair so its Spanish fields can never attach
+          // to a different entry or repair attempt.
+          combinedPairs.delete(entry.candidate);
+        }
+      }
       if (provider.combinedLearning) {
         for (const candidate of batchInputs) {
           if (acceptedCandidates.has(candidate.candidate)) continue;
+          combinedPairs.delete(candidate.candidate);
           const repairStarted = performance.now();
           const repair = await enrich([{ ...candidate, candidate: 1 }]).catch(
             (error) => {
@@ -639,13 +743,12 @@ export async function generateDeck(
           metrics.llmEnrichMs =
             (metrics.llmEnrichMs ?? 0) +
             Math.round(performance.now() - repairStarted);
-          const entry = repair.entries.find((item) => item.candidate === 1);
-          if (entry) {
-            acceptEntry({ ...entry, candidate: candidate.candidate });
-            const stale = combinedTranslations.findIndex(
-              (item) => item.candidate === candidate.candidate,
-            );
-            if (stale >= 0) combinedTranslations.splice(stale, 1);
+          const repaired = indexUniqueByCandidate(
+            repair.entries,
+            new Set([1]),
+          ).unique.get(1);
+          if (repaired) {
+            acceptEntry({ ...repaired, candidate: candidate.candidate });
           }
         }
       }
@@ -668,6 +771,7 @@ export async function generateDeck(
         }),
       );
       const translate = async (items: typeof translationInput) => {
+        const [translationPrompt] = await getTranslationPrompt();
         const result = await runStructured(
           provider,
           translationsSchema,
@@ -678,6 +782,8 @@ export async function generateDeck(
           ].join("\n"),
           items,
           signal,
+          undefined,
+          resolvePromptSpec("translations"),
         ).catch((error) => {
           if (!(error instanceof AgentFailure) || error.kind !== "invalid")
             throw error;
@@ -685,16 +791,33 @@ export async function generateDeck(
         });
         return result.entries;
       };
-      const translated = provider.combinedLearning
-        ? combinedTranslations
-        : await translate(translationInput);
-      const localizedByCandidate = new Map<
-        number,
-        (typeof translated)[number]
-      >();
+      const translatedByCandidate = new Map<number, TranslationEntry>();
+      if (provider.combinedLearning) {
+        for (const item of translationInput) {
+          const pair = combinedPairs.get(item.candidate);
+          if (pair) translatedByCandidate.set(item.candidate, pair.translation);
+        }
+      } else {
+        const allowedTranslations = new Set(
+          translationInput.map((item) => item.candidate),
+        );
+        const indexedTranslations = indexUniqueByCandidate(
+          await translate(translationInput),
+          allowedTranslations,
+        );
+        if (indexedTranslations.duplicateIds.length) {
+          warnings.push(
+            `Traducciones duplicadas descartadas para candidatos: ${indexedTranslations.duplicateIds.join(", ")}.`,
+          );
+        }
+        for (const [candidate, entry] of indexedTranslations.unique) {
+          translatedByCandidate.set(candidate, entry);
+        }
+      }
+      const localizedByCandidate = new Map<number, TranslationEntry>();
       for (const item of translationInput) {
         const saved = batch[item.candidate - 1].readingEntry?.resolution;
-        const usable = (entry: (typeof translated)[number]) => {
+        const usable = (entry: TranslationEntry) => {
           const same = (left: string, right: string) =>
             left.trim().toLowerCase() === right.trim().toLowerCase();
           return (
@@ -706,8 +829,18 @@ export async function generateDeck(
                 entry.spanishOriginal.trim().split(/\s+/).length >= 3))
           );
         };
+        const candidateTranslation = translatedByCandidate.get(item.candidate);
         let localized =
-          translated.find(usable) ?? (await translate([item])).find(usable);
+          candidateTranslation && usable(candidateTranslation)
+            ? candidateTranslation
+            : undefined;
+        if (!localized) {
+          const retried = indexUniqueByCandidate(
+            await translate([item]),
+            new Set([item.candidate]),
+          ).unique.get(item.candidate);
+          if (retried && usable(retried)) localized = retried;
+        }
         if (localized && saved)
           localized = {
             ...localized,
@@ -844,7 +977,12 @@ export async function generateDeck(
           lemma: candidate.lemma,
           partOfSpeech: entry.partOfSpeech,
           gloss: entry.gloss,
-          evidenceText: candidate.sentence.text,
+          evidenceText: candidate.excerpt.text,
+          targetOffset: candidate.excerpt.targetOffset,
+          targetEnd:
+            candidate.excerpt.targetOffset !== undefined
+              ? candidate.excerpt.targetOffset + candidate.form.length
+              : undefined,
           accent,
           preferredVariantIndex: preferredIdx,
           ukEstimateIpa: ukOrMissingIpa,

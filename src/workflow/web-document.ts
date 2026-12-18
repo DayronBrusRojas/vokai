@@ -400,7 +400,8 @@ export function parseWebDocument(
   )
     result.state = "JAVASCRIPT_REQUIRED";
   else if (
-    usableWords < 30 ||
+    (usableWords < 30 && !result.markupNarration) ||
+    usableWords === 0 ||
     /\b(?:404|page not found|chapter not found)\b/i.test(accessTitle)
   )
     result.state = "INSUFFICIENT_CONTENT";
@@ -445,7 +446,7 @@ export async function recoverWebDocument(
     const recovered =
       response.contentType === "text/plain"
         ? {
-            state: (wordCount(text) >= 30
+            state: (text.trim().length >= 20
               ? "SUCCESS"
               : "INSUFFICIENT_CONTENT") as AccessState,
             blocks: text

@@ -270,7 +270,9 @@ test("finished jobs can rerun only their failed candidate and retain user edits"
     },
   );
   assert.equal(initial.cards.length, 3);
-  assert.deepEqual(initial.progress.metrics?.failedCandidateKeys, ["s1:apple"]);
+  assert.deepEqual(initial.progress.metrics?.failedCandidateKeys, [
+    "s1:apple@23-28",
+  ]);
   initial.cards[0].lemma = "edited by learner";
   const reviewed: string[] = [];
   const retried = await generateDeck(

@@ -4,6 +4,7 @@ import type {
   ExecutionReport,
   ExecutionScope,
 } from "../domain/agent-usage.ts";
+import type { PromptDescriptor } from "../domain/providers.ts";
 import { database, writeDeckCheckpoint } from "./decks.ts";
 
 export async function trackAgentExecution(
@@ -13,11 +14,12 @@ export async function trackAgentExecution(
   scope: ExecutionScope,
   stage: string,
   retry: boolean,
+  requestedPrompt?: PromptDescriptor,
 ) {
   const id = randomUUID();
   await writeDeckCheckpoint(
-    `INSERT INTO vokai_agent_execution(id,owner_id,provider,account_id,analysis_id,job_id,stage,retry,lookup_id,operation,reading_id)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (id) DO NOTHING`,
+    `INSERT INTO vokai_agent_execution(id,owner_id,provider,account_id,analysis_id,job_id,stage,retry,lookup_id,operation,reading_id,prompt_task,prompt_version,prompt_template_hash)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT (id) DO NOTHING`,
     [
       id,
       owner,
@@ -30,21 +32,36 @@ export async function trackAgentExecution(
       "lookupId" in scope ? scope.lookupId : null,
       scope.operation ?? null,
       "readingId" in scope ? scope.readingId : null,
+      requestedPrompt?.taskId.slice(0, 64) ?? null,
+      requestedPrompt?.version.slice(0, 32) ?? null,
+      requestedPrompt?.templateHash.slice(0, 64) ?? null,
     ],
   );
   const started = performance.now();
-  return (outcome: ExecutionOutcome, model?: string) =>
-    writeDeckCheckpoint(
-      `UPDATE vokai_agent_execution SET finished_at=now(), duration_ms=$3, outcome=$4, model=$5
-     WHERE owner_id=$1 AND id=$2 AND finished_at IS NULL`,
+  return (
+    outcome: ExecutionOutcome,
+    model?: string,
+    effectivePrompt?: PromptDescriptor,
+  ) => {
+    const prompt = effectivePrompt ?? requestedPrompt;
+    return writeDeckCheckpoint(
+      `UPDATE vokai_agent_execution
+       SET finished_at=now(), duration_ms=$3, outcome=$4, model=$5,
+           prompt_task=$6, prompt_version=$7, prompt_template_hash=$8, prompt_assembled_hash=$9
+       WHERE owner_id=$1 AND id=$2 AND finished_at IS NULL`,
       [
         owner,
         id,
         Math.round(performance.now() - started),
         outcome,
         model?.slice(0, 120) ?? null,
+        prompt?.taskId.slice(0, 64) ?? null,
+        prompt?.version.slice(0, 32) ?? null,
+        prompt?.templateHash.slice(0, 64) ?? null,
+        prompt?.assembledHash?.slice(0, 64) ?? null,
       ],
     );
+  };
 }
 
 const reportFields = `e.provider, e.account_id AS "accountId",

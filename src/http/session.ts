@@ -11,8 +11,10 @@ export async function currentOwner() {
 
 export const sameSiteWrite = trustedWrite;
 
-export function fail(error: string, status = 400) {
-  return Response.json({ error }, { status });
+export function fail(error: string, status = 400, errorKind?: string) {
+  return Response.json(errorKind ? { error, errorKind } : { error }, {
+    status,
+  });
 }
 
 export function serviceFailure(error: unknown) {

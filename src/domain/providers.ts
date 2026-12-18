@@ -26,18 +26,38 @@ export interface Provider {
   readonly billingMode: "local" | "free-tier" | "existing-plan" | "metered";
 }
 
+export interface PromptDescriptor {
+  readonly taskId: string;
+  readonly version: string;
+  readonly templateHash: string;
+  readonly assembledHash?: string;
+}
+
 export interface LanguageModelProvider extends Provider {
   readonly combinedLearning?: boolean;
+  /** Convenience getter for the most recently completed call (not concurrency-safe). */
   modelName?(): string | undefined;
+  /** Convenience getter for the most recently completed call (not concurrency-safe). */
+  lastPromptTrace?(): PromptDescriptor | undefined;
   trackAttempt?(
     outputSchema: Record<string, unknown>,
     retry: boolean,
-  ): Promise<(outcome: ExecutionOutcome) => Promise<void>>;
+    prompt?: PromptDescriptor,
+  ): Promise<
+    (
+      outcome: ExecutionOutcome,
+      prompt?: PromptDescriptor,
+      model?: string,
+    ) => Promise<void>
+  >;
   generate(
     input: {
       instructions: string;
       data: unknown;
       outputSchema: Record<string, unknown>;
+      prompt?: PromptDescriptor;
+      /** Per-attempt trace sink used to isolate metadata across concurrent calls. */
+      onTrace?: (meta: { model?: string; prompt?: PromptDescriptor }) => void;
     },
     signal: AbortSignal,
   ): Promise<unknown>;

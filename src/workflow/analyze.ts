@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AgentFailure, agentFailureKind } from "../domain/agent-runtime.ts";
 import type { DeckInput } from "../domain/decks.ts";
 import { maxGeneratedCards } from "../domain/decks.ts";
 import {
@@ -15,6 +16,7 @@ import {
 } from "../domain/document.ts";
 import type { LanguageModelProvider } from "../domain/providers.ts";
 import { normalizePassage, vocabularySentences } from "../domain/stages.ts";
+import { resolvePromptSpec } from "../../prompts/registry.mjs";
 import { loadPromptsV2, minePassage, runStructured } from "./generate.ts";
 import {
   detectLanguage,
@@ -178,6 +180,8 @@ export async function analyzeRecovered(
         prompt!,
         { blocks: batch },
         signal,
+        undefined,
+        resolvePromptSpec("document"),
       );
       for (const block of batch) {
         const matches = classified.blocks.filter(
@@ -190,9 +194,21 @@ export async function analyzeRecovered(
     }
   } catch (error) {
     if (signal.aborted) throw error;
+    const kind = agentFailureKind(error);
+    if (
+      kind === "quota" ||
+      kind === "session" ||
+      kind === "busy" ||
+      kind === "cancelled"
+    ) {
+      throw error instanceof AgentFailure
+        ? error
+        : new AgentFailure(kind, error);
+    }
     result.warnings.push(
       "El proveedor de texto no pudo completar la clasificación. Revisa Ajustes e inténtalo de nuevo.",
     );
+    result.errorKind = kind;
     result.state = "UNCERTAIN_EXTRACTION";
     return result;
   } finally {
@@ -239,8 +255,10 @@ export async function analyzeRecovered(
     result.warnings.push(
       "Se conserva el orden del HTML recuperado. El orden y la integridad de la publicación original no se pudieron confirmar.",
     );
-  if (result.stats.words < 30) {
-    result.state = "UNCERTAIN_EXTRACTION";
+  if (result.text.trim().length < 20) {
+    result.state = "INSUFFICIENT_CONTENT";
+    result.errorKind = "insufficient_content";
+    result.warnings.push("El fragmento tiene menos de 20 caracteres útiles.");
     return result;
   }
   if (result.stats.sentences <= 1 && !/[.!?…]['’”")\]]?$/u.test(result.text)) {
@@ -269,12 +287,25 @@ export async function analyzeRecovered(
       );
     if (!result.candidates.length) {
       result.state = "INSUFFICIENT_CONTENT";
+      result.errorKind = "insufficient_content";
       result.warnings.push(
         "No encontramos vocabulario con una cita apta para tu nivel.",
       );
     }
   } catch (error) {
     if (signal.aborted) throw error;
+    const kind = agentFailureKind(error);
+    if (
+      kind === "quota" ||
+      kind === "session" ||
+      kind === "busy" ||
+      kind === "cancelled"
+    ) {
+      throw error instanceof AgentFailure
+        ? error
+        : new AgentFailure(kind, error);
+    }
+    result.errorKind = kind;
     result.state = result.candidates.length
       ? "PARTIAL_CONTENT"
       : "UNCERTAIN_EXTRACTION";

@@ -162,6 +162,29 @@ export const visualResolutionSchema = z.object({
   durationMs: z.number().nonnegative().optional(),
 });
 
+export const DEFAULT_MEDIA_MAX_ATTEMPTS = 3;
+
+export const mediaResourceStateSchema = z.enum([
+  "pending",
+  "available",
+  "partial",
+  "retryable_failure",
+  "permanent_failure",
+  "omitted",
+  "exhausted",
+]);
+export type MediaResourceState = z.infer<typeof mediaResourceStateSchema>;
+
+export const mediaRecoveryEntrySchema = z.object({
+  state: mediaResourceStateSchema,
+  attempts: z.number().int().nonnegative(),
+  maxAttempts: z.number().int().positive().optional(),
+  nextRetryAt: z.string().optional(),
+  lastError: z.string().max(240).optional(),
+  lastErrorKind: z.enum(["temporary", "permanent"]).optional(),
+});
+export type MediaRecoveryEntry = z.infer<typeof mediaRecoveryEntrySchema>;
+
 export const studyCardSchema = cardSchema.and(
   z.object({
     verbForms: z
@@ -176,7 +199,12 @@ export const studyCardSchema = cardSchema.and(
     imageResolution: visualResolutionSchema.optional(),
     audioStatus: z.enum(["ready", "partial", "unavailable"]),
     mediaCheckpoint: z
-      .object({ image: z.boolean(), audio: z.boolean() })
+      .object({
+        image: z.boolean(),
+        audio: z.boolean(),
+        imageRecovery: mediaRecoveryEntrySchema.optional(),
+        audioRecovery: mediaRecoveryEntrySchema.optional(),
+      })
       .optional(),
     generationCandidateKey: z.string().max(100).optional(),
     readingReference: z
@@ -298,6 +326,98 @@ export interface DeckSummary {
   readingId?: string;
   lastReviewedAt?: string;
   error: string | null;
+  errorKind?: string | null;
+}
+
+const TERMINAL_MEDIA_STATES = new Set<MediaResourceState>([
+  "available",
+  "omitted",
+  "permanent_failure",
+  "exhausted",
+]);
+
+export function mediaBackoffMs(attempt: number) {
+  return Math.min(60_000, 1_000 * 2 ** Math.max(0, attempt - 1));
+}
+
+export function classifyMediaError(error: unknown): "temporary" | "permanent" {
+  if (
+    error instanceof TypeError ||
+    error instanceof RangeError ||
+    error instanceof SyntaxError
+  ) {
+    return "permanent";
+  }
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  if (
+    /unsupported|invalid voice|empty text|not supported|bad request|HTTP 40[04]|HTTP 422/i.test(
+      message,
+    )
+  ) {
+    return "permanent";
+  }
+  return "temporary";
+}
+
+export function sanitizeMediaError(error: unknown, fallback: string) {
+  const raw = error instanceof Error ? error.message : "";
+  const clean = raw
+    .replace(/https?:\/\/\S+/gi, "[url]")
+    .replace(/\s+/g, " ")
+    .trim();
+  return (clean || fallback).slice(0, 240);
+}
+
+export function mergeAudioClips(
+  existing: NonNullable<StudyCard["audio"]> = [],
+  incoming: NonNullable<StudyCard["audio"]> = [],
+): NonNullable<StudyCard["audio"]> {
+  const merged: NonNullable<StudyCard["audio"]> = [];
+  const seen = new Set<string>();
+  for (const clip of [...existing, ...incoming]) {
+    const key = `${clip.role}:${clip.exampleIndex ?? 0}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(clip);
+  }
+  return merged;
+}
+
+export function isCardMediaRecoverable(
+  card: Pick<StudyCard, "mediaCheckpoint" | "audioStatus" | "audio">,
+  medium: "image" | "audio",
+): boolean {
+  const checkpoint = card.mediaCheckpoint;
+  if (!checkpoint) return false;
+  const recovery =
+    medium === "audio" ? checkpoint.audioRecovery : checkpoint.imageRecovery;
+  if (recovery) {
+    if (TERMINAL_MEDIA_STATES.has(recovery.state)) return false;
+    return (
+      recovery.attempts < (recovery.maxAttempts ?? DEFAULT_MEDIA_MAX_ATTEMPTS)
+    );
+  }
+  if (medium === "audio") {
+    if (!checkpoint.audio) return true;
+    // Historical cards created before Phase 6 marked partial audio as audio=true.
+    return card.audioStatus === "partial" && (card.audio?.length ?? 0) < 3;
+  }
+  return !checkpoint.image;
+}
+
+export function isCardMediaDue(
+  card: Pick<StudyCard, "mediaCheckpoint" | "audioStatus" | "audio">,
+  medium: "image" | "audio",
+  now = Date.now(),
+): boolean {
+  if (!isCardMediaRecoverable(card, medium)) return false;
+  const recovery =
+    medium === "audio"
+      ? card.mediaCheckpoint?.audioRecovery
+      : card.mediaCheckpoint?.imageRecovery;
+  if (!recovery?.nextRetryAt) return true;
+  const dueAt = Date.parse(recovery.nextRetryAt);
+  return Number.isNaN(dueAt) || now >= dueAt;
 }
 
 export interface DeckDetail extends DeckSummary {

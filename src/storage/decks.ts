@@ -66,6 +66,7 @@ type Row = {
   reading_id?: string;
   last_reviewed_at?: Date;
   error: string | null;
+  error_kind?: string | null;
   due_ids: string[];
   new_ids: string[];
   learning_count: number;
@@ -134,6 +135,7 @@ function summarize(row: Row): DeckSummary {
     readingId: row.reading_id ?? undefined,
     lastReviewedAt: row.last_reviewed_at?.toISOString(),
     error: row.error,
+    errorKind: row.error_kind ?? null,
   };
 }
 
@@ -266,12 +268,31 @@ export async function retryDeck(owner: string, id: string, failedOnly = false) {
   return Boolean(
     (
       await database().query(
-        `UPDATE vokai_deck SET stage='queued', error=NULL,
-          progress=CASE WHEN $3 THEN jsonb_set(progress,'{retryCandidates}',progress->'metrics'->'failedCandidateKeys') ELSE progress END
+        `UPDATE vokai_deck SET stage='queued', error=NULL, error_kind=NULL,
+          progress=CASE WHEN $3 THEN jsonb_set(progress,'{retryCandidates}',coalesce(progress->'metrics'->'failedCandidateKeys','[]'::jsonb)) ELSE progress END
          WHERE owner_id=$1 AND id=$2 AND (
            (NOT $3 AND stage IN ('error','paused')) OR
            ($3 AND stage='completed' AND target_deck_id IS NULL AND generation_plan IS NOT NULL
-             AND jsonb_array_length(coalesce(progress->'metrics'->'failedCandidateKeys','[]'::jsonb))>0)
+             AND (
+               jsonb_array_length(coalesce(progress->'metrics'->'failedCandidateKeys','[]'::jsonb))>0
+               OR EXISTS (
+                 SELECT 1 FROM jsonb_array_elements(cards) card
+                 WHERE (
+                   card->'mediaCheckpoint'->>'audio' = 'false'
+                   AND coalesce(card->'mediaCheckpoint'->'audioRecovery'->>'state', 'pending') IN ('pending','partial','retryable_failure')
+                   AND coalesce((card->'mediaCheckpoint'->'audioRecovery'->>'attempts')::int, 0) < coalesce((card->'mediaCheckpoint'->'audioRecovery'->>'maxAttempts')::int, 3)
+                 ) OR (
+                   card->'mediaCheckpoint'->>'image' = 'false'
+                   AND coalesce(card->'mediaCheckpoint'->'imageRecovery'->>'state', 'pending') IN ('pending','retryable_failure')
+                   AND coalesce((card->'mediaCheckpoint'->'imageRecovery'->>'attempts')::int, 0) < coalesce((card->'mediaCheckpoint'->'imageRecovery'->>'maxAttempts')::int, 3)
+                 ) OR (
+                   card->'mediaCheckpoint'->>'audio' = 'true'
+                   AND NOT (card->'mediaCheckpoint' ? 'audioRecovery')
+                   AND card->>'audioStatus' = 'partial'
+                   AND jsonb_array_length(coalesce(card->'audio', '[]'::jsonb)) < 3
+                 )
+               )
+             ))
          )`,
         [owner, id, failedOnly],
       )
@@ -295,14 +316,36 @@ export async function claimJob(): Promise<Job | undefined> {
   const token = randomUUID();
   const {
     rows: [row],
-  } = await database().query<Row>(
-    `WITH next AS (SELECT owner_id,id FROM vokai_deck
+  } = await database()
+    .query<Row>(
+      `WITH next AS (SELECT owner_id,id FROM vokai_deck candidate
       WHERE stage='queued' OR (lease_until < now() AND stage NOT IN ('completed','error','paused','cancelled'))
-      ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1)
-      UPDATE vokai_deck d SET stage='extracting', lease_token=$1, lease_until=now() + interval '3 minutes'
+      OR (stage='completed' AND target_deck_id IS NULL AND generation_plan IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM vokai_deck active WHERE active.owner_id=candidate.owner_id
+          AND active.stage NOT IN ('completed','error','paused','cancelled'))
+        AND EXISTS (
+          SELECT 1 FROM jsonb_array_elements(cards) card
+          CROSS JOIN LATERAL (VALUES (card->'mediaCheckpoint'->'audioRecovery'),
+                                     (card->'mediaCheckpoint'->'imageRecovery')) r(recovery)
+          WHERE recovery->>'state' IN ('partial','retryable_failure','pending')
+            AND (recovery->>'attempts')::int < coalesce((recovery->>'maxAttempts')::int,3)
+            AND (recovery->>'nextRetryAt')::timestamptz <= now()
+        ))
+      ORDER BY (stage='completed'),created_at FOR UPDATE SKIP LOCKED LIMIT 1)
+      UPDATE vokai_deck d SET stage='extracting',
+      progress=CASE WHEN d.stage='completed' THEN jsonb_set(d.progress,'{retryCandidates}','[]'::jsonb) ELSE d.progress END, lease_token=$1, lease_until=now() + interval '3 minutes'
       FROM next WHERE d.owner_id=next.owner_id AND d.id=next.id RETURNING d.*`,
-    [token],
-  );
+      [token],
+    )
+    .catch((error) => {
+      // A concurrent claim or enqueue can win the owner’s single active slot.
+      if (
+        error.code === "23505" &&
+        error.constraint === "vokai_one_active_per_owner"
+      )
+        return { rows: [] };
+      throw error;
+    });
   if (!row) return undefined;
   const existingCards = Array.isArray(row.cards) ? row.cards : [];
   return {
@@ -327,10 +370,14 @@ export async function saveGenerationPlan(job: Job, plan: GenerationPlan) {
   if (!result.rowCount) throw new Error("Job lease expired");
 }
 
-export async function pauseLeasedJob(job: Job, reason: string) {
+export async function pauseLeasedJob(
+  job: Job,
+  reason: string,
+  errorKind?: string,
+) {
   await database().query(
-    "UPDATE vokai_deck SET stage='paused',error=$4,lease_token=NULL,lease_until=NULL WHERE owner_id=$1 AND id=$2 AND lease_token=$3",
-    [job.ownerId, job.id, job.token, reason],
+    "UPDATE vokai_deck SET stage='paused',error=$4,error_kind=$5,lease_token=NULL,lease_until=NULL WHERE owner_id=$1 AND id=$2 AND lease_token=$3",
+    [job.ownerId, job.id, job.token, reason, errorKind ?? null],
   );
 }
 
@@ -375,6 +422,10 @@ export async function checkpointCardMedia(
   progress: DeckProgress,
   card: StudyCard,
 ) {
+  const key = medium === "images" ? "image" : "audio";
+  const recoveryKey = medium === "images" ? "imageRecovery" : "audioRecovery";
+  const completed = card.mediaCheckpoint?.[key] ?? false;
+  const recovery = card.mediaCheckpoint?.[recoveryKey] ?? null;
   const fields =
     medium === "images"
       ? {
@@ -388,7 +439,13 @@ export async function checkpointCardMedia(
     `UPDATE vokai_deck d SET stage=$4, progress=$5::jsonb, lease_until=now()+interval '3 minutes',
      cards=jsonb_set(d.cards, ARRAY[item.ordinal::text],
        (CASE WHEN ($7::jsonb->'image')='null'::jsonb THEN item.card-'image' ELSE item.card END) || jsonb_strip_nulls($7::jsonb) ||
-       jsonb_build_object('mediaCheckpoint', coalesce(item.card->'mediaCheckpoint','{}'::jsonb) || jsonb_build_object($8::text,true)), false)
+       jsonb_build_object(
+         'mediaCheckpoint',
+         (CASE
+           WHEN $11::jsonb IS NULL THEN coalesce(item.card->'mediaCheckpoint','{}'::jsonb) - $10::text
+           ELSE coalesce(item.card->'mediaCheckpoint','{}'::jsonb) || jsonb_build_object($10::text, $11::jsonb)
+         END) || jsonb_build_object($8::text, $9::boolean)
+       ), false)
      FROM (
        SELECT (ordinality-1) AS ordinal, element AS card FROM vokai_deck x
        CROSS JOIN LATERAL jsonb_array_elements(x.cards) WITH ORDINALITY AS items(element,ordinality)
@@ -402,7 +459,10 @@ export async function checkpointCardMedia(
       JSON.stringify(progress),
       card.id,
       JSON.stringify(fields),
-      medium === "images" ? "image" : "audio",
+      key,
+      completed,
+      recoveryKey,
+      recovery ? JSON.stringify(recovery) : null,
     ],
   );
   if (!result.rowCount) throw new Error("Job lease expired");
@@ -412,9 +472,31 @@ export async function finishJob(
   job: Job,
   result:
     | { cards: StudyCard[]; sourceUrl: string | null; progress?: DeckProgress }
-    | { error: string; progress?: DeckProgress; cards?: StudyCard[] },
+    | {
+        error: string;
+        errorKind?: string;
+        progress?: DeckProgress;
+        cards?: StudyCard[];
+      },
 ) {
   const failure = "error" in result;
+  // Append jobs publish once, after each resource has reached a terminal state.
+  const retryTimes =
+    !failure && job.targetDeckId
+      ? result.cards.flatMap((card) =>
+          [
+            card.mediaCheckpoint?.audioRecovery,
+            card.mediaCheckpoint?.imageRecovery,
+          ].flatMap((entry) =>
+            entry?.nextRetryAt &&
+            ["partial", "retryable_failure", "pending"].includes(entry.state) &&
+            entry.attempts < (entry.maxAttempts ?? 3)
+              ? [Date.parse(entry.nextRetryAt)]
+              : [],
+          ),
+        )
+      : [];
+  const resumeAt = retryTimes.length ? new Date(Math.min(...retryTimes)) : null;
   await writeDeckCheckpoint(
     `WITH job AS (
        SELECT target_deck_id FROM vokai_deck
@@ -436,21 +518,24 @@ export async function finishJob(
      UPDATE vokai_deck
      SET stage=CASE WHEN $4='completed' AND job.target_deck_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM appended) THEN 'error' ELSE $4 END,
          error=CASE WHEN $4='completed' AND job.target_deck_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM appended) THEN 'El mazo de destino ya no está disponible.' ELSE $5 END,
+         error_kind=CASE WHEN $4='completed' AND job.target_deck_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM appended) THEN 'unavailable' ELSE $9 END,
          cards=coalesce($6::jsonb,cards),
          source_url=coalesce($7,source_url),
          progress=coalesce($8::jsonb,progress),
          lease_token=NULL,
-         lease_until=NULL
+         lease_until=$10::timestamptz
      FROM job WHERE owner_id=$1 AND id=$2 AND lease_token=$3`,
     [
       job.ownerId,
       job.id,
       job.token,
-      failure ? "error" : "completed",
+      failure ? "error" : resumeAt ? "saving" : "completed",
       failure ? result.error : null,
       result.cards ? JSON.stringify(result.cards) : null,
       failure ? null : result.sourceUrl,
       result.progress ? JSON.stringify(result.progress) : null,
+      failure ? (result.errorKind ?? null) : null,
+      resumeAt,
     ],
   );
 }

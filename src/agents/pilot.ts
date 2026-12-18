@@ -2,7 +2,14 @@ import {
   AgentFailure,
   type AgentFailureKind,
 } from "../domain/agent-runtime.ts";
-import type { LanguageModelProvider } from "../domain/providers.ts";
+import type {
+  LanguageModelProvider,
+  PromptDescriptor,
+} from "../domain/providers.ts";
+import {
+  assembleAuthoritativePrompt,
+  resolvePromptSpec,
+} from "../../prompts/registry.mjs";
 import type { ExecutionScope } from "../domain/agent-usage.ts";
 import { trackAgentExecution } from "../storage/agent-usage.ts";
 import { database } from "../storage/decks.ts";
@@ -82,39 +89,110 @@ export async function pilotCall<T>(
   signal?: AbortSignal,
 ): Promise<T> {
   if (!pilotEnabled()) throw new AgentFailure("session");
-  const response = await fetch(
-    new URL(path, process.env.VOKAI_AGENT_PILOT_URL),
-    {
+  const timeoutSignal = signal ? undefined : AbortSignal.timeout(20_000);
+  const requestSignal = signal ?? timeoutSignal!;
+  let response: Response;
+  try {
+    response = await fetch(new URL(path, process.env.VOKAI_AGENT_PILOT_URL), {
       method,
       headers: {
         Authorization: `Bearer ${process.env.VOKAI_AGENT_PILOT_TOKEN}`,
         "Content-Type": "application/json",
       },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: signal ?? AbortSignal.timeout(20_000),
+      signal: requestSignal,
       cache: "no-store",
       redirect: "error",
-    },
-  ).catch(() => {
-    throw new AgentFailure(signal?.aborted ? "timeout" : "unavailable");
-  });
-  const result = await response.json();
-  if (response.ok) return result as T;
+    });
+  } catch (error) {
+    if (
+      timeoutSignal?.aborted ||
+      (error instanceof Error && error.name === "TimeoutError") ||
+      (signal?.aborted &&
+        signal.reason instanceof Error &&
+        signal.reason.name === "TimeoutError")
+    ) {
+      throw new AgentFailure("timeout", error);
+    }
+    if (
+      signal?.aborted ||
+      (error instanceof Error && error.name === "AbortError")
+    ) {
+      throw new AgentFailure("cancelled", error);
+    }
+    const code =
+      (error as { cause?: { code?: string }; code?: string } | null)?.cause
+        ?.code ??
+      (error as { code?: string } | null)?.code ??
+      "";
+    const detail = `${error instanceof Error ? error.message : ""} ${code}`;
+    if (
+      error instanceof TypeError ||
+      /ECONNREFUSED|ECONNRESET|ENOTFOUND|EAI_AGAIN|UND_ERR|fetch failed/i.test(
+        detail,
+      )
+    ) {
+      throw new AgentFailure("network", error);
+    }
+    throw new AgentFailure("unavailable", error);
+  }
+
+  let rawText = "";
+  let parsed: Record<string, unknown> | undefined;
+  let parseError: unknown;
+  try {
+    rawText = await response.text();
+    const candidate = JSON.parse(rawText) as unknown;
+    if (candidate && typeof candidate === "object" && !Array.isArray(candidate))
+      parsed = candidate as Record<string, unknown>;
+    else parseError = new SyntaxError("Unexpected non-object JSON payload");
+  } catch (error) {
+    parseError = error;
+  }
+
+  if (!parsed) {
+    const statusCause =
+      parseError ?? new Error(`Non-JSON response (HTTP ${response.status})`);
+    if (response.status === 409) throw new PilotBusyError(statusCause);
+    if (response.status === 429) throw new AgentFailure("quota", statusCause);
+    if (response.status === 401 || response.status === 403)
+      throw new AgentFailure("session", statusCause);
+    if (response.status === 504) throw new AgentFailure("timeout", statusCause);
+    if (response.status === 503)
+      throw new AgentFailure("unavailable", statusCause);
+    throw new AgentFailure("bad_gateway", statusCause);
+  }
+
+  if (response.ok) return parsed as T;
   if (response.status === 409) throw new PilotBusyError();
-  const kind: AgentFailureKind = [
+  if (response.status === 429) throw new AgentFailure("quota");
+  if (response.status === 401 || response.status === 403)
+    throw new AgentFailure("session");
+  if (response.status === 504) throw new AgentFailure("timeout");
+  const serverKind = typeof parsed.error === "string" ? parsed.error : "";
+  const allowed: readonly AgentFailureKind[] = [
     "session",
     "quota",
+    "busy",
     "timeout",
     "invalid",
-  ].includes(result.error)
-    ? result.error
-    : "unavailable";
+    "unavailable",
+    "bad_gateway",
+  ];
+  const kind: AgentFailureKind = allowed.includes(
+    serverKind as AgentFailureKind,
+  )
+    ? (serverKind as AgentFailureKind)
+    : response.status === 502
+      ? "bad_gateway"
+      : "unavailable";
   throw new AgentFailure(kind);
 }
 
-export class PilotBusyError extends Error {
-  constructor() {
-    super("Antigravity está procesando otra solicitud.");
+export class PilotBusyError extends AgentFailure {
+  constructor(cause?: unknown) {
+    super("busy", cause);
+    this.name = "PilotBusyError";
   }
 }
 
@@ -192,13 +270,28 @@ export function isAuthorizedPilotProvider(provider: LanguageModelProvider) {
   return authorizedProviders.has(provider);
 }
 
+function isValidPromptTrace(
+  value: unknown,
+): value is PromptDescriptor & { assembledHash: string } {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.taskId === "string" &&
+    typeof candidate.version === "string" &&
+    typeof candidate.templateHash === "string" &&
+    /^[a-f0-9]{64}$/.test(candidate.templateHash) &&
+    typeof candidate.assembledHash === "string" &&
+    /^[a-f0-9]{64}$/.test(candidate.assembledHash)
+  );
+}
+
 function accountProvider(
   owner: string,
   preference: PilotAccount["reasoning_mode"],
   scope?: ExecutionScope,
 ): LanguageModelProvider {
   let model: string | undefined;
-  let attemptModel: string | undefined;
+  let lastPrompt: PromptDescriptor | undefined;
   const provider: LanguageModelProvider = {
     id: "antigravity",
     capabilities: ["structuredOutput", "textGeneration"],
@@ -206,20 +299,23 @@ function accountProvider(
     billingMode: "existing-plan",
     combinedLearning: true,
     modelName: () => model,
+    lastPromptTrace: () => lastPrompt,
     ...(scope && {
-      async trackAttempt(schema, retry) {
+      async trackAttempt(schema, retry, prompt) {
         try {
+          const taskId = prompt?.taskId ?? learningTask(schema);
           const finish = await trackAgentExecution(
             owner,
             "antigravity",
             "isolated-profile",
             scope,
-            learningTask(schema),
+            taskId,
             retry,
+            prompt,
           );
-          return async (outcome) => {
+          return async (outcome, effectivePrompt, effectiveModel) => {
             try {
-              await finish(outcome, attemptModel);
+              await finish(outcome, effectiveModel, effectivePrompt ?? prompt);
             } catch {
               console.warn("No se pudo cerrar el registro de ejecución.");
             }
@@ -230,17 +326,52 @@ function accountProvider(
         }
       },
     }),
-    async generate({ outputSchema, data }, signal) {
-      attemptModel = undefined;
+    async generate({ outputSchema, data, prompt, onTrace }, signal) {
+      const taskId = prompt?.taskId ?? learningTask(outputSchema);
+      let expectedPrompt: PromptDescriptor;
+      try {
+        expectedPrompt = prompt
+          ? resolvePromptSpec(taskId, { expectedVersion: prompt.version })
+          : resolvePromptSpec(taskId);
+      } catch (error) {
+        throw new AgentFailure("invalid", error);
+      }
+      if (prompt && prompt.templateHash !== expectedPrompt.templateHash) {
+        throw new AgentFailure(
+          "invalid",
+          new Error(`Prompt template hash mismatch for ${taskId}`),
+        );
+      }
+      const expectedAssembled = assembleAuthoritativePrompt({
+        taskId: expectedPrompt.taskId,
+        requestedVersion: expectedPrompt.version,
+        requestedTemplateHash: expectedPrompt.templateHash,
+        outputSchema: outputSchema as { properties?: Record<string, unknown> },
+        serializedInput: "",
+      });
+      if (!expectedAssembled.ok) {
+        throw new AgentFailure(
+          "invalid",
+          new Error(
+            `Prompt assembly mismatch for ${taskId}: ${expectedAssembled.reason}`,
+          ),
+        );
+      }
       const account = await getPilotAccount(owner);
       if (!account?.attached || !account.verified)
         throw new AgentFailure("session");
       try {
-        const response = await pilotCall<{ data: unknown; model?: string }>(
+        const response = await pilotCall<{
+          data: unknown;
+          model?: string;
+          prompt?: unknown;
+        }>(
           "/learn",
           "POST",
           {
-            kind: learningTask(outputSchema),
+            kind: taskId,
+            promptVersion: expectedPrompt.version,
+            templateHash: expectedPrompt.templateHash,
             data,
             outputSchema,
             preference,
@@ -251,8 +382,35 @@ function accountProvider(
           },
           signal,
         );
-        if (typeof response.model === "string")
-          model = attemptModel = response.model.slice(0, 120);
+        const callModel =
+          typeof response.model === "string"
+            ? response.model.slice(0, 120)
+            : undefined;
+        if (callModel) {
+          model = callModel;
+          onTrace?.({ model: callModel });
+        }
+        if (
+          !isValidPromptTrace(response.prompt) ||
+          response.prompt.taskId !== expectedPrompt.taskId ||
+          response.prompt.version !== expectedPrompt.version ||
+          response.prompt.templateHash !== expectedPrompt.templateHash ||
+          response.prompt.assembledHash !==
+            expectedAssembled.trace.assembledHash
+        ) {
+          throw new AgentFailure(
+            "invalid",
+            new Error(`Prompt execution trace mismatch for ${taskId}`),
+          );
+        }
+        const callPrompt: PromptDescriptor = {
+          taskId: response.prompt.taskId,
+          version: response.prompt.version,
+          templateHash: response.prompt.templateHash,
+          assembledHash: response.prompt.assembledHash,
+        };
+        lastPrompt = callPrompt;
+        onTrace?.({ model: callModel, prompt: callPrompt });
         return response.data;
       } catch (error) {
         if (error instanceof AgentFailure && error.kind === "session") {

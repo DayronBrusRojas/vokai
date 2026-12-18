@@ -67,6 +67,12 @@ export const candidateSchema = z.object({
   lemma: z.string().min(1).max(70),
   form: z.string().min(1).max(70),
   sentenceId: z.string().min(1).max(15),
+  /** Sentence-local UTF-16 start offset (inclusive). */
+  startOffset: z.number().int().nonnegative().optional(),
+  /** Sentence-local UTF-16 end offset (exclusive). */
+  endOffset: z.number().int().nonnegative().optional(),
+  /** Optional 0-based occurrence index inside the sentence. */
+  occurrenceIndex: z.number().int().nonnegative().optional(),
   senseHint: z.string().trim().min(1).max(100).optional(),
   cefr: z.enum(["A1", "A2", "B1", "B2", "C1", "C2"]).optional(),
   category: z
@@ -84,6 +90,10 @@ export const candidateSchema = z.object({
 });
 export type DocumentCandidate = z.infer<typeof candidateSchema> & {
   selectionId?: string;
+  /** Absolute UTF-16 start offset (inclusive) in the normalized passage text. */
+  documentStart?: number;
+  /** Absolute UTF-16 end offset (exclusive) in the normalized passage text. */
+  documentEnd?: number;
 };
 
 export const sourceCharacterLimit = 60_000;
@@ -117,6 +127,7 @@ export interface AnalyzedDocument {
   excludedBlocks?: number;
   paragraphEvidence?: { blockId: string; start: number; end: number }[];
   warnings: string[];
+  errorKind?: import("./agent-runtime.ts").AgentFailureKind;
   text: string;
   stats: ReturnType<typeof passageStats>;
   blocks: { id: string; kind: BlockKind }[];
@@ -139,5 +150,16 @@ export type AnalysisView = {
 };
 
 export function candidateKey(item: DocumentCandidate) {
-  return item.selectionId ?? `${item.sentenceId}:${item.lemma}`;
+  if (item.selectionId) return item.selectionId;
+  if (
+    typeof item.startOffset === "number" &&
+    typeof item.endOffset === "number"
+  ) {
+    return `${item.sentenceId}:${item.lemma}@${item.startOffset}-${item.endOffset}`;
+  }
+  return `${item.sentenceId}:${item.lemma}`;
+}
+
+export function isLegacyCandidateKey(key: string) {
+  return !/@\d+-\d+$/.test(key);
 }
