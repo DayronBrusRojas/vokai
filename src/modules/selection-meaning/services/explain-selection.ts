@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { pilotLanguageModel } from "../../../agents/pilot.ts";
-import { runStructured } from "../../../agents/runtime.ts";
+import { runStructured } from "../../../workflow/generate.ts";
 import { AgentFailure } from "../../../domain/agent-runtime.ts";
 import { translateEnglishToSpanish } from "../../../providers/local-translator.ts";
 import { cachedTranslation } from "../../../workflow/contextual-lookup.ts";
@@ -12,9 +12,10 @@ import {
 
 export type SelectionEngine = "auto" | "agent" | "local";
 
+// `fragmentMeaning` selects the readerFragment task in the agent service.
 const agentSchema = z.object({
-  meaning: z.string().trim().min(1).max(160),
-  translation: z.string().trim().min(1).max(1200),
+  fragmentMeaning: z.string().trim().min(1).max(160),
+  sentenceTranslation: z.string().trim().min(1).max(1200),
   highlight: z.string().trim().min(1).max(300),
 });
 
@@ -32,7 +33,7 @@ async function withAgent(
 ): Promise<SelectionMeaning> {
   const provider = await pilotLanguageModel(
     owner,
-    { readingId: reading, operation: "reader_sentence" },
+    { readingId: reading, operation: "reader_fragment" },
     "fast",
   );
   const result = await runStructured(
@@ -41,17 +42,19 @@ async function withAgent(
     INSTRUCTIONS,
     { sentence, selection },
     signal,
+    z.toJSONSchema(agentSchema),
   );
-  const at = result.translation.indexOf(result.highlight);
+  const translated = result.sentenceTranslation;
+  const at = translated.indexOf(result.highlight);
   return {
     text: selection,
-    translation: result.meaning,
+    translation: result.fragmentMeaning,
     sentence,
-    sentenceTranslation: result.translation,
+    sentenceTranslation: translated,
     highlight:
       at >= 0
         ? [at, at + result.highlight.length]
-        : locateFragment(result.translation, result.meaning),
+        : locateFragment(translated, result.fragmentMeaning),
     engine: "agent",
   };
 }

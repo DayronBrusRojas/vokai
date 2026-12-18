@@ -50,6 +50,7 @@ const documents = Object.fromEntries(
     "validation",
     "visual",
     "translation",
+    "literary",
   ].map((name) => [
     name,
     readFileSync(`/pilot/prompts/${name}/v2.md`, "utf8").trim(),
@@ -57,6 +58,8 @@ const documents = Object.fromEntries(
 );
 const taskPolicies = {
   readerSentences: { schemaKey: "sentences", prompts: [] },
+  readerChapter: { schemaKey: "paragraphs", prompts: ["literary"] },
+  readerFragment: { schemaKey: "fragmentMeaning", prompts: [] },
   readerLookup: { schemaKey: "lookup", prompts: [] },
   combined: { schemaKey: "entries", prompts: [] },
   example: { schemaKey: "englishExample", prompts: ["examples"] },
@@ -248,7 +251,7 @@ const server = createServer(async (req, res) => {
     const body = isCheck ? undefined : await readJson(req);
     const speculative =
       body?.speculative === true &&
-      ["readerSentences", "combined"].includes(body.kind);
+      ["readerSentences", "readerChapter", "combined"].includes(body.kind);
     if (task && backgroundTurn && !speculative) {
       task.abort();
       await backgroundTurn;
@@ -288,6 +291,11 @@ const server = createServer(async (req, res) => {
           ...(body.kind === "readerSentences"
             ? [
                 "Translate each numbered English sentence into natural Spanish, preserving its meaning, names, register and dialogue. Return the given numbers, only Spanish translations and, only if requested, up to five short contextual vocabulary alignments per sentence. An alignment uses the exact English form as it occurs, its canonical English lemma, part of speech and short contextual Spanish meaning. Include useful idioms and inflected forms. Skip ambiguous alignments and repeated forms within a sentence unless aligned unambiguously. Never rewrite the English source.",
+              ]
+            : []),
+          ...(body.kind === "readerFragment"
+            ? [
+                "The selection is part of the sentence. Return fragmentMeaning: the natural Spanish meaning of the selection exactly as used in this sentence (phrasal verbs and idioms keep their combined sense, adjectives agree with their referent). Return sentenceTranslation: a natural Spanish translation of the whole sentence, with Spanish dialogue dashes for spoken lines. Return highlight: the exact substring of sentenceTranslation that renders the selection.",
               ]
             : []),
           ...(body.kind === "readerLookup"

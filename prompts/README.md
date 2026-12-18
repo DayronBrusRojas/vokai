@@ -10,6 +10,7 @@ Vokai maintains versioned structured prompts (`v1` legacy, `v2` Phase 3 producti
 - [Translation v2](translation/v2.md)
 - [Visual direction v2](visual/v2.md)
 - [Validation v2](validation/v2.md)
+- [Literary translation v2](literary/v2.md) — reader chapter translation
 
 ## Legacy Phase 1/2 specs (`v1`)
 
