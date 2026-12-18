@@ -1,0 +1,33 @@
+# Engineering Evidence
+
+This directory documents verifiable engineering improvements to Vokai's reading-to-flashcard pipeline, starting from baseline commit `3ee1ccc`.
+
+Every report separates **verified behavior**, **synthetic offline validation**, and **pending live experiments** so developers, reviewers, and researchers can reproduce claims without guessing.
+
+Start with the [offline walkthrough, native database check and evidence matrix](release-replay.md).
+
+## Index
+
+| Report | Scope | Status |
+| --- | --- | --- |
+| [Prompt Traceability (H04)](prompt-traceability.md) | Authoritative prompt registry, SHA-256 template/assembled hashes, per-attempt concurrency isolation, and offline server testing | Implemented & regression-tested |
+| [Atomic Candidate Association (H01)](atomic-candidate-association.md) | Atomic pairing of meanings and translations, duplicate/unknown ID rejection, and cache-vs-fresh isolation | Implemented & regression-tested |
+| [Contextual Occurrence Identity (H02)](contextual-occurrence-identity.md) | Sentence-local vs document-absolute UTF-16 coordinates, Unicode/emoji/apostrophe handling, sibling-masked heteronym disambiguation, and pedagogical deduplication | Implemented & regression-tested |
+| [Semantic Evaluation (Vokai Evals)](semantic-evaluation.md) | Offline-first TypeScript eval framework, 40-case `pilot-v1` corpus (20 dev / 20 holdout), rubric `v1`, formal metrics, and synthetic fixture results | Implemented (synthetic fixtures verified) |
+| [Partial Media Recovery (H05)](partial-media-recovery.md) | Honest 7-state recovery metadata inside `mediaCheckpoint`, clip-only audio resume, bounded backoff, optional/no-match image distinction, and PGlite lease/edit safety | Implemented & regression-tested (PGlite) |
+| [Native worker coordination](../../scripts/test-postgres.ts) | Competing claims with a locked row, lease expiry, stale-worker rejection, checkpoint recovery and delayed append publication | Isolated PostgreSQL 17.9 |
+| [Offline passage-to-review replay](release-replay.md) | Reference provider, grounded card, dictionary lookup and persisted review event | Scripted CLI with PGlite |
+| [Typed Error Propagation and Retry Policies (H06)](error-propagation-and-retries.md) | 11-category taxonomy, cause-preserving errors, HTML 502 vs invalid JSON, timeout vs cancel, provider vs Vokai session boundary, `db/025_error_kind.sql`, and API status mapping | Implemented & regression-tested (PGlite) |
+| [Experimental Pilot & Next Steps](experimental-pilot.md) | Budget-capped live capture runner (`12/52` cap, real `combinedOutputSchema`, persistent ledger), `vocabulary@v2` vs `v3` draft design, repair strategy analysis (A/B/C), and current live-pilot blocker | Harness ready; live run blocked (`0/12` consumed) |
+
+## Open Items Tracked Outside These Reports
+
+The following baseline finding reproduced in [`tests/repro/baseline-h01-h06.test.ts`](../../tests/repro/baseline-h01-h06.test.ts) remains intentionally unfixed pending live pilot evidence:
+
+- **H03:** Semantically wrong translations passing structural checks (addressed first via Vokai Evals before adding any secondary LLM verifier).
+
+Live Antigravity ablation experiments remain pending (`0/12` live pilot requests consumed).
+
+## Related Existing Docs
+
+- [Architecture](../ARCHITECTURE.md) · [Workflow](../WORKFLOW.md) · [Decisions](../DECISIONS.md) · [Execution Telemetry](../AGENT_USAGE.md)

@@ -1,0 +1,107 @@
+{
+  "manifestVersion": "v1",
+  "id": "ablation-pilot-v1",
+  "status": "draft_not_executed",
+  "datasetVersion": "pilot-v1",
+  "rubricVersion": "v1",
+  "provisionalMaxRequests": 52,
+  "additionalSpendUsd": 0,
+  "notes": [
+    "Do NOT execute against Antigravity until explicitly approved by the founder.",
+    "Preserve current vocabulary@v2 prompt as baseline; never replace it silently.",
+    "Pilot sample sizes (20 dev / 20 holdout) are exploratory and insufficient to claim statistical superiority."
+  ],
+  "studies": {
+    "studyA_controlled_candidates": {
+      "objective": "Isolate linguistic generation and validation quality using identical fixed candidates (zero mining variance).",
+      "controlledVariables": [
+        "Same exact candidate sentences, lemmas, and UTF-16 offsets",
+        "Same model preference (fast) and single isolated pilot account",
+        "Same prompt registry version/templateHash recorded per attempt",
+        "Offline validator replay reuses raw A2 outputs without extra requests"
+      ],
+      "batchSize": 4,
+      "variants": [
+        {
+          "id": "A1_direct",
+          "description": "Direct minimal prompt without rigid JSON schema enforcement.",
+          "devRequests": 5,
+          "devRetryBuffer": 1,
+          "holdoutRequests": 0,
+          "totalBudget": 6
+        },
+        {
+          "id": "A2_structured",
+          "description": "Structured combinedSchema output without extra deterministic validators.",
+          "devRequests": 5,
+          "devRetryBuffer": 1,
+          "holdoutRequests": 5,
+          "holdoutRetryBuffer": 1,
+          "totalBudget": 12
+        },
+        {
+          "id": "A3_structured_plus_validators",
+          "description": "Deterministic validators replayed offline over raw A2 responses (H01 + citation/offset + phrasal particle + non-echo checks).",
+          "devRequests": 0,
+          "holdoutRequests": 0,
+          "totalBudget": 0
+        },
+        {
+          "id": "A4_current_full_pipeline",
+          "description": "Current Vokai pipeline with atomic association (H01), bounded repair, and CMUdict offset-scoped phonetics (H02).",
+          "devRequests": 5,
+          "devRepairBuffer": 3,
+          "holdoutRequests": 5,
+          "holdoutRepairBuffer": 1,
+          "totalBudget": 14
+        }
+      ],
+      "subtotalRequests": 32,
+      "tradeoff": "A1 is omitted on holdout to fit the 52-request cap; only structured/validated finalists (A2/A3/A4) run on holdout."
+    },
+    "studyB_free_vocabulary_product": {
+      "objective": "Evaluate end-to-end product quality with free vocabulary selection, including baseline vocabulary@v2 vs future vocabulary@v3 asking explicitly for occurrenceIndex/startOffset.",
+      "passages": 4,
+      "maxCardsPerPassage": 8,
+      "requestsPerPassage": 3,
+      "variants": [
+        {
+          "id": "B1_baseline_vocabulary_v2",
+          "description": "Current authoritative vocabulary@v2 prompt (1 mining + 2 combined batches per passage) across 4 passages.",
+          "requests": 12,
+          "repairRetryBuffer": 2,
+          "totalBudget": 14
+        },
+        {
+          "id": "B2_candidate_vocabulary_v3_offsets",
+          "description": "Future experimental vocabulary@v3 requesting explicit occurrenceIndex/startOffset on 2 passages containing repeated heteronyms/homographs.",
+          "requests": 6,
+          "repairRetryBuffer": 0,
+          "totalBudget": 6
+        }
+      ],
+      "subtotalRequests": 20,
+      "tradeoff": "B2 tests only 2 repeated-occurrence passages (no retry buffer) to remain inside 52 requests; sufficient to verify offset-emission feasibility, not recall across general prose."
+    }
+  },
+  "totalBudgetRequests": 52,
+  "metrics": [
+    "deterministic.structuralValidity",
+    "deterministic.citationIntegrity",
+    "deterministic.offsetAccuracy",
+    "deterministic.candidateIdentityIntegrity",
+    "deterministic.rejectionRate",
+    "deterministic.phrasalParticleRetention",
+    "linguistic.contextualSenseMatchTriage",
+    "linguistic.knownBadTranslationRate",
+    "linguistic.translationFidelityRubric",
+    "linguistic.exampleCoherenceRubric",
+    "linguistic.naturalnessRubric",
+    "linguistic.contextualPronunciationAccuracy",
+    "linguistic.ambiguityHandlingRate",
+    "operational.usefulCardsPerRequest",
+    "operational.repairStructuralSuccessRate",
+    "operational.meanLatencyMs",
+    "operational.verifiedTotalTokens"
+  ]
+}

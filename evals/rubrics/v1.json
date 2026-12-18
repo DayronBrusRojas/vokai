@@ -1,0 +1,51 @@
+{
+  "version": "v1",
+  "scale": "0 = incorrect or misleading, 1 = partially accurate or awkward, 2 = accurate and natural",
+  "dimensions": {
+    "contextualSense": {
+      "label": "Contextual sense accuracy",
+      "evaluationKind": "rubric",
+      "criteria": {
+        "0": "Wrong sense for the sentence (e.g. physical running for managing a bakery, battery charging for legal fraud).",
+        "1": "Broadly related sense but misses a key contextual nuance, particle meaning, or register.",
+        "2": "Exact sense used in this specific occurrence and context."
+      }
+    },
+    "translationFidelity": {
+      "label": "Translation fidelity (EN -> ES)",
+      "evaluationKind": "rubric",
+      "criteria": {
+        "0": "Untranslated English, hallucinated objects, inverted meaning, or wrong sense.",
+        "1": "Understandable meaning with minor omissions, awkward literalism, or agreement error.",
+        "2": "Faithful, accurate Spanish preserving meaning, agreement, and dialogue marks. Valid synonyms (e.g. administra/gestiona/dirige) all earn 2."
+      }
+    },
+    "exampleCoherence": {
+      "label": "Gloss-to-example coherence",
+      "evaluationKind": "rubric",
+      "criteria": {
+        "0": "Example illustrates a different sense, copies the source sentence, or drops a required phrasal-verb particle.",
+        "1": "Example uses the right sense but sounds unnatural, too vague, or depends on outside lore.",
+        "2": "Fresh, crisp example clearly illustrating the exact contextual sense."
+      }
+    },
+    "naturalness": {
+      "label": "Spanish naturalness",
+      "evaluationKind": "rubric",
+      "criteria": {
+        "0": "Calque or ungrammatical phrasing unreadable to a native Spanish learner.",
+        "1": "Grammatical but stiff or noticeably translated word-for-word.",
+        "2": "Idiomatic Spanish matching learner-facing tone and genre register."
+      }
+    },
+    "ambiguityHandling": {
+      "label": "Ambiguity handling",
+      "evaluationKind": "rubric",
+      "criteria": {
+        "0": "Asserts a single dubious reading or pronunciation with high confidence when evidence is insufficient.",
+        "1": "Picks a plausible sense without noting alternative readings.",
+        "2": "Explicitly signals insufficient context or keeps pronunciation marked ambiguous when evidence ties."
+      }
+    }
+  }
+}

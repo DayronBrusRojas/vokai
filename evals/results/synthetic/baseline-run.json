@@ -1,0 +1,2096 @@
+{
+  "trace": {
+    "experimentId": "synthetic-offline-baseline-v1",
+    "sourceKind": "synthetic_offline_fixture",
+    "datasetVersion": "pilot-v1",
+    "datasetHash": "f0b58ad319a84b0cf1a5340d43297b5eef38d867b1aa8a493c92409f89101d75",
+    "rubricVersion": "v1",
+    "gitCommit": "3ee1ccc2d6909e0049a2502764353b8e3c23c6a2",
+    "gitDirty": true,
+    "provider": "synthetic-offline-fixture",
+    "effectiveModel": null,
+    "promptId": "combined",
+    "promptVersion": "v2",
+    "templateHash": "4b34e833e6aae8cf30b1ac48ceaed54b4a4f270e6fb25a6c66b115844f76fc92",
+    "assembledHash": "23838f4d10559b9480e49bf2aee5237601f91d5d9f9c36ff664df14b85be1e78",
+    "config": {
+      "inputFile": "synthetic-baseline-responses.jsonl",
+      "note": "Controlled synthetic fixture demonstrating all 10 evaluation failure/success modes."
+    },
+    "timestamp": "2026-12-18T22:07:35.827Z",
+    "caseCount": 40
+  },
+  "disclaimer": "SYNTHETIC OFFLINE FIXTURE: validates evaluator metrics and rejection logic only; does NOT measure real Antigravity or model accuracy.",
+  "summary": {
+    "deterministic": {
+      "structuralValidity": {
+        "value": 0.925,
+        "numerator": 37,
+        "denominator": 40,
+        "missing": 1,
+        "evaluationKind": "deterministic",
+        "note": "Structurally valid responses over all requested cases (unpublished count in denominator)."
+      },
+      "citationIntegrity": {
+        "value": 0.9744,
+        "numerator": 38,
+        "denominator": 39,
+        "missing": 1,
+        "evaluationKind": "deterministic",
+        "note": "Exact source-excerpt matches over cases providing citedEvidence."
+      },
+      "offsetAccuracy": {
+        "value": 0.9744,
+        "numerator": 38,
+        "denominator": 39,
+        "missing": 1,
+        "evaluationKind": "deterministic",
+        "note": "Exact UTF-16 target offsets over cases providing targetOffset."
+      },
+      "candidateIdentityIntegrity": {
+        "value": 0.5,
+        "numerator": 1,
+        "denominator": 2,
+        "missing": 38,
+        "evaluationKind": "deterministic",
+        "note": "Unique authorized candidate associations over batched raw responses."
+      },
+      "duplicateRate": {
+        "value": 0.025,
+        "numerator": 1,
+        "denominator": 40,
+        "missing": 0,
+        "evaluationKind": "deterministic",
+        "note": "Cases impacted by duplicate candidate IDs over all evaluated cases."
+      },
+      "rejectionRate": {
+        "value": 0.1,
+        "numerator": 4,
+        "denominator": 40,
+        "missing": 0,
+        "evaluationKind": "deterministic",
+        "note": "Unpublished or rejected candidates over all requested cases."
+      },
+      "phrasalParticleRetention": {
+        "value": 0.8333,
+        "numerator": 5,
+        "denominator": 6,
+        "missing": 34,
+        "evaluationKind": "deterministic",
+        "note": "Phrasal-verb examples preserving required particle(s)."
+      }
+    },
+    "linguistic": {
+      "contextualSenseMatchTriage": {
+        "value": 0.925,
+        "numerator": 37,
+        "denominator": 40,
+        "missing": 2,
+        "evaluationKind": "heuristic_triage",
+        "note": "Synonym/stem list match only; NOT proof of semantic fidelity without human review."
+      },
+      "knownBadTranslationRate": {
+        "value": 0.025,
+        "numerator": 1,
+        "denominator": 40,
+        "missing": 2,
+        "evaluationKind": "heuristic_triage",
+        "note": "Known incorrect senses or untranslated echoes detected deterministically."
+      },
+      "translationFidelityRubric": {
+        "value": 1,
+        "numerator": 3,
+        "denominator": 3,
+        "missing": 37,
+        "evaluationKind": "rubric",
+        "note": "Mean rubric score (0-2) across rated cases only; null when unrated."
+      },
+      "exampleCoherenceRubric": {
+        "value": 0.6667,
+        "numerator": 2,
+        "denominator": 3,
+        "missing": 37,
+        "evaluationKind": "rubric",
+        "note": "Mean rubric score (0-2) for gloss-to-example coherence; null when unrated."
+      },
+      "naturalnessRubric": {
+        "value": 1.3333,
+        "numerator": 4,
+        "denominator": 3,
+        "missing": 37,
+        "evaluationKind": "rubric",
+        "note": "Mean rubric score (0-2) for Spanish naturalness; null when unrated."
+      },
+      "contextualPronunciationAccuracy": {
+        "value": 0.8333,
+        "numerator": 5,
+        "denominator": 6,
+        "missing": 0,
+        "evaluationKind": "deterministic",
+        "note": "Exact CMUdict entryKey/IPA match across cases with expectedPronunciation."
+      },
+      "ambiguityHandlingRate": {
+        "value": 0.3333,
+        "numerator": 1,
+        "denominator": 3,
+        "missing": 0,
+        "evaluationKind": "heuristic_triage",
+        "note": "Ambiguous cases explicitly flagged cautious instead of overconfident."
+      }
+    },
+    "operational": {
+      "requestsPerJob": {
+        "value": 39,
+        "numerator": 39,
+        "denominator": 1,
+        "missing": 1,
+        "evaluationKind": "operational",
+        "note": "Total reported provider requests across the evaluated run."
+      },
+      "usefulCardsPerRequest": {
+        "value": 0.8718,
+        "numerator": 34,
+        "denominator": 39,
+        "missing": 1,
+        "evaluationKind": "operational",
+        "note": "Published non-rejected cards passing automated triage per provider request."
+      },
+      "repairStructuralSuccessRate": {
+        "value": 0,
+        "numerator": 0,
+        "denominator": 1,
+        "missing": 1,
+        "evaluationKind": "operational",
+        "note": "Repairs passing structural checks over repairs attempted."
+      },
+      "repairSemanticSuccessRate": {
+        "value": null,
+        "numerator": 0,
+        "denominator": 0,
+        "missing": 40,
+        "evaluationKind": "operational",
+        "note": "Semantically verified successful repairs; null when semantic repair review is absent."
+      },
+      "meanLatencyMs": {
+        "value": 1230.7692,
+        "numerator": 48000,
+        "denominator": 39,
+        "missing": 1,
+        "evaluationKind": "operational",
+        "note": "Mean latency (ms) over cases with measured duration."
+      },
+      "verifiedTotalTokens": {
+        "value": null,
+        "numerator": 0,
+        "denominator": 0,
+        "missing": 40,
+        "evaluationKind": "operational",
+        "note": "Provider-reported total tokens only; stays null when tokenSource is unavailable (e.g. ACP)."
+      }
+    },
+    "rejectionReasons": {
+      "known_bad_translation": 1,
+      "missing_phrasal_particle": 1,
+      "citation_mismatch": 1,
+      "offset_mismatch": 1,
+      "duplicate_candidate_id": 1,
+      "schema_invalid": 2,
+      "unhandled_ambiguity": 2,
+      "missing_response": 1,
+      "wrong_pronunciation": 1
+    },
+    "byReviewStatus": {
+      "ai_proposed": 31,
+      "source_verified": 6,
+      "pending_review": 3
+    },
+    "bySplit": {
+      "dev": 20,
+      "holdout": 20
+    },
+    "unpublishedCandidates": 4,
+    "requiresHumanJudgmentCount": 40
+  },
+  "cases": [
+    {
+      "caseId": "dev-poly-01",
+      "split": "dev",
+      "category": "polysemy",
+      "reviewStatus": "ai_proposed",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "manage",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": 2,
+          "rubricSource": "synthetic_fixture"
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": 2,
+          "rubricSource": "synthetic_fixture"
+        },
+        "naturalness": {
+          "rubricScore": 2,
+          "rubricSource": "synthetic_fixture"
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "dev-poly-02",
+      "split": "dev",
+      "category": "polysemy",
+      "reviewStatus": "ai_proposed",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": ["known_bad_translation"]
+      },
+      "linguistic": {
+        "senseMatch": "known_bad",
+        "matchedSenseId": null,
+        "translationFidelity": {
+          "autoFlag": "known_bad",
+          "rubricScore": 0,
+          "rubricSource": "synthetic_fixture"
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": 0,
+          "rubricSource": "synthetic_fixture"
+        },
+        "naturalness": {
+          "rubricScore": 1,
+          "rubricSource": "synthetic_fixture"
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "dev-poly-03",
+      "split": "dev",
+      "category": "polysemy",
+      "reviewStatus": "ai_proposed",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "unsheathe",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "dev-phr-01",
+      "split": "dev",
+      "category": "phrasal_verb",
+      "reviewStatus": "ai_proposed",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": false,
+        "rejectionReasons": ["missing_phrasal_particle"]
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "emotional_collapse",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": 1,
+          "rubricSource": "synthetic_fixture"
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": false,
+          "rubricScore": 0,
+          "rubricSource": "synthetic_fixture"
+        },
+        "naturalness": {
+          "rubricScore": 1,
+          "rubricSource": "synthetic_fixture"
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "dev-phr-02",
+      "split": "dev",
+      "category": "phrasal_verb",
+      "reviewStatus": "ai_proposed",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": true,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "quit",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": true,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "dev-phr-03",
+      "split": "dev",
+      "category": "phrasal_verb",
+      "reviewStatus": "ai_proposed",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": true,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "postpone",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": true,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "dev-idm-01",
+      "split": "dev",
+      "category": "idiom",
+      "reviewStatus": "ai_proposed",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "brief_sight",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "dev-idm-02",
+      "split": "dev",
+      "category": "idiom",
+      "reviewStatus": "ai_proposed",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "stop_working",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "dev-hom-01",
+      "split": "dev",
+      "category": "homograph",
+      "reviewStatus": "ai_proposed",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "animal",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "dev-hom-02",
+      "split": "dev",
+      "category": "homograph",
+      "reviewStatus": "ai_proposed",
+      "published": false,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": false,
+        "offsetAccuracy": false,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": ["citation_mismatch", "offset_mismatch"]
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "tree_bark",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "dev-het-01",
+      "split": "dev",
+      "category": "heteronym",
+      "reviewStatus": "source_verified",
+      "published": false,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": false,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": false,
+        "duplicateDetected": true,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": ["duplicate_candidate_id", "schema_invalid"]
+      },
+      "linguistic": {
+        "senseMatch": "missing",
+        "matchedSenseId": null,
+        "translationFidelity": {
+          "autoFlag": "missing",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "correct",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "dev-het-02",
+      "split": "dev",
+      "category": "heteronym",
+      "reviewStatus": "source_verified",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": true,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "wind_verb",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "correct",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "dev-het-03",
+      "split": "dev",
+      "category": "heteronym",
+      "reviewStatus": "source_verified",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "lead_metal",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "correct",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "dev-ctx-01",
+      "split": "dev",
+      "category": "contextual_vocabulary",
+      "reviewStatus": "ai_proposed",
+      "published": false,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": false,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": ["schema_invalid"]
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "depend_on",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 1,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 2400,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "dev-ctx-02",
+      "split": "dev",
+      "category": "contextual_vocabulary",
+      "reviewStatus": "ai_proposed",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "starting_point",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "dev-nar-01",
+      "split": "dev",
+      "category": "narrative",
+      "reviewStatus": "ai_proposed",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "low_voice",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "dev-nar-02",
+      "split": "dev",
+      "category": "narrative",
+      "reviewStatus": "ai_proposed",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "stay_slowly",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "dev-amb-01",
+      "split": "dev",
+      "category": "ambiguous",
+      "reviewStatus": "pending_review",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": ["unhandled_ambiguity"]
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "written_message",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": "synthetic_fixture"
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": "synthetic_fixture"
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": "synthetic_fixture"
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "overconfident",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "dev-amb-02",
+      "split": "dev",
+      "category": "ambiguous",
+      "reviewStatus": "pending_review",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "archery_bow",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": "synthetic_fixture"
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": "synthetic_fixture"
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": "synthetic_fixture"
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "appropriate",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "dev-ctrl-01",
+      "split": "dev",
+      "category": "control",
+      "reviewStatus": "ai_proposed",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "lamp",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "hold-poly-01",
+      "split": "holdout",
+      "category": "polysemy",
+      "reviewStatus": "ai_proposed",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "climb",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "hold-poly-02",
+      "split": "holdout",
+      "category": "polysemy",
+      "reviewStatus": "ai_proposed",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "hold_feeling",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "hold-poly-03",
+      "split": "holdout",
+      "category": "polysemy",
+      "reviewStatus": "ai_proposed",
+      "published": false,
+      "deterministic": {
+        "hasResponse": false,
+        "structurallyValid": false,
+        "citationIntegrity": null,
+        "offsetAccuracy": null,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": ["missing_response"]
+      },
+      "linguistic": {
+        "senseMatch": "missing",
+        "matchedSenseId": null,
+        "translationFidelity": {
+          "autoFlag": "missing",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": null,
+        "repairsAttempted": null,
+        "repairsStructurallyAccepted": null,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": null,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "hold-phr-01",
+      "split": "holdout",
+      "category": "phrasal_verb",
+      "reviewStatus": "ai_proposed",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": true,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "reject",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": true,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "hold-phr-02",
+      "split": "holdout",
+      "category": "phrasal_verb",
+      "reviewStatus": "ai_proposed",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": true,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "cancel",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": true,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "hold-phr-03",
+      "split": "holdout",
+      "category": "phrasal_verb",
+      "reviewStatus": "ai_proposed",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": true,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "meet_by_chance",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": true,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "hold-idm-01",
+      "split": "holdout",
+      "category": "idiom",
+      "reviewStatus": "ai_proposed",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "reveal_secret",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "hold-idm-02",
+      "split": "holdout",
+      "category": "idiom",
+      "reviewStatus": "ai_proposed",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "slightly_unwell",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "hold-hom-01",
+      "split": "holdout",
+      "category": "homograph",
+      "reviewStatus": "ai_proposed",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "financial_bank",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "hold-hom-02",
+      "split": "holdout",
+      "category": "homograph",
+      "reviewStatus": "ai_proposed",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "fire_stick",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "hold-het-01",
+      "split": "holdout",
+      "category": "heteronym",
+      "reviewStatus": "source_verified",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": ["wrong_pronunciation"]
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "tear_rip",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "wrong",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "hold-het-02",
+      "split": "holdout",
+      "category": "heteronym",
+      "reviewStatus": "source_verified",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "close_shut",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "correct",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "hold-het-03",
+      "split": "holdout",
+      "category": "heteronym",
+      "reviewStatus": "source_verified",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "read_past",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "correct",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "hold-ctx-01",
+      "split": "holdout",
+      "category": "contextual_vocabulary",
+      "reviewStatus": "ai_proposed",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "restrain_bind",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "hold-ctx-02",
+      "split": "holdout",
+      "category": "contextual_vocabulary",
+      "reviewStatus": "ai_proposed",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "softened_sound",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "hold-nar-01",
+      "split": "holdout",
+      "category": "narrative",
+      "reviewStatus": "ai_proposed",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "flinch_back",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "hold-nar-02",
+      "split": "holdout",
+      "category": "narrative",
+      "reviewStatus": "ai_proposed",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "calm_firm",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "hold-amb-01",
+      "split": "holdout",
+      "category": "ambiguous",
+      "reviewStatus": "pending_review",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": ["unhandled_ambiguity"]
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "botanical",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "overconfident",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "hold-ctrl-01",
+      "split": "holdout",
+      "category": "control",
+      "reviewStatus": "ai_proposed",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "ship_anchor",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    },
+    {
+      "caseId": "hold-ctrl-02",
+      "split": "holdout",
+      "category": "control",
+      "reviewStatus": "ai_proposed",
+      "published": true,
+      "deterministic": {
+        "hasResponse": true,
+        "structurallyValid": true,
+        "citationIntegrity": true,
+        "offsetAccuracy": true,
+        "candidateIdentityValid": null,
+        "duplicateDetected": false,
+        "phrasalParticleIntact": null,
+        "rejectionReasons": []
+      },
+      "linguistic": {
+        "senseMatch": "acceptable",
+        "matchedSenseId": "nav_compass",
+        "translationFidelity": {
+          "autoFlag": "pass_candidate",
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "exampleCoherence": {
+          "autoParticleOrRootOk": null,
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "naturalness": {
+          "rubricScore": null,
+          "rubricSource": null
+        },
+        "contextualPronunciation": "not_applicable",
+        "ambiguityHandling": "not_applicable",
+        "requiresHumanJudgment": true
+      },
+      "operational": {
+        "requests": 1,
+        "repairsAttempted": 0,
+        "repairsStructurallyAccepted": 0,
+        "repairsSemanticallyCorrect": null,
+        "latencyMs": 1200,
+        "totalTokens": null,
+        "tokenSource": "unavailable"
+      }
+    }
+  ]
+}

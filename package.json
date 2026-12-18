@@ -17,7 +17,12 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test tests/*.test.ts",
     "worker": "node --env-file-if-exists=.env.local scripts/worker.ts",
-    "migrate": "node --env-file-if-exists=.env.local scripts/migrate.ts"
+    "migrate": "node --env-file-if-exists=.env.local scripts/migrate.ts",
+    "eval:validate": "node --experimental-strip-types --disable-warning=ExperimentalWarning evals/runners/validate-cli.ts",
+    "eval:offline": "node --experimental-strip-types --disable-warning=ExperimentalWarning evals/runners/offline-cli.ts",
+    "eval:report": "node --experimental-strip-types --disable-warning=ExperimentalWarning evals/runners/report-cli.ts",
+    "demo": "node scripts/demo/run.ts",
+    "test:postgres": "node scripts/test-postgres.ts"
   },
   "dependencies": {
     "@huggingface/transformers": "3.5.1",

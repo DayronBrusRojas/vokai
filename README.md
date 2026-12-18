@@ -7,9 +7,11 @@
   <p><a href="#pipeline-de-vokai">Pipeline</a> · <a href="#ejemplo--dos-sentidos-una-misma-forma">Ejemplo</a> · <a href="#ejecutar-localmente">Ejecutar localmente</a></p>
 </div>
 
+**Run the offline demo:** `npm ci`, then `npm run demo` from the repository root. [Installation, expected output and engineering evidence](docs/engineering/release-replay.md).
+
 | Source formats | Local verification | Documented pilot run |
 | :---: | :---: | :---: |
-| **Text · URL · EPUB · PDF · DOCX · TXT** | **56/56 tests** with model fakes and in-memory PGlite | **96/96 published quotes** matched their source offsets in one run |
+| **Text · URL · EPUB · PDF · DOCX · TXT** | **145 passing tests** with controlled providers and in-memory PGlite | **96/96 published quotes** matched their source offsets in one run |
 
 ## Pipeline de Vokai
 
@@ -81,6 +83,19 @@ Antigravity selecciona vocabulario relevante, resuelve el significado según el 
 La autorización del agente requiere el piloto privado de un solo usuario descrito arriba. La demostración y los resultados de validación se documentan en el repositorio. [Deskathon](docs/HACKATHON.md) · [Rendimiento](docs/PERFORMANCE.md)
 
 Para comprobar el repositorio ejecuta `npm test`, `npm run lint`, `npm run typecheck`, `npm run format:check` y `npm run build`. `/api/health` comprueba el proceso web. Scripts de verificación: `scripts/smoke-live.ts`, `scripts/probe-visuals.ts`, `scripts/probe-chapter.ts` y `scripts/benchmark-kokoro.ts`.
+
+## Engineering Evidence
+
+Reproducible engineering reports (written in English) document verified fixes, offline evaluation tooling, and pending live experiments starting from commit `3ee1ccc`:
+
+- [Engineering Evidence Index](docs/engineering/README.md)
+- [Prompt Traceability (H04)](docs/engineering/prompt-traceability.md) — shared versioned registry, SHA-256 template/assembled hashes, and per-attempt concurrency isolation
+- [Atomic Candidate Association (H01)](docs/engineering/atomic-candidate-association.md) — duplicate/unknown ID rejection and cache-vs-fresh isolation
+- [Contextual Occurrence Identity (H02)](docs/engineering/contextual-occurrence-identity.md) — UTF-16 occurrence coordinates, Unicode/emoji/apostrophe handling, and sibling-masked heteronym disambiguation
+- [Semantic Evaluation (Vokai Evals)](docs/engineering/semantic-evaluation.md) — offline-first TypeScript eval harness, 40-case `pilot-v1` corpus, and synthetic fixture verification (not live model scores)
+- [Partial Media Recovery (H05)](docs/engineering/partial-media-recovery.md) — clip-only audio resume, bounded backoff, optional/no-match visual distinction, and PGlite lease/edit safety
+- [Typed Error Propagation and Retry Policies (H06)](docs/engineering/error-propagation-and-retries.md) — 11-category taxonomy, HTML 502 vs invalid JSON, timeout vs cancel, `db/025_error_kind.sql`, and provider/app HTTP boundary
+- [Experimental Pilot & Repair Analysis](docs/engineering/experimental-pilot.md) — budget-capped capture harness (`12/52` cap, real `combinedOutputSchema`, persistent ledger), `vocabulary@v2` vs `v3` draft design, and current live-run blocker status
 
 ## Documentación
 
