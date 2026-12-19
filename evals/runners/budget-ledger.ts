@@ -6,6 +6,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
+import { hostname } from "node:os";
 import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 
@@ -105,10 +106,15 @@ function processAlive(pid: number) {
   }
 }
 
-/** Takes an exclusive lock file; a lock left by a dead process is replaced. */
+/**
+ * Takes an exclusive lock file. A lock left by a dead process on this host is
+ * replaced. A lock written by another host or container cannot be checked,
+ * since process IDs are not shared, so it is always treated as held.
+ */
 function acquireLock(ledgerPath: string) {
   const lockPath = `${ledgerPath}.lock`;
-  const owner = `${process.pid}:${randomUUID()}`;
+  const host = hostname();
+  const owner = `${host}:${process.pid}:${randomUUID()}`;
   mkdirSync(dirname(lockPath), { recursive: true });
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -124,8 +130,14 @@ function acquireLock(ledgerPath: string) {
       return release;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-      const pid = Number(readFileSync(lockPath, "utf8").split(":")[0]);
-      if (Number.isInteger(pid) && pid > 0 && processAlive(pid))
+      const [lockHost, lockPid] = readFileSync(lockPath, "utf8").split(":");
+      const pid = Number(lockPid);
+      if (
+        lockHost !== host ||
+        !Number.isInteger(pid) ||
+        pid <= 0 ||
+        processAlive(pid)
+      )
         throw new LedgerLockedError(ledgerPath);
       unlinkSync(lockPath);
     }

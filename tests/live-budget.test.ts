@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import {
@@ -155,10 +155,18 @@ test("a persistent ledger has one owner, blocks after a crash and refuses reques
 
 test("a lock left by a dead process is replaced and corrupt ledgers fail closed", async (t) => {
   const ledgerPath = await tempLedger(t);
-  await writeFile(`${ledgerPath}.lock`, "999999:stale");
+  await writeFile(`${ledgerPath}.lock`, `${hostname()}:999999:stale`);
   const budget = createRequestBudget(2, { ledgerPath });
   budget.settle(budget.claim("one"), { ok: true });
   budget.release();
+
+  // Another container: its process IDs are invisible here, so it stays held.
+  await writeFile(`${ledgerPath}.lock`, "other-container:1:held");
+  assert.throws(
+    () => createRequestBudget(2, { ledgerPath }),
+    (error: unknown) => error instanceof LedgerLockedError,
+  );
+  await rm(`${ledgerPath}.lock`);
 
   await writeFile(
     ledgerPath,
