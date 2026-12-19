@@ -109,6 +109,16 @@ test("Claude Code results report only measured telemetry and reject tool use", (
     }),
     "session",
   );
+  // Verbatim from Claude Code 2.1.318 in the ARM64 image without a session.
+  fails(
+    envelope({
+      is_error: true,
+      result: "Not logged in · Please run /login",
+      usage: { input_tokens: 0, output_tokens: 0 },
+      modelUsage: {},
+    }),
+    "session",
+  );
   fails(
     envelope({ subtype: "error_during_execution", result: "" }),
     "unavailable",
