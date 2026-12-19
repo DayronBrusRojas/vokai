@@ -21,7 +21,11 @@ import {
   productionCandidate,
   providerUrl,
 } from "./live-compare.ts";
-import { capturePilotLearnCall, checkPilotAvailability } from "./live-pilot.ts";
+import {
+  capturePilotLearnCall,
+  checkPilotAvailability,
+  checkPilotSession,
+} from "./live-pilot.ts";
 
 const args = process.argv.slice(2);
 const execute = args.includes("--execute");
@@ -83,6 +87,8 @@ interface Availability {
   reachable: boolean;
   busy: boolean | null;
   status?: number | null;
+  /** Session reported by `POST /check`; never an inference request. */
+  session?: boolean;
 }
 const availability: Record<string, Availability> = Object.fromEntries(
   await Promise.all(
@@ -91,7 +97,11 @@ const availability: Record<string, Availability> = Object.fromEntries(
       if (!pilotUrl || pilotToken.length < 32)
         return [item.id, { configured: false, reachable: false, busy: null }];
       const state = await checkPilotAvailability({ pilotUrl, pilotToken });
-      return [item.id, { configured: true, ...state }];
+      const session =
+        state.reachable && !state.busy
+          ? (await checkPilotSession({ pilotUrl, pilotToken })).connected
+          : false;
+      return [item.id, { configured: true, ...state, session }];
     }),
   ),
 );
@@ -102,7 +112,8 @@ const only = args
   .split(",");
 const ready = new Set(
   Object.entries(availability)
-    .filter(([, state]) => state.reachable && !state.busy)
+    // An arm without a session would only spend budget on 401 answers.
+    .filter(([, state]) => state.reachable && !state.busy && state.session)
     .map(([id]) => id)
     .filter((id) => !only || only.includes(id)),
 );

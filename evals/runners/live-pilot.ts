@@ -90,6 +90,27 @@ export async function checkPilotAvailability(config: PilotTransportConfig) {
   }
 }
 
+/**
+ * Asks the service whether its official CLI has a session (`POST /check`).
+ * The adapters answer from `login status`, `auth status` or an ACP session
+ * without a prompt, so no inference is consumed and no budget is claimed.
+ */
+export async function checkPilotSession(config: PilotTransportConfig) {
+  try {
+    const response = await fetch(new URL("/check", config.pilotUrl), {
+      method: "POST",
+      headers: { Authorization: `Bearer ${config.pilotToken}` },
+      signal: AbortSignal.timeout(config.timeoutMs ?? 20_000),
+      cache: "no-store",
+      redirect: "error",
+    });
+    await response.text();
+    return { connected: response.ok, status: response.status };
+  } catch {
+    return { connected: false, status: null };
+  }
+}
+
 const count = (value: unknown) =>
   Number.isInteger(value) && (value as number) >= 0 ? (value as number) : null;
 const text = (value: unknown, max = 120) =>
