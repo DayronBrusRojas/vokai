@@ -8,21 +8,35 @@ import {
   resolvePromptSpec,
 } from "../../prompts/registry.mjs";
 import type { ExecutionScope } from "../domain/agent-usage.ts";
-import { trackAgentExecution } from "../storage/agent-usage.ts";
-import { database } from "../storage/decks.ts";
+import {
+  trackAgentExecution,
+  type ExecutionTelemetry,
+} from "../storage/agent-usage.ts";
+import {
+  claimConnection,
+  connectionByRef,
+  invalidateSession,
+  recordCheck,
+  resolveRoute,
+  setPrimary,
+} from "../modules/agent-connections/server.ts";
+import type { Route } from "../modules/agent-connections/policy.ts";
 import { learningTask } from "./learning-task.ts";
-import { pilotCall, pilotEnabled, pilotServices } from "./pilot-service.ts";
+import { pilotCall, pilotEnabled, pilotProfile } from "./pilot-service.ts";
 import type { PilotAccount, PilotService } from "./pilot-types.ts";
 
 export {
   PilotBusyError,
   pilotCall,
   pilotEnabled,
+  pilotProfile,
+  pilotProfiles,
   pilotRequestAllowed,
 } from "./pilot-service.ts";
 export type {
   PilotAccount,
   PilotAttempt,
+  PilotProvider,
   PilotQuota,
   PilotService,
 } from "./pilot-types.ts";
@@ -30,25 +44,17 @@ export type {
 export async function getPilotAccount(
   owner: string,
   service: PilotService = "antigravity",
-) {
-  const {
-    rows: [row],
-  } = await database().query<PilotAccount>(
-    "SELECT name, attached, verified, last_checked, reasoning_mode, primary_agent FROM vokai_agent_pilot WHERE provider=$2 AND owner_id=$1",
-    [owner, service],
-  );
-  return row;
+): Promise<PilotAccount | undefined> {
+  return connectionByRef(owner, service);
 }
 
 export async function claimPilot(
   owner: string,
   service: PilotService = "antigravity",
 ) {
-  await database().query(
-    "INSERT INTO vokai_agent_pilot (provider, owner_id, name) VALUES ($2, $1, $3) ON CONFLICT DO NOTHING",
-    [owner, service, pilotServices[service].label],
-  );
-  return getPilotAccount(owner, service);
+  const profile = pilotProfile(service);
+  if (!profile) return undefined;
+  return claimConnection(owner, profile.ref, profile.provider, profile.label);
 }
 
 export async function checkPilot(
@@ -64,39 +70,22 @@ export async function checkPilot(
       throw error;
     connected = false;
   }
-  await database().query(
-    "UPDATE vokai_agent_pilot SET verified=$2, last_checked=now(), attached=attached OR ($2 AND $3) WHERE provider=$4 AND owner_id=$1",
-    [owner, connected, attach, service],
-  );
+  await recordCheck(owner, service, connected, attach);
   return connected;
 }
 
-/** Makes one attached account the agent that prepares the owner's work. */
+/** Makes one attached connection the agent that prepares the owner's work. */
 export async function choosePrimaryPilot(owner: string, service: PilotService) {
-  await database().query(
-    "UPDATE vokai_agent_pilot SET primary_agent = attached AND provider=$2 WHERE owner_id=$1",
-    [owner, service],
-  );
+  await setPrimary(owner, service);
 }
 
-/** The primary connected account, otherwise Antigravity, otherwise Codex. */
+/** Profile that new deck work would use now, or `undefined`. */
 export async function activePilotService(owner: string) {
-  const { rows } = await database().query<{
-    provider: PilotService;
-    primary_agent: boolean;
-  }>(
-    "SELECT provider, primary_agent FROM vokai_agent_pilot WHERE owner_id=$1 AND attached AND verified",
-    [owner],
-  );
-  const ready = rows.filter(
-    (row) =>
-      Object.hasOwn(pilotServices, row.provider) && pilotEnabled(row.provider),
-  );
-  return (
-    ready.find((row) => row.primary_agent) ??
-    ready.find((row) => row.provider === "antigravity") ??
-    ready[0]
-  )?.provider;
+  try {
+    return (await resolveRoute(owner)).ref;
+  } catch {
+    return undefined;
+  }
 }
 
 const authorizedProviders = new WeakSet<LanguageModelProvider>();
@@ -120,16 +109,48 @@ function isValidPromptTrace(
   );
 }
 
+interface LearnResponse {
+  data: unknown;
+  model?: string;
+  effort?: string;
+  prompt?: unknown;
+  harness?: { version?: unknown };
+  usage?: Record<string, unknown>;
+}
+
+/** Keeps only counters the service reported as non-negative integers. */
+function reportedTelemetry(response: LearnResponse): ExecutionTelemetry {
+  const count = (key: string) => {
+    const value = response.usage?.[key];
+    return Number.isInteger(value) && (value as number) >= 0
+      ? (value as number)
+      : null;
+  };
+  return {
+    inputTokens: count("inputTokens"),
+    outputTokens: count("outputTokens"),
+    cachedInputTokens: count("cachedInputTokens"),
+    totalTokens: count("totalTokens"),
+    effort:
+      typeof response.effort === "string" ? response.effort.slice(0, 20) : null,
+    harnessVersion:
+      typeof response.harness?.version === "string"
+        ? response.harness.version.slice(0, 40)
+        : null,
+  };
+}
+
 function accountProvider(
   owner: string,
-  preference: PilotAccount["reasoning_mode"],
-  service: PilotService,
+  route: Route,
   scope?: ExecutionScope,
 ): LanguageModelProvider {
+  const service = route.ref;
   let model: string | undefined;
   let lastPrompt: PromptDescriptor | undefined;
+  let telemetry: ExecutionTelemetry | undefined;
   const provider: LanguageModelProvider = {
-    id: service,
+    id: route.provider,
     capabilities: ["structuredOutput", "textGeneration"],
     requiresApiKey: false,
     billingMode: "existing-plan",
@@ -140,18 +161,25 @@ function accountProvider(
       async trackAttempt(schema, retry, prompt) {
         try {
           const taskId = prompt?.taskId ?? learningTask(schema);
+          telemetry = undefined;
           const finish = await trackAgentExecution(
             owner,
-            service,
-            "isolated-profile",
+            route.provider,
+            route.connectionId ?? service,
             scope,
             taskId,
             retry,
             prompt,
+            route,
           );
           return async (outcome, effectivePrompt, effectiveModel) => {
             try {
-              await finish(outcome, effectiveModel, effectivePrompt ?? prompt);
+              await finish(
+                outcome,
+                effectiveModel,
+                effectivePrompt ?? prompt,
+                telemetry,
+              );
             } catch {
               console.warn("No se pudo cerrar el registro de ejecución.");
             }
@@ -193,15 +221,12 @@ function accountProvider(
           ),
         );
       }
+      // Authorization is checked again before every request.
       const account = await getPilotAccount(owner, service);
-      if (!account?.attached || !account.verified)
+      if (!account?.attached || !account.verified || account.enabled === false)
         throw new AgentFailure("session");
       try {
-        const response = await pilotCall<{
-          data: unknown;
-          model?: string;
-          prompt?: unknown;
-        }>(
+        const response = await pilotCall<LearnResponse>(
           "/learn",
           "POST",
           {
@@ -210,7 +235,8 @@ function accountProvider(
             templateHash: expectedPrompt.templateHash,
             data,
             outputSchema,
-            preference,
+            preference: route.mode,
+            ...(route.model ? { model: route.model } : {}),
             speculative:
               scope?.operation === "reader_prefetch" ||
               scope?.operation === "reader_chapter" ||
@@ -219,6 +245,7 @@ function accountProvider(
           signal,
           service,
         );
+        telemetry = reportedTelemetry(response);
         const callModel =
           typeof response.model === "string"
             ? response.model.slice(0, 120)
@@ -250,12 +277,8 @@ function accountProvider(
         onTrace?.({ model: callModel, prompt: callPrompt });
         return response.data;
       } catch (error) {
-        if (error instanceof AgentFailure && error.kind === "session") {
-          await database().query(
-            "UPDATE vokai_agent_pilot SET verified=false, last_checked=now() WHERE provider=$2 AND owner_id=$1 AND attached",
-            [owner, service],
-          );
-        }
+        if (error instanceof AgentFailure && error.kind === "session")
+          await invalidateSession(owner, service);
         throw error;
       }
     },
@@ -264,20 +287,20 @@ function accountProvider(
   return provider;
 }
 
+/**
+ * Returns the authorized provider for one operation. Deck jobs resume on the
+ * connection, mode and model pinned when they were first routed.
+ */
 export async function pilotLanguageModel(
   owner: string,
   scope?: ExecutionScope,
   preference?: PilotAccount["reasoning_mode"],
 ) {
   if (!pilotEnabled()) throw new AgentFailure("session");
-  const service = await activePilotService(owner);
-  const account = service && (await getPilotAccount(owner, service));
-  if (service && account?.attached && account.verified)
-    return accountProvider(
-      owner,
-      preference ?? account.reasoning_mode,
-      service,
-      scope,
-    );
-  throw new AgentFailure("session");
+  const route = await resolveRoute(owner, scope);
+  return accountProvider(
+    owner,
+    preference ? { ...route, mode: preference } : route,
+    scope,
+  );
 }

@@ -1,3 +1,4 @@
+import { pinQueuedJob } from "../../../src/modules/agent-connections/server";
 import { preferencesFor } from "../../../src/modules/preferences/server";
 import { z } from "zod";
 import { pilotLanguageModel } from "../../../src/agents/pilot";
@@ -144,6 +145,7 @@ export async function POST(request: Request) {
       ) {
         data.source.url = requestedUrl.href;
         const id = await enqueue(owner, data, target.data);
+        if (id) await pinQueuedJob(owner, id, "automatic_deck");
         return id
           ? Response.json({ id }, { status: 202 })
           : fail("Mazo de destino no disponible.", 409);
@@ -172,6 +174,7 @@ export async function POST(request: Request) {
       );
     }
     const id = await enqueue(owner, data, target.data);
+    if (id) await pinQueuedJob(owner, id, "automatic_deck");
     return id
       ? Response.json({ id }, { status: 202 })
       : fail("Mazo de destino no disponible.", 409);

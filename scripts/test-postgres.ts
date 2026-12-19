@@ -79,7 +79,7 @@ try {
   process.env.DATABASE_URL = "isolated-native-test";
   Object.assign(globalThis, { vokaiPool: pool });
   const files = (await readdir("db")).filter((f) => f.endsWith(".sql")).sort();
-  assert.equal(files.length, 27);
+  assert.equal(files.length, 28);
   for (const file of files)
     await pool.query(await readFile(join("db", file), "utf8"));
   const owner = randomUUID(),

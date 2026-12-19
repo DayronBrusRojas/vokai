@@ -1,7 +1,15 @@
-export type PilotService = "antigravity" | "codex";
+export type PilotProvider = "antigravity" | "codex" | "claude";
+/** Profile reference of a connection. Built-in profiles equal the provider. */
+export type PilotService = string;
 
 export interface PilotAccount {
+  id: string;
+  profile_ref: string;
+  provider: PilotProvider;
   name: string;
+  enabled: boolean;
+  priority: number;
+  model: string | null;
   attached: boolean;
   verified: boolean;
   last_checked: string | null;

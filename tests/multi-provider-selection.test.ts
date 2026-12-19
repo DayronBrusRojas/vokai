@@ -86,9 +86,9 @@ test("the primary account runs the work with its own settings, trace and failure
   });
   const owner = crypto.randomUUID();
   await db.query(
-    `INSERT INTO vokai_agent_pilot (provider, owner_id, name, attached, verified, reasoning_mode)
-     VALUES ('antigravity', $1, 'Antigravity', true, true, 'fast'),
-            ('codex', $1, 'OpenAI Codex', true, true, 'advanced')`,
+    `INSERT INTO vokai_agent_pilot (provider, profile_ref, owner_id, name, attached, verified, reasoning_mode, priority)
+     VALUES ('antigravity', 'antigravity', $1, 'Antigravity', true, true, 'fast', 10),
+            ('codex', 'codex', $1, 'OpenAI Codex', true, true, 'advanced', 20)`,
     [owner],
   );
   assert.equal(await activePilotService(owner), "antigravity");
