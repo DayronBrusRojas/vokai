@@ -1,3 +1,4 @@
+import { preferencesFor } from "../../../../../src/modules/preferences/server";
 import { z } from "zod";
 import {
   pilotEnabled,
@@ -22,6 +23,7 @@ import {
   claimReadingLookup,
   finishReadingLookup,
   lookupForAudio,
+  audioForVoice,
   prepareReadingDeck,
   setLookupSentenceTranslation,
   updateReadingTerm,
@@ -75,7 +77,7 @@ const action = z.discriminatedUnion("action", [
     target: z.uuid().nullable(),
     termId: z.uuid().optional(),
     newDeck: z.boolean().optional(),
-    voice: voiceIdSchema.default("af_heart"),
+    voice: voiceIdSchema.optional(),
   }),
   z.object({ action: z.literal("audio"), termId: z.uuid() }),
   z.object({
@@ -100,7 +102,10 @@ export async function POST(request: Request, { params }: Context) {
       const outcome = await translatePassage(
         owner,
         id,
-        body,
+        {
+          ...body,
+          engine: body.engine ?? (await preferencesFor(owner)).engine,
+        },
         AbortSignal.any([request.signal, AbortSignal.timeout(60_000)]),
       );
       return outcome.ok
@@ -129,7 +134,7 @@ export async function POST(request: Request, { params }: Context) {
         id,
         body.requestId,
         body.target,
-        body.voice,
+        body.voice ?? (await preferencesFor(owner)).voice,
         {
           termId: body.termId,
           newDeck: body.newDeck,
@@ -151,14 +156,16 @@ export async function POST(request: Request, { params }: Context) {
     if (body.action === "audio") {
       const term = await lookupForAudio(owner, id, body.termId);
       if (!term?.resolution) return fail("Consulta no encontrada.", 404);
-      if (!term.audio_key) {
-        if (term.audio_failed)
+      const { voice } = await preferencesFor(owner, `reading:${id}`);
+      if (!audioForVoice(term, voice)) {
+        if (term.audio_voice === voice && term.audio_failed)
           return fail("Kokoro no pudo preparar esta pronunciación.", 422);
-        if (!term.audio_priority) await enqueueReaderAudio(owner, id, term.id);
+        if (!term.audio_priority || term.audio_voice !== voice)
+          await enqueueReaderAudio(owner, id, term.id, voice);
         return Response.json({ pending: true }, { status: 202 });
       }
       return Response.json({
-        url: `/api/readings/${id}/vocabulary?audio=${term.id}`,
+        url: `/api/readings/${id}/vocabulary?audio=${term.id}&voice=${voice}`,
       });
     }
     if (body.action !== "lookup") {
@@ -168,6 +175,9 @@ export async function POST(request: Request, { params }: Context) {
         body.termId,
         body.action,
         body.meaning,
+        body.action === "save"
+          ? (await preferencesFor(owner, `reading:${id}`)).voice
+          : undefined,
       );
       if (!term) return fail("Consulta no encontrada.", 404);
       // A saved word becomes a card: keep the real translation of its sentence
@@ -282,7 +292,11 @@ export async function POST(request: Request, { params }: Context) {
 
         // Fallback to connected agent if word wasn't found in local dictionary
         let pending = false;
-        if (!sentence && pilotEnabled()) {
+        if (
+          !sentence &&
+          pilotEnabled() &&
+          (await preferencesFor(owner)).engine !== "local"
+        ) {
           const progress = await prepareReaderWindow(
             scope,
             body.paragraph,
@@ -337,14 +351,13 @@ export async function POST(request: Request, { params }: Context) {
       }
       // Contextual meaning: the connected agent when available and allowed,
       // otherwise Vokai's local neural translator, which always runs on the server.
-      const engine = body.engine ?? "auto";
+      const engine = body.engine ?? (await preferencesFor(owner)).engine;
       if (engine !== "local" && pilotEnabled()) {
         try {
-          const provider = await pilotLanguageModel(
-            owner,
-            { lookupId: term.id, operation: "reader_lookup" },
-            "fast",
-          );
+          const provider = await pilotLanguageModel(owner, {
+            lookupId: term.id,
+            operation: "reader_lookup",
+          });
           agentRequested = true;
           const { lookup, ipa } = await resolveReadingTerm(
             provider,
@@ -425,7 +438,9 @@ export async function GET(request: Request, { params }: Context) {
       });
     if (!audio.success) return fail("Audio no disponible.", 404);
     const term = await lookupForAudio(owner, id, audio.data);
-    const media = term?.audio_key ? await readMedia(term.audio_key) : undefined;
+    const voice = voiceIdSchema.safeParse(query.get("voice")).data;
+    const key = term && (voice ? audioForVoice(term, voice) : term.audio_key);
+    const media = key ? await readMedia(key) : undefined;
     return media
       ? mediaResponse(request, media)
       : fail("Audio no disponible.", 404);

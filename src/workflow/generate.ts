@@ -1013,7 +1013,8 @@ export async function generateDeck(
         const savedWordAudio = candidate.readingEntry?.preparedWordAudio;
         const preparedWord =
           savedWordAudio &&
-          input.voice === "af_heart" &&
+          input.voice ===
+            (candidate.readingEntry?.preparedWordVoice ?? "af_heart") &&
           input.speed === 1 &&
           lookupCmuVariants(candidate.form).length <= 1 &&
           (await readMedia(savedWordAudio).catch(() => undefined))?.type ===

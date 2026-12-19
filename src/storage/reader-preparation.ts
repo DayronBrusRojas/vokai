@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { VoiceId } from "../domain/decks.ts";
 import type { ReaderResolution } from "../domain/reading.ts";
 import { database } from "./decks.ts";
 
@@ -79,13 +80,18 @@ export async function enqueueReaderAudio(
   owner: string,
   reading: string,
   term: string,
+  voice: VoiceId,
 ) {
   await database().query(
     `UPDATE vokai_reader_lookup
-     SET audio_requested_at=coalesce(audio_requested_at,now()),audio_priority=true
+     SET audio_requested_at=now(),audio_priority=true,audio_failed=false,
+         audio_variants=CASE WHEN audio_key IS NULL THEN audio_variants ELSE audio_variants || jsonb_build_object(audio_voice,audio_key) END,
+         audio_voice=$4, audio_key=NULL,audio_token=NULL,audio_after=NULL
      WHERE owner_id=$1 AND reading_id=$2 AND id=$3 AND resolution IS NOT NULL
-       AND audio_key IS NULL AND NOT audio_failed AND NOT audio_priority`,
-    [owner, reading, term],
+       AND (audio_token IS NULL OR audio_after<=now())
+       AND ((audio_voice=$4 AND audio_key IS NULL AND NOT audio_failed AND NOT audio_priority)
+         OR (audio_voice<>$4 AND NOT (audio_variants ? $4)))`,
+    [owner, reading, term, voice],
   );
 }
 
@@ -100,6 +106,7 @@ export async function claimReaderAudio() {
     quote: string;
     resolution: ReaderResolution;
     audio_priority: boolean;
+    audio_voice: VoiceId;
   }>(
     `WITH picked AS (
        SELECT l.owner_id,l.id FROM vokai_reader_lookup l

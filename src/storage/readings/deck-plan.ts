@@ -10,6 +10,7 @@ import { normalizePassage } from "../../domain/stages.ts";
 import { buildDictionaryPreparedEntry } from "../../domain/english-dictionary.ts";
 import { database } from "../decks.ts";
 import type { ReadingRow } from "./records.ts";
+import { audioForVoice } from "./word-audio.ts";
 import { matchesLookup, type LookupRow } from "./vocabulary.ts";
 
 export async function prepareReadingDeck(
@@ -162,11 +163,11 @@ export async function prepareReadingDeck(
         offset: entry.start_offset,
         sentenceOffset: start - s.start,
         preparedEntry: entry.prepared_entry ?? undefined,
-        preparedWordAudio:
-          (destination?.input.voice ?? voice) === "af_heart" &&
-          entry.audio_requested_at
-            ? (entry.audio_key ?? undefined)
-            : undefined,
+        preparedWordAudio: entry.audio_requested_at
+          ? (audioForVoice(entry, destination?.input.voice ?? voice) ??
+            undefined)
+          : undefined,
+        preparedWordVoice: destination?.input.voice ?? voice,
       };
     }
     if (plan.candidates.length !== entries.length) {
@@ -185,7 +186,7 @@ export async function prepareReadingDeck(
       maxCards: entries.length,
       source: { kind: "text", text: sourceText },
       voice: destination?.input.voice ?? voice,
-      speed: 1,
+      speed: destination?.input.speed ?? 1,
     });
     if (!parsed.success) {
       await client.query("ROLLBACK");

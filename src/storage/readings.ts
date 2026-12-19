@@ -13,6 +13,7 @@ export {
   setLookupSentenceTranslation,
   updateReadingTerm,
 } from "./readings/vocabulary.ts";
+export { audioForVoice } from "./readings/word-audio.ts";
 export { prepareReadingDeck } from "./readings/deck-plan.ts";
 export {
   appendNextReadingChapter,
