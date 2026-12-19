@@ -64,10 +64,4 @@ Product runs (what Vokai sent to a model):
 | 2026-12-18 | Synthetic / offline | None | Evaluator fixtures, 4/40 and 3/40 unpublished |
 | 2026-12-19 | — | — | Provider comparison prepared, not executed |
 
-Development tooling (who wrote the code) is a separate register. Only sessions with direct evidence are listed:
-
-| Date | Commits | Harness | Model reported to the session |
-| --- | --- | --- | --- |
-| 2026-12-19 | `803dd0c` to the documentation commits of this branch | Claude Code 2.1.318 | `claude-opus-5-5` |
-
-Earlier commits have no recorded model and stay unattributed.
+Development tooling (who or what wrote the code) is a separate register from product runs. No development model is attributed in this repository: the commits carry no model evidence, so none of them, earlier or current, is credited to a specific model.
