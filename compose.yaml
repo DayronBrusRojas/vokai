@@ -13,6 +13,9 @@ x-vokai: &vokai
     VOKAI_MEDIA_PARALLEL: "${VOKAI_MEDIA_PARALLEL:-1}"
     VOKAI_PERSONAL_WORKSPACE_ID: "${VOKAI_PERSONAL_WORKSPACE_ID:-}"
     VOKAI_CODEX_PILOT_URL: "${VOKAI_CODEX_PILOT_URL:-http://codex:3813}"
+    # Claude Code stays off until the operator sets this to http://claude:3814
+    # and starts the opt-in `claude` profile.
+    VOKAI_CLAUDE_PILOT_URL: "${VOKAI_CLAUDE_PILOT_URL:-}"
   networks:
     - private
   volumes:
@@ -148,6 +151,33 @@ services:
     volumes:
       - codex-profile:/home/node/.codex
 
+  # Opt-in: `docker compose --profile claude up -d claude`, then sign in once
+  # with `docker compose exec -it claude claude auth login`.
+  claude:
+    profiles: [claude]
+    build:
+      context: .
+      dockerfile: deploy/claude/Dockerfile
+    env_file:
+      - path: /etc/dokploy/vokai-private/pilot.env
+        required: false
+    restart: on-failure:3
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+      - /home/node/.cache:uid=1000,gid=1000,mode=0700
+    cpus: 1
+    mem_limit: 1g
+    pids_limit: 256
+    logging:
+      driver: none
+    networks: [agents]
+    volumes:
+      - claude-profile:/home/node/.claude
+
 networks:
   agents:
   private:
@@ -157,3 +187,4 @@ volumes:
   media:
   antigravity-profile:
   codex-profile:
+  claude-profile:

@@ -78,6 +78,24 @@ export function readDeviceLine(line, state) {
   return Boolean(state.url && state.code);
 }
 
+const count = (value) =>
+  Number.isInteger(value) && value >= 0 ? value : undefined;
+
+/** Keeps only non-negative integer counters reported by the CLI. */
+export function readUsage(raw) {
+  const inputTokens = count(raw?.input_tokens);
+  const outputTokens = count(raw?.output_tokens);
+  return {
+    inputTokens,
+    outputTokens,
+    cachedInputTokens: count(raw?.cached_input_tokens),
+    totalTokens:
+      inputTokens !== undefined && outputTokens !== undefined
+        ? inputTokens + outputTokens
+        : undefined,
+  };
+}
+
 /**
  * Follows `codex exec --json` events. Any tool or command item ends the turn:
  * Vokai tasks are answered from the supplied data only.
@@ -85,6 +103,7 @@ export function readDeviceLine(line, state) {
 export function turnReader() {
   let message;
   let failure;
+  let usage;
   return {
     push(line) {
       if (line.length > 256_000) return (failure ??= "invalid");
@@ -102,11 +121,15 @@ export function turnReader() {
         } else if (!["reasoning", "error", "todo_list"].includes(item?.type))
           failure ??= "unavailable";
       }
+      // `turn.completed` carries the token counts Codex reports, if any.
+      if (event?.type === "turn.completed" && event.usage)
+        usage = readUsage(event.usage);
       if (event?.type === "turn.failed" || event?.type === "error")
         failure ??= classifyFailure(JSON.stringify(event));
       if ((message?.length ?? 0) > 70_000) failure ??= "invalid";
       return failure;
     },
+    usage: () => usage,
     result() {
       if (failure) throw new Error(failure);
       try {
@@ -168,7 +191,12 @@ export async function runCodex(signal, prompt, preference = "fast") {
     if (failure) throw new Error(failure);
     if (code !== 0) throw new Error(classifyFailure(stderr));
     // `codex exec --json` does not report the model, so none is claimed.
-    return { data: reader.result() };
+    const usage = reader.usage();
+    return {
+      data: reader.result(),
+      effort,
+      ...(usage ? { usage } : {}),
+    };
   } catch (error) {
     throw new Error(
       ["session", "quota", "timeout", "invalid"].includes(error.message)
