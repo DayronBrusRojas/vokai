@@ -55,3 +55,7 @@ Preserved unmodified in [`tests/repro/baseline-h01-h06.test.ts`](../../tests/rep
 ```bash
 node --experimental-strip-types --disable-warning=ExperimentalWarning --test tests/prompt-traceability.test.ts
 ```
+
+## Multi-provider integration (D61)
+
+The private Codex pilot from `main` initially carried a second copy of the task policies in `deploy/shared/learning-prompt.mjs`. The integration removed that copy. Both services now serve the route from [`deploy/shared/pilot-handler.mjs`](../../deploy/shared/pilot-handler.mjs), which assembles the prompt from [`prompts/registry.mjs`](../../prompts/registry.mjs), validates version and template hash, and returns the same `{ taskId, version, templateHash, assembledHash }` trace. [`src/agents/pilot.ts`](../../src/agents/pilot.ts) verifies that trace for either provider. [`tests/multi-provider.test.ts`](../../tests/multi-provider.test.ts) checks that both services send byte-identical prompts for the same request.

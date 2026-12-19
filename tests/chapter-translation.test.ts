@@ -58,6 +58,11 @@ test("the literary guide asks for agreement and Spanish dialogue marks", async (
     systemLines: [],
   });
   assert.equal(PROMPT_TASKS.readerFragment.schemaKey, "fragmentMeaning");
-  const server = readFileSync("deploy/antigravity/server.mjs", "utf8");
-  assert.match(server, /assembleAuthoritativePrompt/);
+  const handler = readFileSync("deploy/shared/pilot-handler.mjs", "utf8");
+  assert.match(handler, /assembleAuthoritativePrompt/);
+  for (const server of ["antigravity", "codex"])
+    assert.match(
+      readFileSync(`deploy/${server}/server.mjs`, "utf8"),
+      /from "\.\.\/shared\/pilot-handler\.mjs"/,
+    );
 });

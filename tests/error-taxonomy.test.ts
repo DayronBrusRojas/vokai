@@ -59,6 +59,8 @@ function setupPilotEnv(t: test.TestContext) {
             verified: true,
             last_checked: null,
             reasoning_mode: "fast",
+            provider: "antigravity",
+            primary_agent: false,
           },
         ],
       };

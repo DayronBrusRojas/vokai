@@ -18,7 +18,8 @@ RUN case "$TARGETARCH" in arm64) export AGY_ARCHIVE="$AGY_ARM_ARCHIVE" AGY_SHA51
     && install -d -m 0700 -o node -g node /home/node/.gemini/antigravity-cli /workspace
 COPY --chown=node:node deploy/antigravity/settings.json /home/node/.gemini/antigravity-cli/settings.json
 COPY --chown=node:node deploy/antigravity/settings.json /pilot/settings.json
-COPY --chown=node:node deploy/antigravity/acp.mjs deploy/antigravity/server.mjs /pilot/
+COPY --chown=node:node deploy/antigravity/acp.mjs deploy/antigravity/server.mjs /pilot/deploy/antigravity/
+COPY --chown=node:node deploy/shared/pilot-handler.mjs /pilot/deploy/shared/
 COPY --chown=node:node prompts /pilot/prompts
 
 WORKDIR /workspace

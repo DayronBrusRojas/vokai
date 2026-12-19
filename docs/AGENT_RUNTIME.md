@@ -4,10 +4,10 @@ The generation and analysis workflows invoke `src/agents/runtime.ts` using versi
 
 | Surface | Current status |
 | --- | --- |
-| Codex subscription | Documented integration path pending an approved Vokai web client and a real scoped test |
+| Codex subscription | Private personal pilot with the official CLI and device-code sign-in; hosted third-party client pending OpenAI approval |
 | Antigravity subscription | Existing isolated profile verified over ACP and linked from the private web pilot |
 
-**Tus agentes** lists the catalog and manages the one private Antigravity pilot slot. The service runs `agy acp` with the profile in a dedicated container. It accepts named vocabulary, document, meanings and translation tasks using Vokai's versioned prompts. The worker checks the owner and attachment before each call. The sole verified connection is selected automatically. An alternative requires a second implemented and explicitly authorized connection. Quota or session failure pauses a started job. Connection state and preference metadata live in PostgreSQL, and auth attempts remain in service memory.
+**Tus agentes** lists the catalog and manages one private slot each for Antigravity and Codex ([Codex pilot](AGENT_AUTHENTICATION.md#piloto-privado-de-codex)). With both connected, the account marked as primary runs the work. The service runs `agy acp` with the profile in a dedicated container. It accepts named vocabulary, document, meanings and translation tasks using Vokai's versioned prompts. The worker checks the owner and attachment before each call. The sole verified connection is selected automatically. An alternative requires a second implemented and explicitly authorized connection. Quota or session failure pauses a started job. Connection state and preference metadata live in PostgreSQL, and auth attempts remain in service memory.
 
 The catalog uses Google's Antigravity press asset, the Codex application icon, Claude's official site mark and OpenCode's published logo for provider identification. Providers retain their respective trademarks.
 

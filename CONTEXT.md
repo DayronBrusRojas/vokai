@@ -16,7 +16,7 @@ Phase 3.3 adds a confirmation step for web sources. Vokai fetches public HTTPS c
 
 Phase 4 publishes validated cards before multimedia, checkpoints the plan and resources, and supports study, pause and resume during generation. Pasted text supports up to 100 requested cards through model-sized batches.
 
-Phase 4.1 adds **Tus agentes** to the web app. The opt-in single-user Antigravity pilot connects over a private service to Google's official ACP harness and can reuse the approved profile on the same Docker host. On a public deployment the catalog shows availability but account linking stays disabled. Codex web sign-in awaits an approved Vokai OAuth client.
+Phase 4.1 adds **Tus agentes** to the web app. The opt-in single-user Antigravity pilot connects over a private service to Google's official ACP harness and can reuse the approved profile on the same Docker host. On a public deployment the catalog shows availability but account linking stays disabled. Codex web sign-in for other users awaits an approved Vokai OAuth client; the personal deployment connects the founder's ChatGPT account through the official Codex CLI.
 
 - [Architecture](docs/ARCHITECTURE.md), [thread-safe workflow](docs/WORKFLOW.md) and [decisions](docs/DECISIONS.md)
 - [Requirements](docs/REQUIREMENTS.md), [roadmap](docs/ROADMAP.md) and [Deskathon](docs/HACKATHON.md)

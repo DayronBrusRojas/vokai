@@ -12,6 +12,7 @@ x-vokai: &vokai
     VOKAI_SECURE_COOKIE: "${VOKAI_SECURE_COOKIE:-1}"
     VOKAI_MEDIA_PARALLEL: "${VOKAI_MEDIA_PARALLEL:-1}"
     VOKAI_PERSONAL_WORKSPACE_ID: "${VOKAI_PERSONAL_WORKSPACE_ID:-}"
+    VOKAI_CODEX_PILOT_URL: "${VOKAI_CODEX_PILOT_URL:-http://codex:3813}"
   networks:
     - private
   volumes:
@@ -102,7 +103,7 @@ services:
     build:
       context: .
       dockerfile: deploy/antigravity/Dockerfile
-    entrypoint: ["node", "/pilot/server.mjs"]
+    entrypoint: ["node", "/pilot/deploy/antigravity/server.mjs"]
     env_file:
       - path: /etc/dokploy/vokai-private/pilot.env
         required: false
@@ -123,6 +124,30 @@ services:
     volumes:
       - antigravity-profile:/home/node/.gemini
 
+  codex:
+    build:
+      context: .
+      dockerfile: deploy/codex/Dockerfile
+    env_file:
+      - path: /etc/dokploy/vokai-private/pilot.env
+        required: false
+    restart: on-failure:3
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+      - /home/node/.cache:uid=1000,gid=1000,mode=0700
+    cpus: 1
+    mem_limit: 1g
+    pids_limit: 256
+    logging:
+      driver: none
+    networks: [agents]
+    volumes:
+      - codex-profile:/home/node/.codex
+
 networks:
   agents:
   private:
@@ -131,3 +156,4 @@ volumes:
   postgres:
   media:
   antigravity-profile:
+  codex-profile:
