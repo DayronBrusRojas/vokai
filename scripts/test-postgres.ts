@@ -5,6 +5,11 @@ import { mkdtemp, readFile, readdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { Pool } from "pg";
+import { preferenceChange } from "../src/modules/preferences/policy.ts";
+import {
+  changePreferences,
+  preferencesFor,
+} from "../src/modules/preferences/server.ts";
 import {
   claimJob,
   enqueue,
@@ -74,12 +79,29 @@ try {
   process.env.DATABASE_URL = "isolated-native-test";
   Object.assign(globalThis, { vokaiPool: pool });
   const files = (await readdir("db")).filter((f) => f.endsWith(".sql")).sort();
-  assert.equal(files.length, 26);
+  assert.equal(files.length, 27);
   for (const file of files)
     await pool.query(await readFile(join("db", file), "utf8"));
   const owner = randomUUID(),
     first = lanternInput(),
     second = lanternInput();
+  const write = (changes: Parameters<typeof preferenceChange>[3]) =>
+    changePreferences(owner, preferenceChange(owner, [], "global", changes));
+  // These requests all start with the same empty snapshot, on separate connections.
+  const results = await Promise.all([
+    write({ voice: "bf_emma" }),
+    write({ playbackRate: 1.2 }),
+    write({ voice: "bm_george" }),
+  ]);
+  assert.equal(results[1].status, 200);
+  assert.deepEqual([results[0].status, results[2].status].sort(), [200, 409]);
+  const saved = await preferencesFor(owner);
+  assert.equal(saved.playbackRate, 1.2);
+  assert.equal(
+    saved.voice,
+    results[0].status === 200 ? "bf_emma" : "bm_george",
+  );
+
   await enqueue(owner, first);
   await enqueue(randomUUID(), second);
   const lock = await pool.connect();
@@ -169,7 +191,7 @@ try {
   });
   assert.equal((await getDeck(owner, first.requestId))?.cards.length, 2);
   console.log(
-    "26 migrations; concurrent claims; SKIP LOCKED; expired lease; resumed plan; fenced checkpoints; preserved edit.",
+    "27 migrations; concurrent preference patches and claims; SKIP LOCKED; expired lease; resumed plan; fenced checkpoints; preserved edit.",
   );
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
