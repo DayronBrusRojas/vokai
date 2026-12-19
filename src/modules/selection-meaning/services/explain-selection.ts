@@ -2,7 +2,6 @@ import { z } from "zod";
 import { pilotLanguageModel } from "../../../agents/pilot.ts";
 import { resolvePromptSpec } from "../../../../prompts/registry.mjs";
 import { runStructured } from "../../../workflow/generate.ts";
-import { AgentFailure } from "../../../domain/agent-runtime.ts";
 import { translateEnglishToSpanish } from "../../../providers/local-translator.ts";
 import { cachedTranslation } from "../../../workflow/contextual-lookup.ts";
 import {
@@ -32,11 +31,10 @@ async function withAgent(
   selection: string,
   signal: AbortSignal,
 ): Promise<SelectionMeaning> {
-  const provider = await pilotLanguageModel(
-    owner,
-    { readingId: reading, operation: "reader_fragment" },
-    "fast",
-  );
+  const provider = await pilotLanguageModel(owner, {
+    readingId: reading,
+    operation: "reader_fragment",
+  });
   const result = await runStructured(
     provider,
     agentSchema,
@@ -125,7 +123,7 @@ export async function explainSelection(input: {
       );
     } catch (error) {
       signal.throwIfAborted();
-      if (engine === "agent" && !(error instanceof AgentFailure)) throw error;
+      if (engine === "agent") throw error;
       // No connected agent or it failed: the local model costs no tokens.
     }
   }

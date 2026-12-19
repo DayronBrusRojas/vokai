@@ -1,3 +1,4 @@
+import { preferencesFor } from "../../../../../src/modules/preferences/server";
 import { z } from "zod";
 import { AgentFailure } from "../../../../../src/domain/agent-runtime";
 import {
@@ -45,6 +46,8 @@ export async function POST(
   if (!owner || !z.uuid().safeParse(id).success || !parsed.success)
     return fail("La posición de lectura no es válida.");
   try {
+    if ((await preferencesFor(owner)).engine === "local")
+      return Response.json({ prepared: 0, total: 0, added: 0, pending: false });
     const result = await prepareReaderWindow(
       { owner, reading: id, chapter: parsed.data.chapter },
       parsed.data.paragraph,

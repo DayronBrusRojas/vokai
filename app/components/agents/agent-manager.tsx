@@ -124,6 +124,7 @@ export function AgentManager({ library }: { library: DeckSummary[] }) {
             ? { ...previous, active, codex: { ...previous?.codex, ...state } }
             : { ...previous, ...result },
         );
+        window.dispatchEvent(new Event("vokai:agents"));
         setNotice(message);
         return result;
       } catch (failure) {

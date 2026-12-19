@@ -17,14 +17,10 @@ export async function prepareReaderWindow(
   const { token, prepared, total, sentences, pending } = window;
   if (!sentences.length) return { prepared, total, added: 0, pending };
   try {
-    const provider = await pilotLanguageModel(
-      scope.owner,
-      {
-        readingId: scope.reading,
-        operation: offset === undefined ? "reader_prefetch" : "reader_sentence",
-      },
-      "fast",
-    );
+    const provider = await pilotLanguageModel(scope.owner, {
+      readingId: scope.reading,
+      operation: offset === undefined ? "reader_prefetch" : "reader_sentence",
+    });
     const { entries } = await translateReaderSentences(
       provider,
       sentences,

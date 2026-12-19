@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { usePreferences } from "../../../../src/modules/preferences";
 import { api, type ReadingApiError } from "../reading-api";
 
 const MAX_RUNS = 2;
@@ -36,9 +37,12 @@ export function useTranslationPrefetch({
     total: number;
   }>();
   const cooldown = useRef(0);
+  const {
+    effective: { engine },
+  } = usePreferences();
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || engine === "local") return;
     let controller: AbortController | undefined;
     let timer: ReturnType<typeof setTimeout>;
     let runs = 0;
@@ -82,7 +86,7 @@ export function useTranslationPrefetch({
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, [chapter, endpoint, enabled, foreground, paragraph]);
+  }, [chapter, endpoint, enabled, engine, foreground, paragraph]);
 
   return translated;
 }
