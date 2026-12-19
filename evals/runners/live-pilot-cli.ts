@@ -18,6 +18,7 @@ import {
   checkoutState,
   compareManifestSchema,
   planComparison,
+  productionCandidate,
   providerUrl,
 } from "./live-compare.ts";
 import { capturePilotLearnCall, checkPilotAvailability } from "./live-pilot.ts";
@@ -94,10 +95,16 @@ const availability: Record<string, Availability> = Object.fromEntries(
     }),
   ),
 );
+// `--providers=codex,claude` limits a controlled repeat to some arms.
+const only = args
+  .find((arg) => arg.startsWith("--providers="))
+  ?.slice("--providers=".length)
+  .split(",");
 const ready = new Set(
   Object.entries(availability)
     .filter(([, state]) => state.reachable && !state.busy)
-    .map(([id]) => id),
+    .map(([id]) => id)
+    .filter((id) => !only || only.includes(id)),
 );
 const plan = planComparison(manifest, ready);
 const meta = {
@@ -167,12 +174,7 @@ try {
       expectedVersion: spec.version,
       data: {
         level: manifest.level,
-        candidates: batch.map((c, index) => ({
-          candidate: index + 1,
-          lemma: c.lemma,
-          form: c.targetForm,
-          sentence: c.text,
-        })),
+        candidates: batch.map(productionCandidate),
       },
       outputSchema: combinedOutputSchema,
       validate: (data) => combinedSchema.safeParse(data).success,
