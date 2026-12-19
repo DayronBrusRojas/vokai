@@ -1,4 +1,10 @@
-import type { VisualMetrics } from "../../domain/decks.ts";
+import {
+  classifyMediaError,
+  isCardMediaDue,
+  mediaBackoffMs,
+  sanitizeMediaError,
+  type VisualMetrics,
+} from "../../domain/decks.ts";
 import { resolveVisual } from "../../domain/visuals.ts";
 import { getImageSearchProviders } from "../../providers/registry.ts";
 import { cacheImage, persistRetrievedImage } from "../../storage/media.ts";
@@ -14,6 +20,8 @@ export async function completeImages({
   markResource,
   visualMetrics,
   reportImages,
+  now,
+  mediaMaxAttempts,
 }: MediaBatch & {
   visualMetrics: VisualMetrics;
   reportImages: () => Promise<void>;
@@ -38,8 +46,11 @@ export async function completeImages({
     }),
   );
   for (const card of pending) {
-    if (card.mediaCheckpoint?.image) continue;
+    if (!isCardMediaDue(card, "image", now)) continue;
     signal.throwIfAborted();
+    const prevRecovery = card.mediaCheckpoint?.imageRecovery;
+    const prevAttempts = prevRecovery?.attempts ?? 0;
+    const maxAttempts = prevRecovery?.maxAttempts ?? mediaMaxAttempts;
 
     if (
       !card.visual ||
@@ -56,6 +67,12 @@ export async function completeImages({
           card.visual?.reasoning ||
           "Concepto abstracto gramatical sin imagen necesaria.",
         durationMs: 0,
+      };
+      card.mediaCheckpoint = {
+        audio: card.mediaCheckpoint?.audio ?? false,
+        ...card.mediaCheckpoint,
+        image: true,
+        imageRecovery: { state: "omitted", attempts: prevAttempts },
       };
       await markResource(card, "image");
       continue;
@@ -76,6 +93,8 @@ export async function completeImages({
       await reportImages();
     }
     const visualSignal = AbortSignal.any([signal, AbortSignal.timeout(24_000)]);
+    let resolutionError: unknown;
+    let cacheFailed = false;
     const visual = await resolveVisual(card.visual, {
       approvedForSense: reused,
       searches: searchProviders,
@@ -86,31 +105,38 @@ export async function completeImages({
         const persisted = await persistRetrievedImage(
           asset,
           visualSignal,
-        ).catch(() => undefined);
+        ).catch((error) => {
+          resolutionError = error;
+          return undefined;
+        });
         if (!persisted) queries.downloadErrors++;
         return persisted;
       },
       signal: visualSignal,
-    }).catch(() => ({
-      status:
-        card.visual?.visualStrategy === "generate"
-          ? ("pending" as const)
-          : ("no-image" as const),
-      incomplete: true,
-      candidates: [],
-      strategy: card.visual?.visualStrategy ?? ("search" as const),
-      outcome:
-        card.visual?.visualStrategy === "generate"
-          ? ("pending" as const)
-          : ("rejected" as const),
-      avoidedGeneration: false as const,
-      rejectedCount: 0,
-      cacheMs: 0,
-      searchMs: 0,
-      generateMs: 0,
-      reason:
-        "No se pudo completar la resolución visual dentro del límite de tiempo.",
-    }));
+    }).catch((error) => {
+      signal.throwIfAborted();
+      resolutionError = error;
+      return {
+        status:
+          card.visual?.visualStrategy === "generate"
+            ? ("pending" as const)
+            : ("no-image" as const),
+        incomplete: true,
+        candidates: [],
+        strategy: card.visual?.visualStrategy ?? ("search" as const),
+        outcome:
+          card.visual?.visualStrategy === "generate"
+            ? ("pending" as const)
+            : ("rejected" as const),
+        avoidedGeneration: false as const,
+        rejectedCount: 0,
+        cacheMs: 0,
+        searchMs: 0,
+        generateMs: 0,
+        reason:
+          "No se pudo completar la resolución visual dentro del límite de tiempo.",
+      };
+    });
     queries.rejected += visual.rejectedCount;
 
     visualMetrics.cacheMs += visual.cacheMs;
@@ -170,6 +196,7 @@ export async function completeImages({
         } else {
           visualMetrics.imagesRejected += 1;
         }
+        cacheFailed = true;
       }
     } else if (visual.status === "pending") {
       card.imageStatus = "pending";
@@ -191,6 +218,78 @@ export async function completeImages({
         avoidedGeneration: false,
         reason: visual.reason,
         durationMs: stepDurationMs,
+      };
+    }
+    const checkpointBase = {
+      audio: card.mediaCheckpoint?.audio ?? false,
+      ...card.mediaCheckpoint,
+    };
+    const isRecoverableFailure =
+      cacheFailed ||
+      visual.status === "pending" ||
+      (visual.status === "no-image" && visual.incomplete);
+    if (card.imageStatus === "attached") {
+      card.mediaCheckpoint = {
+        ...checkpointBase,
+        image: true,
+        imageRecovery: { state: "available", attempts: prevAttempts },
+      };
+    } else if (isRecoverableFailure) {
+      const attempts = prevAttempts + 1;
+      const errorKind = resolutionError
+        ? classifyMediaError(resolutionError)
+        : "temporary";
+      const message = sanitizeMediaError(
+        resolutionError,
+        card.imageResolution?.reason ??
+          "No se pudo resolver la imagen temporalmente.",
+      );
+      if (errorKind === "permanent") {
+        card.mediaCheckpoint = {
+          ...checkpointBase,
+          image: true,
+          imageRecovery: {
+            state: "permanent_failure",
+            attempts,
+            maxAttempts,
+            lastErrorKind: "permanent",
+            lastError: message,
+          },
+        };
+      } else if (attempts >= maxAttempts) {
+        card.mediaCheckpoint = {
+          ...checkpointBase,
+          image: true,
+          imageRecovery: {
+            state: "exhausted",
+            attempts,
+            maxAttempts,
+            lastErrorKind: "temporary",
+            lastError: message,
+          },
+        };
+      } else {
+        card.mediaCheckpoint = {
+          ...checkpointBase,
+          image: false,
+          imageRecovery: {
+            state: "retryable_failure",
+            attempts,
+            maxAttempts,
+            nextRetryAt: new Date(now + mediaBackoffMs(attempts)).toISOString(),
+            lastErrorKind: "temporary",
+            lastError: message,
+          },
+        };
+      }
+    } else {
+      // Clean search completion with no valid match (e.g., optional visual): terminal, not a failure.
+      card.mediaCheckpoint = {
+        audio: checkpointBase.audio,
+        ...(checkpointBase.audioRecovery
+          ? { audioRecovery: checkpointBase.audioRecovery }
+          : {}),
+        image: true,
       };
     }
     metrics.imageMs = (metrics.imageMs ?? 0) + stepDurationMs;

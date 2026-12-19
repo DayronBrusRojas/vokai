@@ -21,6 +21,7 @@ import {
 } from "../providers/kokoro.ts";
 import { getImageSearchProviders } from "../providers/registry.ts";
 import { cacheImage, persistRetrievedImage } from "../storage/media.ts";
+import { resolvePromptSpec } from "../../prompts/registry.mjs";
 import {
   COMMON_SYSTEM_PROMPT,
   loadPromptsV2,
@@ -288,6 +289,8 @@ export async function regenerateCardField(
         avoidExamples: card.examples.map((e) => e.text),
       },
       signal,
+      undefined,
+      resolvePromptSpec("example"),
     );
     const esResult = await runStructured(
       provider,
@@ -303,6 +306,8 @@ export async function regenerateCardField(
         englishExample: enResult.englishExample,
       },
       signal,
+      undefined,
+      resolvePromptSpec("exampleTranslation"),
     );
     const nextExamples = [
       { text: enResult.englishExample, translation: esResult.spanishExample },
@@ -338,6 +343,8 @@ export async function regenerateCardField(
         englishExample: card.examples[0]?.text ?? "",
       },
       signal,
+      undefined,
+      resolvePromptSpec("translation"),
     );
     return {
       ...card,
@@ -387,6 +394,8 @@ export async function regenerateCardField(
           : undefined,
     },
     signal,
+    undefined,
+    resolvePromptSpec("meaning"),
   );
   const transRes = await runStructured(
     provider,
@@ -398,6 +407,8 @@ export async function regenerateCardField(
       englishOriginal: card.evidence.text,
     },
     signal,
+    undefined,
+    resolvePromptSpec("translation"),
   );
   const phonetics = resolveWordPhonetics({
     word: card.originalForm,

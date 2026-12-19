@@ -71,6 +71,7 @@ export const phoneticsSchema = z.object({
   variants: z.array(phoneticVariantSchema).max(6).optional(),
   selectedVariantIndex: z.number().int().nonnegative().optional(),
   matchedByContext: z.boolean().optional(),
+  ambiguous: z.boolean().optional(),
 });
 
 export const visualDirectionSchema = z.object({

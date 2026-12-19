@@ -18,7 +18,11 @@ import {
   generateDeck,
   safeGenerationMessage,
 } from "../src/workflow/generate.ts";
-import { AgentFailure } from "../src/domain/agent-runtime.ts";
+import {
+  AgentFailure,
+  agentFailureKind,
+  shouldPauseJob,
+} from "../src/domain/agent-runtime.ts";
 import { hasPreparedReadingPlan } from "../src/domain/decks.ts";
 import { pilotLanguageModel } from "../src/agents/pilot.ts";
 import {
@@ -95,18 +99,26 @@ try {
               candidates: result.candidates.length,
             }),
           );
-        } catch {
+        } catch (error) {
           if (controller.signal.aborted) {
             await requeueAnalysis(analysis);
           } else {
-            await writeAnalysis(
-              analysis,
-              "done",
-              emptyAnalysis(
-                timeout.aborted ? "TIMEOUT" : "UNCERTAIN_EXTRACTION",
-                ["El análisis se interrumpió. Puedes volver a intentarlo."],
+            const kind = timeout.aborted ? "timeout" : agentFailureKind(error);
+            const fallbackState =
+              kind === "timeout"
+                ? "TIMEOUT"
+                : kind === "insufficient_content"
+                  ? "INSUFFICIENT_CONTENT"
+                  : kind === "network" || kind === "bad_gateway"
+                    ? "NETWORK_ERROR"
+                    : "UNCERTAIN_EXTRACTION";
+            const failed = emptyAnalysis(fallbackState, [
+              safeGenerationMessage(
+                error instanceof AgentFailure ? error : new AgentFailure(kind),
               ),
-            );
+            ]);
+            failed.errorKind = kind;
+            await writeAnalysis(analysis, "done", failed);
           }
         }
         continue;
@@ -166,10 +178,20 @@ try {
           job.input.maxCards,
         );
         sourceAnalysisMs = Math.round(performance.now() - analysisStarted);
-        if (!isUsable(analysis.state) || !analysis.candidates.length)
+        if (!isUsable(analysis.state) || !analysis.candidates.length) {
+          if (analysis.errorKind) throw new AgentFailure(analysis.errorKind);
+          if (
+            analysis.state === "INSUFFICIENT_CONTENT" ||
+            !analysis.candidates.length
+          )
+            throw new AgentFailure("insufficient_content");
+          if (analysis.state === "TIMEOUT") throw new AgentFailure("timeout");
+          if (analysis.state === "NETWORK_ERROR")
+            throw new AgentFailure("network");
           throw new Error(
             "No pudimos preparar tarjetas con el texto de esa página. Puedes volver a intentarlo con el fragmento pegado.",
           );
+        }
       }
       const result = await generateDeck(
         job.input,
@@ -211,23 +233,25 @@ try {
       );
     } catch (error) {
       const canRetryStorage = isTransientDeckStorageError(error);
+      const kind = canRetryStorage
+        ? "storage_failure"
+        : controller.signal.aborted
+          ? "cancelled"
+          : agentFailureKind(error);
       const message = canRetryStorage
-        ? "Se interrumpió la conexión con la biblioteca. Reanuda desde las tarjetas guardadas."
+        ? new AgentFailure("storage_failure", error).message
         : safeGenerationMessage(error);
-      if (
-        canRetryStorage ||
-        (error instanceof AgentFailure &&
-          (error.kind === "quota" || error.kind === "session"))
-      ) {
-        await pauseLeasedJob(job, message);
+      if (canRetryStorage || shouldPauseJob(kind)) {
+        await pauseLeasedJob(job, message, kind);
       } else if (controller.signal.aborted) {
         await requeueLeasedJob(job);
       } else {
-        await finishJob(job, { error: message });
+        await finishJob(job, { error: message, errorKind: kind });
       }
       console.error(
         JSON.stringify({
           status: "error",
+          errorKind: kind,
           kind: error instanceof Error ? error.name : "unknown",
           message,
           location:

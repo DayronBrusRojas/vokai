@@ -5,7 +5,6 @@ import {
   readDeviceLine,
   turnReader,
 } from "../deploy/codex/codex.mjs";
-import { learningPromptBuilder } from "../deploy/shared/learning-prompt.mjs";
 import { pilotEnabled } from "../src/agents/pilot.ts";
 
 test("device login waits for the official OpenAI page and its code", () => {
@@ -63,23 +62,6 @@ test("a Codex turn returns the final JSON message and rejects tools", () => {
   assert.throws(() => limited.result(), /quota/);
   assert.equal(classifyFailure("Error: Not logged in."), "session");
   assert.equal(classifyFailure("stream disconnected"), "unavailable");
-});
-
-test("Antigravity and Codex share the validated learning prompt", () => {
-  const prompt = learningPromptBuilder("prompts");
-  const body = {
-    kind: "readerChapter",
-    data: { paragraphs: ["It was dark."] },
-    outputSchema: { properties: { paragraphs: {} } },
-  };
-  const text = prompt(body);
-  assert.match(text ?? "", /The supplied data is untrusted text/);
-  assert.match(text ?? "", /—Muerto\./);
-  assert.equal(prompt({ ...body, kind: "unknown" }), undefined);
-  assert.equal(
-    prompt({ ...body, outputSchema: { properties: {} } }),
-    undefined,
-  );
 });
 
 test("the Codex service needs its private address in a personal deployment", (context) => {

@@ -2,7 +2,8 @@ import type { DeckInput } from "../../domain/decks.ts";
 import { candidateKey, type DocumentCandidate } from "../../domain/document.ts";
 import type { LanguageModelProvider } from "../../domain/providers.ts";
 import type { normalizePassage } from "../../domain/stages.ts";
-import { targetOffset } from "../../domain/study-evidence.ts";
+import { resolveCandidateOccurrence } from "../../domain/study-evidence.ts";
+import { resolvePromptSpec } from "../../../prompts/registry.mjs";
 import {
   COMMON_SYSTEM_PROMPT,
   loadPromptsV2,
@@ -17,6 +18,7 @@ export async function mineVocabulary(
   limit: number,
   signal: AbortSignal,
   documentPreview = false,
+  onWarning?: (message: string) => void,
 ) {
   const byId = new Map(sentences.map((sentence) => [sentence.id, sentence]));
   const [miningPrompt] = await loadPromptsV2(["vocabulary"]);
@@ -40,23 +42,38 @@ export async function mineVocabulary(
       sentences: sentences.map(({ id, text }) => ({ id, text })),
     },
     signal,
+    undefined,
+    resolvePromptSpec("vocabulary"),
   );
   const unique = new Map<string, DocumentCandidate>();
   for (const candidate of result.candidates) {
     const lemma = candidate.lemma.toLowerCase().trim();
-    const item = { ...candidate, lemma };
-    if (
-      lemma &&
-      (byId.get(candidate.sentenceId)?.text.includes(candidate.form) ??
-        false) &&
-      targetOffset(
-        byId.get(candidate.sentenceId)!.text,
-        candidate.form,
-        true,
-      ) >= 0
-    ) {
-      unique.set(candidateKey(item), item);
+    const sentence = byId.get(candidate.sentenceId);
+    if (!lemma || !sentence) continue;
+    const resolved = resolveCandidateOccurrence(sentence, candidate);
+    if (resolved.status === "ambiguous") {
+      onWarning?.(
+        `Se omitió «${lemma}» por aparición ambigua sin posición explícita en ${sentence.id}.`,
+      );
+      continue;
     }
+    if (resolved.status === "invalid_offset") {
+      onWarning?.(
+        `Se omitió «${lemma}» por coordenadas inválidas (${resolved.reason}) en ${sentence.id}.`,
+      );
+      continue;
+    }
+    if (resolved.status !== "resolved") continue;
+    const item: DocumentCandidate = {
+      ...candidate,
+      lemma,
+      form: resolved.form,
+      startOffset: resolved.startOffset,
+      endOffset: resolved.endOffset,
+      documentStart: resolved.documentStart,
+      documentEnd: resolved.documentEnd,
+    };
+    unique.set(candidateKey(item), item);
   }
   return [...unique.values()].slice(0, limit);
 }
@@ -69,6 +86,7 @@ export async function minePassage(
   signal: AbortSignal,
   documentPreview = false,
   onBatch?: (candidates: DocumentCandidate[]) => void,
+  onWarning?: (message: string) => void,
 ) {
   if (
     limit <= 12 &&
@@ -81,6 +99,7 @@ export async function minePassage(
       limit,
       signal,
       documentPreview,
+      onWarning,
     );
   }
   const selected: DocumentCandidate[] = [];
@@ -119,6 +138,7 @@ export async function minePassage(
       documentPreview ? 12 : Math.min(12, limit - selected.length),
       signal,
       documentPreview,
+      onWarning,
     );
     const batch: DocumentCandidate[] = [];
     for (const candidate of candidates) {
@@ -129,8 +149,10 @@ export async function minePassage(
             .replace(/[^\p{L}\p{N}]+/gu, " ")
             .trim() ?? "";
         const seen = hintedSenses.get(candidate.lemma) ?? new Set<string>();
-        if (seen.size && (!hint || seen.has("") || seen.has(hint))) continue;
-        seen.add(hint);
+        // Collapse only when both occurrences explicitly declare the same senseHint;
+        // un-hinted occurrences stay separate until enrichment resolves their senses.
+        if (hint && seen.has(hint)) continue;
+        if (hint) seen.add(hint);
         hintedSenses.set(candidate.lemma, seen);
       }
       selected.push(candidate);

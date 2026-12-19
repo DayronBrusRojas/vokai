@@ -8,9 +8,10 @@ RUN apt-get update \
     && npm install --global --no-fund --no-audit "@openai/codex@${CODEX_VERSION}" \
     && npm cache clean --force \
     && install -d -m 0700 -o node -g node /home/node/.codex /workspace
-COPY --chown=node:node deploy/codex/codex.mjs deploy/codex/server.mjs deploy/shared/learning-prompt.mjs /pilot/
+COPY --chown=node:node deploy/codex/codex.mjs deploy/codex/server.mjs /pilot/deploy/codex/
+COPY --chown=node:node deploy/shared/pilot-handler.mjs /pilot/deploy/shared/
 COPY --chown=node:node prompts /pilot/prompts
 
 WORKDIR /workspace
 USER node
-ENTRYPOINT ["node", "/pilot/server.mjs"]
+ENTRYPOINT ["node", "/pilot/deploy/codex/server.mjs"]

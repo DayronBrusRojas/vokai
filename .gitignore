@@ -44,6 +44,7 @@ temp/
 /generated-media/
 /public/vokai/story/audio/
 /exports/
+/evals/results/local/
 
 # Private workspace state
 .vscode/

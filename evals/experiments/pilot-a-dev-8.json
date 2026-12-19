@@ -1,0 +1,32 @@
+{
+  "id": "pilot-a-dev-8",
+  "status": "ready_blocked_no_live_pilot",
+  "split": "dev_only",
+  "holdoutAccessed": false,
+  "maxRequestsBudget": 4,
+  "globalPilotMaxRequests": 12,
+  "globalProvisionalCap": 52,
+  "consumedRequests": 0,
+  "batchSize": 4,
+  "caseIds": [
+    "dev-poly-01",
+    "dev-poly-02",
+    "dev-poly-03",
+    "dev-phr-01",
+    "dev-phr-02",
+    "dev-het-01",
+    "dev-het-02",
+    "dev-het-03"
+  ],
+  "coverage": {
+    "polysemy": 3,
+    "phrasal_verb": 2,
+    "heteronym": 3
+  },
+  "labelCaveat": "All 3 heteronym pronunciations are backed by bundled CMUdict 3.0.0 (source_verified). All 8 Spanish glosses and senses remain ai_proposed awaiting founder manual review.",
+  "budgetBreakdown": {
+    "combinedBatches": 2,
+    "repairOrRetryReserve": 2,
+    "totalMax": 4
+  }
+}

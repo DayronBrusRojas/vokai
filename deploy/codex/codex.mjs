@@ -167,7 +167,8 @@ export async function runCodex(signal, prompt, preference = "fast") {
     const [code] = await once(child, "close");
     if (failure) throw new Error(failure);
     if (code !== 0) throw new Error(classifyFailure(stderr));
-    return { data: reader.result(), model: `Codex · ${effort}` };
+    // `codex exec --json` does not report the model, so none is claimed.
+    return { data: reader.result() };
   } catch (error) {
     throw new Error(
       ["session", "quota", "timeout", "invalid"].includes(error.message)
@@ -180,18 +181,23 @@ export async function runCodex(signal, prompt, preference = "fast") {
   }
 }
 
-export async function loginStatus() {
+/** Resolves when the CLI has a stored session; throws "session" otherwise. */
+export async function checkSession(signal) {
+  signal.throwIfAborted();
   const child = codexProcess(["login", "status"]);
+  const stop = () => child.kill("SIGKILL");
+  signal.addEventListener("abort", stop, { once: true });
   child.stdin.end();
   child.stdout.resume();
   child.stderr.resume();
-  const timer = setTimeout(() => child.kill("SIGKILL"), 15_000);
+  let code;
   try {
-    const [code] = await once(child, "close");
-    return code === 0;
+    [code] = await once(child, "close");
   } catch {
     throw new Error("unavailable");
   } finally {
-    clearTimeout(timer);
+    signal.removeEventListener("abort", stop);
   }
+  if (signal.aborted) throw new Error("timeout");
+  if (code !== 0) throw new Error("session");
 }

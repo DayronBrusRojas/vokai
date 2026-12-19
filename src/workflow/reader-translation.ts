@@ -7,6 +7,7 @@ import {
   type PreparedSentence,
   type ReaderSentence,
 } from "../domain/reader-translation.ts";
+import { resolvePromptSpec } from "../../prompts/registry.mjs";
 import { COMMON_SYSTEM_PROMPT, runStructured } from "./generate.ts";
 
 export async function translateReaderSentences(
@@ -41,6 +42,7 @@ export async function translateReaderSentences(
     },
     signal,
     z.toJSONSchema(schema),
+    resolvePromptSpec("readerSentences"),
   );
   const entries = new Map<number, PreparedSentence>();
   for (const entry of raw.sentences) {

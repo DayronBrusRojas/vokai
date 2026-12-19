@@ -1,4 +1,5 @@
 import { dictionary as cmuDict } from "cmu-pronouncing-dictionary";
+import { findTargetOffsets } from "./study-evidence.ts";
 
 export type Accent = "en-US" | "en-GB";
 
@@ -35,6 +36,7 @@ export interface PhoneticsInfo {
   variants?: PhoneticVariant[];
   selectedVariantIndex?: number;
   matchedByContext?: boolean;
+  ambiguous?: boolean;
 }
 
 interface HeteronymRule {
@@ -543,12 +545,47 @@ export function ipaToSpanishApprox(ipa: string): string {
     .trim();
 }
 
+/**
+ * Masks every occurrence of `target` other than the active `[targetOffset, targetEnd]`
+ * span so neighboring identical heteronyms (e.g. "record the record") cannot
+ * trigger each other's contextual regex rules.
+ */
+function scopedEvidenceWindow(
+  evidence: string,
+  target: string,
+  targetOffset?: number,
+  targetEnd?: number,
+) {
+  if (!evidence || targetOffset === undefined) return evidence;
+  const end = targetEnd ?? targetOffset + target.length;
+  if (targetOffset < 0 || end <= targetOffset || end > evidence.length) {
+    return evidence;
+  }
+  const matches = findTargetOffsets(evidence, target, false);
+  const active = matches.find(
+    (span) => span.start === targetOffset && span.end === end,
+  );
+  if (!active || matches.length <= 1) return evidence;
+
+  let out = "";
+  let cursor = 0;
+  for (const span of matches) {
+    if (span.start === active.start && span.end === active.end) continue;
+    out += evidence.slice(cursor, span.start) + "___";
+    cursor = span.end;
+  }
+  out += evidence.slice(cursor);
+  return out;
+}
+
 export function resolveWordPhonetics(params: {
   word: string;
   lemma?: string;
   partOfSpeech?: string;
   gloss?: string;
   evidenceText?: string;
+  targetOffset?: number;
+  targetEnd?: number;
   accent?: Accent;
   preferredVariantIndex?: number;
   ukEstimateIpa?: string;
@@ -624,12 +661,17 @@ export function resolveWordPhonetics(params: {
 
   let selectedIndex = 0;
   let matchedByContext = false;
+  let ambiguous = false;
   if (rules && usVariants.length > 1) {
     const pos = params.partOfSpeech ?? "";
     const gloss = params.gloss ?? "";
-    const evidence = params.evidenceText ?? "";
-    let bestScore = 0;
-    usVariants.forEach((variant, idx) => {
+    const evidence = scopedEvidenceWindow(
+      params.evidenceText ?? "",
+      target,
+      params.targetOffset,
+      params.targetEnd,
+    );
+    const scores = usVariants.map((variant, idx) => {
       const rule = rules.find((r) => r.entryKey === variant.entryKey);
       let score = 0;
       if (rule) {
@@ -643,12 +685,19 @@ export function resolveWordPhonetics(params: {
       ) {
         score += 0.5;
       }
-      if (score > bestScore) {
-        bestScore = score;
-        selectedIndex = idx;
-        matchedByContext = bestScore >= 2;
-      }
+      return score;
     });
+    const maxScore = Math.max(...scores);
+    const winners = scores.flatMap((score, idx) =>
+      score === maxScore ? [idx] : [],
+    );
+    selectedIndex = winners[0] ?? 0;
+    if (maxScore > 0 && winners.length === 1) {
+      matchedByContext = maxScore >= 2;
+    } else {
+      matchedByContext = false;
+      ambiguous = true;
+    }
   } else if (
     typeof params.preferredVariantIndex === "number" &&
     params.preferredVariantIndex >= 0 &&
@@ -656,6 +705,8 @@ export function resolveWordPhonetics(params: {
   ) {
     selectedIndex = params.preferredVariantIndex;
     matchedByContext = true;
+  } else if (usVariants.length > 1) {
+    ambiguous = true;
   }
 
   if (accent === "en-GB") {
@@ -698,6 +749,7 @@ export function resolveWordPhonetics(params: {
         variants: ukVariants.length > 1 ? ukVariants : usVariants,
         selectedVariantIndex: ukVariants.length > 1 ? selectedIndex : undefined,
         matchedByContext,
+        ...(ambiguous ? { ambiguous: true } : {}),
       };
     }
     return {
@@ -735,12 +787,15 @@ export function resolveWordPhonetics(params: {
           usVariants.length > 1
             ? matchedByContext
               ? `Variante ${selectedIndex + 1} de ${usVariants.length} seleccionada por contexto.`
-              : `Múltiples variantes (${usVariants.length}); requiere selección contextual.`
+              : ambiguous
+                ? `Evidencia insuficiente o ambigua (${usVariants.length} variantes posibles); verifica la pronunciación contextual.`
+                : `Múltiples variantes (${usVariants.length}); requiere selección contextual.`
             : undefined,
       },
       variants: usVariants,
       selectedVariantIndex: selectedIndex,
       matchedByContext,
+      ...(ambiguous ? { ambiguous: true } : {}),
     };
   }
 

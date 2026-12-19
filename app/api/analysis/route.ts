@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { pilotLanguageModel } from "../../../src/agents/pilot";
-import { AgentFailure } from "../../../src/domain/agent-runtime";
+import {
+  AgentFailure,
+  agentFailureHttpStatus,
+} from "../../../src/domain/agent-runtime";
 import { requestSchema } from "../../../src/domain/contracts";
 import {
   currentOwner,
@@ -47,7 +50,12 @@ export async function POST(request: Request) {
       ? Response.json({ id }, { status: 202 })
       : fail("Ya hay otro análisis en curso en este espacio.", 409);
   } catch (error) {
-    if (error instanceof AgentFailure) return fail(error.message, 409);
+    if (error instanceof AgentFailure)
+      return fail(
+        error.message,
+        agentFailureHttpStatus(error.kind),
+        error.kind,
+      );
     return serviceFailure(error);
   }
 }

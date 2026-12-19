@@ -103,7 +103,7 @@ services:
     build:
       context: .
       dockerfile: deploy/antigravity/Dockerfile
-    entrypoint: ["node", "/pilot/server.mjs"]
+    entrypoint: ["node", "/pilot/deploy/antigravity/server.mjs"]
     env_file:
       - path: /etc/dokploy/vokai-private/pilot.env
         required: false

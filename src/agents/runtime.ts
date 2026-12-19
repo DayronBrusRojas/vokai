@@ -1,9 +1,14 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
-import { AgentFailure, agentFailureKind } from "../domain/agent-runtime.ts";
+import {
+  AgentFailure,
+  agentFailureKind,
+  agentFailurePolicy,
+} from "../domain/agent-runtime.ts";
 import {
   providerOrder,
   type LanguageModelProvider,
+  type PromptDescriptor,
 } from "../domain/providers.ts";
 
 export interface AgentExecutionPolicy {
@@ -13,6 +18,7 @@ export interface AgentExecutionPolicy {
   allowExistingPlan: boolean;
   outputSchema?: Record<string, unknown>;
   maxAttempts?: number;
+  prompt?: PromptDescriptor;
 }
 
 export async function runStructured<T extends z.ZodType>(
@@ -34,37 +40,74 @@ export async function runStructured<T extends z.ZodType>(
     data,
     outputSchema:
       policy?.outputSchema ?? z.toJSONSchema(schema, { target: "draft-07" }),
+    ...(policy?.prompt ? { prompt: policy.prompt } : {}),
   };
   for (const [index, provider] of candidates.entries()) {
     const maxAttempts = policy?.maxAttempts ?? 2;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       signal.throwIfAborted();
+      let reportedTrace = false;
+      let attemptPrompt: PromptDescriptor | undefined;
+      let attemptModel: string | undefined;
+      const attemptPayload = {
+        ...payload,
+        onTrace(meta: { model?: string; prompt?: PromptDescriptor }) {
+          reportedTrace = true;
+          if (meta.prompt) attemptPrompt = meta.prompt;
+          if (meta.model) attemptModel = meta.model;
+        },
+      };
       const track = await provider.trackAttempt?.(
         payload.outputSchema,
         index > 0 || attempt > 0,
+        policy?.prompt,
       );
       let value: z.infer<T>;
+      const attemptTimeout = AbortSignal.timeout(180_000);
       try {
         value = schema.parse(
           await provider.generate(
-            payload,
-            AbortSignal.any([signal, AbortSignal.timeout(180_000)]),
+            attemptPayload,
+            AbortSignal.any([signal, attemptTimeout]),
           ),
         );
       } catch (error) {
-        const kind = agentFailureKind(error);
-        await track?.(signal.aborted ? "interrupted" : kind);
-        signal.throwIfAborted();
-        const persistent = kind === "quota" || kind === "session";
-        if (attempt + 1 < maxAttempts && !persistent) {
-          await delay(250, undefined, { signal });
+        const kind = attemptTimeout.aborted
+          ? "timeout"
+          : agentFailureKind(error);
+        const policy = agentFailurePolicy(kind);
+        const callerCancelled =
+          signal.aborted && agentFailureKind(signal.reason) !== "timeout";
+        await track?.(
+          callerCancelled ? "interrupted" : kind,
+          attemptPrompt,
+          attemptModel,
+        );
+        if (signal.aborted) {
+          if (agentFailureKind(signal.reason) === "timeout") {
+            throw new AgentFailure("timeout", error);
+          }
+          throw new AgentFailure("cancelled", error);
+        }
+        if (attempt + 1 < maxAttempts && policy.retryable) {
+          await delay(250 * 2 ** attempt, undefined, { signal });
           continue;
         }
-        if (kind === "invalid" || index === candidates.length - 1)
-          throw new AgentFailure(kind, error);
+        if (
+          !policy.allowAuthorizedFallback ||
+          index === candidates.length - 1
+        ) {
+          throw error instanceof AgentFailure
+            ? error
+            : new AgentFailure(kind, error);
+        }
         break;
       }
-      await track?.("ok");
+      await track?.(
+        "ok",
+        reportedTrace ? attemptPrompt : provider.lastPromptTrace?.(),
+        attemptModel,
+      );
       return value;
     }
   }

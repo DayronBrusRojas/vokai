@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { AgentFailure } from "../../../../../../src/domain/agent-runtime";
+import {
+  AgentFailure,
+  agentFailureHttpStatus,
+} from "../../../../../../src/domain/agent-runtime";
 import {
   currentOwner,
   fail,
@@ -46,7 +49,8 @@ export async function POST(
         error.kind === "session"
           ? "Conecta tu agente en Ajustes para traducir con contexto."
           : error.message,
-        error.kind === "quota" ? 429 : 409,
+        agentFailureHttpStatus(error.kind),
+        error.kind,
       );
     return serviceFailure(error);
   }

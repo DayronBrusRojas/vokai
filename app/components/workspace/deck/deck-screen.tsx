@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowLeft } from "lucide-react";
+import { isCardMediaRecoverable } from "../../../../src/domain/decks";
 import type { DeckDetail, StudyCard } from "../../../../src/domain/decks";
 import { DeckGenerationDetails } from "../../agents/generation-usage";
 import { MazoDetail } from "../../decks/mazos";
@@ -44,6 +45,11 @@ function CompletedDeck({
       </section>
     );
   }
+  const partialMedia = deck.cards.some(
+    (card) =>
+      isCardMediaRecoverable(card, "image") ||
+      isCardMediaRecoverable(card, "audio"),
+  );
   const failed = deck.progress.metrics?.failedCandidateKeys?.length ?? 0;
   return (
     <>
@@ -72,14 +78,16 @@ function CompletedDeck({
         onPractice={(count) => actions.onStudy(deck, count)}
       />
       <DeckGenerationDetails key={`generation-${deck.id}`} deck={deck} />
-      {failed > 0 && (
+      {(failed > 0 || partialMedia) && (
         <button
           type="button"
           className="secondary"
           disabled={busy}
           onClick={() => actions.onGeneration("retryFailed")}
         >
-          Reintentar {failed} tarjetas pendientes
+          {failed > 0
+            ? `Reintentar ${failed} tarjetas pendientes`
+            : "Reintentar multimedia pendiente"}
         </button>
       )}
     </>

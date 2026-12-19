@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { pilotLanguageModel } from "../../../agents/pilot.ts";
+import { resolvePromptSpec } from "../../../../prompts/registry.mjs";
 import { runStructured } from "../../../workflow/generate.ts";
 import { AgentFailure } from "../../../domain/agent-runtime.ts";
 
@@ -52,6 +53,7 @@ export async function translateParagraphs(input: {
     },
     input.signal,
     z.toJSONSchema(schema),
+    resolvePromptSpec("readerChapter"),
   );
   const sources = new Map(input.batch.map(({ index, text }) => [index, text]));
   const translated = new Map<number, string>();

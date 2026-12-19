@@ -4,7 +4,11 @@ import { runStructured as runValidated } from "../../agents/runtime.ts";
 import { isAuthorizedPilotProvider } from "../../agents/pilot.ts";
 import { candidateSchema } from "../../domain/document.ts";
 import type { DeckInput } from "../../domain/decks.ts";
-import type { LanguageModelProvider } from "../../domain/providers.ts";
+import type {
+  LanguageModelProvider,
+  PromptDescriptor,
+} from "../../domain/providers.ts";
+import { resolvePromptSpec } from "../../../prompts/registry.mjs";
 
 export function runStructured<T extends z.ZodType>(
   provider: LanguageModelProvider,
@@ -13,6 +17,7 @@ export function runStructured<T extends z.ZodType>(
   data: unknown,
   signal: AbortSignal,
   outputSchema?: Record<string, unknown>,
+  prompt?: PromptDescriptor,
 ) {
   return runValidated(provider, schema, instructions, data, signal, {
     allowExistingPlan: isAuthorizedPilotProvider(provider),
@@ -20,6 +25,7 @@ export function runStructured<T extends z.ZodType>(
     authorizedFallbackIds: [],
     outputSchema,
     maxAttempts: outputSchema ? 1 : undefined,
+    prompt,
   });
 }
 
@@ -84,7 +90,7 @@ export const translationsSchema = z.object({
     .max(4),
 });
 
-const combinedSchema = z.object({
+export const combinedSchema = z.object({
   entries: z
     .array(
       meaningsSchema.shape.entries.element
@@ -101,7 +107,7 @@ const combinedSchema = z.object({
     .max(8),
 });
 const combinedEnvelope = z.object({ entries: z.array(z.unknown()).max(8) });
-const combinedOutputSchema = z.toJSONSchema(combinedSchema, {
+export const combinedOutputSchema = z.toJSONSchema(combinedSchema, {
   target: "draft-07",
 });
 
@@ -118,6 +124,7 @@ export function requestCombinedEntries(
     { level, candidates },
     signal,
     combinedOutputSchema,
+    resolvePromptSpec("combined"),
   );
 }
 

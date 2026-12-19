@@ -1,114 +1,31 @@
+import { AgentFailure } from "../domain/agent-runtime.ts";
+import type {
+  LanguageModelProvider,
+  PromptDescriptor,
+} from "../domain/providers.ts";
 import {
-  AgentFailure,
-  type AgentFailureKind,
-} from "../domain/agent-runtime.ts";
-import type { LanguageModelProvider } from "../domain/providers.ts";
+  assembleAuthoritativePrompt,
+  resolvePromptSpec,
+} from "../../prompts/registry.mjs";
 import type { ExecutionScope } from "../domain/agent-usage.ts";
 import { trackAgentExecution } from "../storage/agent-usage.ts";
 import { database } from "../storage/decks.ts";
 import { learningTask } from "./learning-task.ts";
-
+import { pilotCall, pilotEnabled, pilotServices } from "./pilot-service.ts";
 import type { PilotAccount, PilotService } from "./pilot-types.ts";
 
+export {
+  PilotBusyError,
+  pilotCall,
+  pilotEnabled,
+  pilotRequestAllowed,
+} from "./pilot-service.ts";
 export type {
   PilotAccount,
   PilotAttempt,
   PilotQuota,
   PilotService,
 } from "./pilot-types.ts";
-
-const services = {
-  antigravity: {
-    label: "Antigravity",
-    url: "http://antigravity:3812",
-    env: "VOKAI_AGENT_PILOT_URL",
-  },
-  codex: {
-    label: "OpenAI Codex",
-    url: "http://codex:3813",
-    env: "VOKAI_CODEX_PILOT_URL",
-  },
-} as const;
-
-/** Without a service, reports whether any private agent service is enabled. */
-export function pilotEnabled(service?: PilotService): boolean {
-  if (!service) return pilotEnabled("antigravity") || pilotEnabled("codex");
-  const origin = process.env.VOKAI_AGENT_PILOT_ORIGIN;
-  const url = process.env[services[service].env];
-  const token = process.env.VOKAI_AGENT_PILOT_TOKEN;
-  if (!origin || !url || !token || token.length < 32) return false;
-  try {
-    return (
-      (["http://localhost", "http://127.0.0.1", "http://[::1]"].includes(
-        new URL(origin).origin.replace(/:\d+$/, ""),
-      ) ||
-        (new URL(origin).protocol === "https:" &&
-          process.env.VOKAI_SECURE_COOKIE === "1" &&
-          /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(
-            process.env.VOKAI_PERSONAL_WORKSPACE_ID ?? "",
-          ) &&
-          url === services[service].url)) &&
-      new URL(origin).origin === origin &&
-      /^https?:$/.test(new URL(url).protocol)
-    );
-  } catch {
-    return false;
-  }
-}
-
-export function pilotRequestAllowed(request: Request) {
-  if (!pilotEnabled()) return false;
-  const origin = process.env.VOKAI_AGENT_PILOT_ORIGIN;
-  if (request.headers.get("host") !== new URL(origin!).host) return false;
-  const site = request.headers.get("sec-fetch-site");
-  const supplied = request.headers.get("origin");
-  if (site && site !== "same-origin") return false;
-  return supplied ? supplied === origin : site === "same-origin";
-}
-
-export async function pilotCall<T>(
-  path: string,
-  method: "GET" | "POST",
-  body?: unknown,
-  signal?: AbortSignal,
-  service: PilotService = "antigravity",
-): Promise<T> {
-  if (!pilotEnabled(service)) throw new AgentFailure("session");
-  const response = await fetch(
-    new URL(path, process.env[services[service].env]),
-    {
-      method,
-      headers: {
-        Authorization: `Bearer ${process.env.VOKAI_AGENT_PILOT_TOKEN}`,
-        "Content-Type": "application/json",
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: signal ?? AbortSignal.timeout(20_000),
-      cache: "no-store",
-      redirect: "error",
-    },
-  ).catch(() => {
-    throw new AgentFailure(signal?.aborted ? "timeout" : "unavailable");
-  });
-  const result = await response.json();
-  if (response.ok) return result as T;
-  if (response.status === 409) throw new PilotBusyError(service);
-  const kind: AgentFailureKind = [
-    "session",
-    "quota",
-    "timeout",
-    "invalid",
-  ].includes(result.error)
-    ? result.error
-    : "unavailable";
-  throw new AgentFailure(kind);
-}
-
-export class PilotBusyError extends Error {
-  constructor(service: PilotService = "antigravity") {
-    super(`${services[service].label} está procesando otra solicitud.`);
-  }
-}
 
 export async function getPilotAccount(
   owner: string,
@@ -129,7 +46,7 @@ export async function claimPilot(
 ) {
   await database().query(
     "INSERT INTO vokai_agent_pilot (provider, owner_id, name) VALUES ($2, $1, $3) ON CONFLICT DO NOTHING",
-    [owner, service, services[service].label],
+    [owner, service, pilotServices[service].label],
   );
   return getPilotAccount(owner, service);
 }
@@ -171,7 +88,10 @@ export async function activePilotService(owner: string) {
     "SELECT provider, primary_agent FROM vokai_agent_pilot WHERE owner_id=$1 AND attached AND verified",
     [owner],
   );
-  const ready = rows.filter((row) => pilotEnabled(row.provider));
+  const ready = rows.filter(
+    (row) =>
+      Object.hasOwn(pilotServices, row.provider) && pilotEnabled(row.provider),
+  );
   return (
     ready.find((row) => row.primary_agent) ??
     ready.find((row) => row.provider === "antigravity") ??
@@ -185,6 +105,21 @@ export function isAuthorizedPilotProvider(provider: LanguageModelProvider) {
   return authorizedProviders.has(provider);
 }
 
+function isValidPromptTrace(
+  value: unknown,
+): value is PromptDescriptor & { assembledHash: string } {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.taskId === "string" &&
+    typeof candidate.version === "string" &&
+    typeof candidate.templateHash === "string" &&
+    /^[a-f0-9]{64}$/.test(candidate.templateHash) &&
+    typeof candidate.assembledHash === "string" &&
+    /^[a-f0-9]{64}$/.test(candidate.assembledHash)
+  );
+}
+
 function accountProvider(
   owner: string,
   preference: PilotAccount["reasoning_mode"],
@@ -192,7 +127,7 @@ function accountProvider(
   scope?: ExecutionScope,
 ): LanguageModelProvider {
   let model: string | undefined;
-  let attemptModel: string | undefined;
+  let lastPrompt: PromptDescriptor | undefined;
   const provider: LanguageModelProvider = {
     id: service,
     capabilities: ["structuredOutput", "textGeneration"],
@@ -200,20 +135,23 @@ function accountProvider(
     billingMode: "existing-plan",
     combinedLearning: true,
     modelName: () => model,
+    lastPromptTrace: () => lastPrompt,
     ...(scope && {
-      async trackAttempt(schema, retry) {
+      async trackAttempt(schema, retry, prompt) {
         try {
+          const taskId = prompt?.taskId ?? learningTask(schema);
           const finish = await trackAgentExecution(
             owner,
             service,
             "isolated-profile",
             scope,
-            learningTask(schema),
+            taskId,
             retry,
+            prompt,
           );
-          return async (outcome) => {
+          return async (outcome, effectivePrompt, effectiveModel) => {
             try {
-              await finish(outcome, attemptModel);
+              await finish(outcome, effectiveModel, effectivePrompt ?? prompt);
             } catch {
               console.warn("No se pudo cerrar el registro de ejecución.");
             }
@@ -224,17 +162,52 @@ function accountProvider(
         }
       },
     }),
-    async generate({ outputSchema, data }, signal) {
-      attemptModel = undefined;
+    async generate({ outputSchema, data, prompt, onTrace }, signal) {
+      const taskId = prompt?.taskId ?? learningTask(outputSchema);
+      let expectedPrompt: PromptDescriptor;
+      try {
+        expectedPrompt = prompt
+          ? resolvePromptSpec(taskId, { expectedVersion: prompt.version })
+          : resolvePromptSpec(taskId);
+      } catch (error) {
+        throw new AgentFailure("invalid", error);
+      }
+      if (prompt && prompt.templateHash !== expectedPrompt.templateHash) {
+        throw new AgentFailure(
+          "invalid",
+          new Error(`Prompt template hash mismatch for ${taskId}`),
+        );
+      }
+      const expectedAssembled = assembleAuthoritativePrompt({
+        taskId: expectedPrompt.taskId,
+        requestedVersion: expectedPrompt.version,
+        requestedTemplateHash: expectedPrompt.templateHash,
+        outputSchema: outputSchema as { properties?: Record<string, unknown> },
+        serializedInput: "",
+      });
+      if (!expectedAssembled.ok) {
+        throw new AgentFailure(
+          "invalid",
+          new Error(
+            `Prompt assembly mismatch for ${taskId}: ${expectedAssembled.reason}`,
+          ),
+        );
+      }
       const account = await getPilotAccount(owner, service);
       if (!account?.attached || !account.verified)
         throw new AgentFailure("session");
       try {
-        const response = await pilotCall<{ data: unknown; model?: string }>(
+        const response = await pilotCall<{
+          data: unknown;
+          model?: string;
+          prompt?: unknown;
+        }>(
           "/learn",
           "POST",
           {
-            kind: learningTask(outputSchema),
+            kind: taskId,
+            promptVersion: expectedPrompt.version,
+            templateHash: expectedPrompt.templateHash,
             data,
             outputSchema,
             preference,
@@ -246,8 +219,35 @@ function accountProvider(
           signal,
           service,
         );
-        if (typeof response.model === "string")
-          model = attemptModel = response.model.slice(0, 120);
+        const callModel =
+          typeof response.model === "string"
+            ? response.model.slice(0, 120)
+            : undefined;
+        if (callModel) {
+          model = callModel;
+          onTrace?.({ model: callModel });
+        }
+        if (
+          !isValidPromptTrace(response.prompt) ||
+          response.prompt.taskId !== expectedPrompt.taskId ||
+          response.prompt.version !== expectedPrompt.version ||
+          response.prompt.templateHash !== expectedPrompt.templateHash ||
+          response.prompt.assembledHash !==
+            expectedAssembled.trace.assembledHash
+        ) {
+          throw new AgentFailure(
+            "invalid",
+            new Error(`Prompt execution trace mismatch for ${taskId}`),
+          );
+        }
+        const callPrompt: PromptDescriptor = {
+          taskId: response.prompt.taskId,
+          version: response.prompt.version,
+          templateHash: response.prompt.templateHash,
+          assembledHash: response.prompt.assembledHash,
+        };
+        lastPrompt = callPrompt;
+        onTrace?.({ model: callModel, prompt: callPrompt });
         return response.data;
       } catch (error) {
         if (error instanceof AgentFailure && error.kind === "session") {

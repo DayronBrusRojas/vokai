@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { pilotLanguageModel } from "../../../src/agents/pilot";
-import { AgentFailure } from "../../../src/domain/agent-runtime";
+import {
+  AgentFailure,
+  agentFailureHttpStatus,
+} from "../../../src/domain/agent-runtime";
 import { createDeckSchema } from "../../../src/domain/decks";
 import { candidateKey, isUsable } from "../../../src/domain/document";
 import { getAnalysis } from "../../../src/storage/analysis";
@@ -68,7 +71,12 @@ export async function POST(request: Request) {
         source: { kind: "text", text },
       };
     } catch (error) {
-      if (error instanceof AgentFailure) return fail(error.message, 409);
+      if (error instanceof AgentFailure)
+        return fail(
+          error.message,
+          agentFailureHttpStatus(error.kind),
+          error.kind,
+        );
       return fail(
         "No pudimos extraer texto del documento. Comprueba el formato o pega un fragmento.",
         422,
@@ -160,7 +168,12 @@ export async function POST(request: Request) {
       ? Response.json({ id }, { status: 202 })
       : fail("Mazo de destino no disponible.", 409);
   } catch (error) {
-    if (error instanceof AgentFailure) return fail(error.message, 409);
+    if (error instanceof AgentFailure)
+      return fail(
+        error.message,
+        agentFailureHttpStatus(error.kind),
+        error.kind,
+      );
     return serviceFailure(error);
   }
 }
