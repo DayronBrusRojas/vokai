@@ -191,7 +191,7 @@ try {
   });
   assert.equal((await getDeck(owner, first.requestId))?.cards.length, 2);
   console.log(
-    "27 migrations; concurrent preference patches and claims; SKIP LOCKED; expired lease; resumed plan; fenced checkpoints; preserved edit.",
+    `${files.length} migrations; concurrent preference patches and claims; SKIP LOCKED; expired lease; resumed plan; fenced checkpoints; preserved edit.`,
   );
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
