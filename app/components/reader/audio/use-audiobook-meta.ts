@@ -1,20 +1,16 @@
 import { useRef, useCallback } from "react";
-import type { AudiobookSettings } from "./audiobook-options";
+import {
+  narrationRequest,
+  type Narration,
+} from "../../../../src/modules/preferences/policy";
 export type ParagraphMeta = { audioUrl: string; spanishText: string | null };
 export function useAudiobookMeta(chapter: number, endpoint: string) {
   const metaCache = useRef(new Map<string, ParagraphMeta>());
   const fetchMeta = useCallback(
-    async (
-      paragraphIndex: number,
-      cfg: AudiobookSettings,
-      signal?: AbortSignal,
-    ) => {
-      const voice = cfg.lang === "es" ? cfg.voiceEs : cfg.voiceEn;
-      const speed = cfg.speed.toFixed(2);
-      const cacheKey = `${chapter}:${paragraphIndex}:${cfg.lang}:${voice}:${speed}`;
-      const cached = metaCache.current.get(cacheKey);
+    async (paragraphIndex: number, cfg: Narration, signal?: AbortSignal) => {
+      const url = narrationRequest(endpoint, chapter, paragraphIndex, cfg);
+      const cached = metaCache.current.get(url);
       if (cached) return cached;
-      const url = `${endpoint}/audiobook?chapter=${chapter}&paragraph=${paragraphIndex}&lang=${cfg.lang}&voice=${voice}&speed=${speed}&mode=meta`;
       const response = await fetch(url, { cache: "no-store", signal });
       const data = (await response.json().catch(() => ({}))) as Partial<
         ParagraphMeta & { error: string }
@@ -31,7 +27,8 @@ export function useAudiobookMeta(chapter: number, endpoint: string) {
         audioUrl: data.audioUrl,
         spanishText: data.spanishText ?? null,
       };
-      metaCache.current.set(cacheKey, meta);
+      signal?.throwIfAborted();
+      metaCache.current.set(url, meta);
       return meta;
     },
     [chapter, endpoint],

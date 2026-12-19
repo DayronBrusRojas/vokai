@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ChapterTranslationSlice } from "../../../../src/modules/chapter-translation/policy";
+import { usePreferences } from "../../../../src/modules/preferences";
 import { useStoredState } from "../../ui/use-stored-state";
 import { api, messageOf, wait } from "../reading-api";
 
@@ -42,8 +43,9 @@ export function useChapterTranslation({
   paragraphCount: number;
   visibleParagraph: number;
 }) {
+  const { owner } = usePreferences();
   const [active, setActive] = useStoredState(
-    "vokai-reader-chapter-translation",
+    `vokai-reader-chapter-translation:${owner}`,
     false,
     parseFlag,
   );

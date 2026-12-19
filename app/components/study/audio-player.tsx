@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { usePreferences } from "../../../src/modules/preferences";
 import type { StudyCard } from "../../../src/domain/decks";
 import { Pause, Play, Volume2 } from "lucide-react";
 
@@ -37,7 +38,7 @@ function AudioControlInner({
   text,
   label,
   clip,
-  playbackRate = 1,
+  playbackRate,
   shortcut,
   compact = false,
   study,
@@ -64,7 +65,8 @@ function AudioControlInner({
   const [failed, setFailed] = useState(false);
   const [fallbackNote, setFallbackNote] = useState("");
   const [customRate, setCustomRate] = useState<number>();
-  const rate = customRate ?? playbackRate;
+  const { effective } = usePreferences(`deck:${deckId}`);
+  const rate = customRate ?? playbackRate ?? effective.playbackRate;
 
   useEffect(() => {
     if (audioRef.current) {
@@ -238,6 +240,15 @@ function AudioControlInner({
           role="group"
           aria-label={`Velocidad de ${label}`}
         >
+          {customRate !== undefined && (
+            <button
+              type="button"
+              className="speed-pill"
+              onClick={() => setCustomRate(undefined)}
+            >
+              Usar ajustes del mazo
+            </button>
+          )}
           {[0.8, 1, 1.2].map((value) => (
             <button
               key={value}

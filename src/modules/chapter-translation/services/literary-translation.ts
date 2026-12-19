@@ -34,14 +34,10 @@ export async function translateParagraphs(input: {
   foreground: boolean;
   signal: AbortSignal;
 }): Promise<Map<number, string>> {
-  const provider = await pilotLanguageModel(
-    input.owner,
-    {
-      readingId: input.reading,
-      operation: input.foreground ? "reader_paragraph" : "reader_chapter",
-    },
-    "fast",
-  );
+  const provider = await pilotLanguageModel(input.owner, {
+    readingId: input.reading,
+    operation: input.foreground ? "reader_paragraph" : "reader_chapter",
+  });
   const result = await runStructured(
     provider,
     schema,

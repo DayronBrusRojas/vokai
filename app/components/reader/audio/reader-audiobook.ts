@@ -9,26 +9,14 @@ import {
   type RefObject,
   type SetStateAction,
 } from "react";
-import { useStoredState } from "../../ui/use-stored-state";
+import { usePreferences } from "../../../../src/modules/preferences";
 import { unlockAudio } from "../../ui/audio-unlock";
 
-import {
-  STORAGE_KEY,
-  defaultAudiobookSettings,
-  parseSettings,
-  type AudiobookSettings,
-} from "./audiobook-options";
-export {
-  AUDIOBOOK_VOICES_EN,
-  AUDIOBOOK_VOICES_ES,
-  AUDIOBOOK_MIN_SPEED,
-  AUDIOBOOK_MAX_SPEED,
-  defaultAudiobookSettings,
-  type AudiobookSettings,
-} from "./audiobook-options";
+import type { AudiobookSettings } from "./audiobook-options";
 import { useAudiobookMeta, type ParagraphMeta } from "./use-audiobook-meta";
 export type ReaderAudiobookOptions = {
   endpoint: string;
+  readingId: string;
   chapter: number;
   firstParagraph?: number;
   paragraphCount: number;
@@ -49,6 +37,7 @@ export type ReaderAudiobookOptions = {
 
 export function useReaderAudiobook({
   endpoint,
+  readingId,
   chapter,
   paragraphCount,
   firstParagraph = 0,
@@ -63,11 +52,15 @@ export function useReaderAudiobook({
   setShowPlayer,
   showPlayer,
 }: ReaderAudiobookOptions) {
-  const [settings, setSettings] = useStoredState(
-    STORAGE_KEY,
-    defaultAudiobookSettings,
-    parseSettings,
-  );
+  const scope = `reading:${readingId}` as const;
+  const {
+    effective: settings,
+    explicit,
+    global,
+    update: overrideVoice,
+    forScope,
+  } = usePreferences(scope);
+  const { update } = usePreferences();
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
   const [paragraph, setParagraph] = useState<number | null>(null);
@@ -98,8 +91,7 @@ export function useReaderAudiobook({
   }, []);
 
   const start = useCallback(
-    async (startParagraph: number, override?: AudiobookSettings) => {
-      const cfg = override ?? settings;
+    async (startParagraph: number) => {
       startParagraph = Math.max(firstParagraph, startParagraph);
       if (startParagraph < 0 || startParagraph >= paragraphCount) return;
       // Unlock playback while still inside the tap: the first clip can take
@@ -117,6 +109,7 @@ export function useReaderAudiobook({
 
       for (let p = startParagraph; p < paragraphCount; p++) {
         if (id !== runId.current || controller.signal.aborted) return;
+        const cfg = forScope(scope);
         setParagraph(p);
         setLoading(true);
 
@@ -202,7 +195,8 @@ export function useReaderAudiobook({
       // Finished every paragraph of this chapter.
       if (id !== runId.current) return;
       setPlaying(false);
-      if (cfg.autoNextChapter && hasNextChapter) nextChapter.current();
+      if (forScope(scope).autoNextChapter && hasNextChapter)
+        nextChapter.current();
     },
     [
       articleRef,
@@ -213,31 +207,25 @@ export function useReaderAudiobook({
       paragraphCount,
       readingTitle,
       setShowPlayer,
-      settings,
+      forScope,
+      scope,
     ],
   );
 
-  const updateSetting = useCallback(
-    <K extends keyof AudiobookSettings>(
-      key: K,
-      value: AudiobookSettings[K],
-    ) => {
-      const next = { ...settings, [key]: value };
-      setSettings(next);
-      // Voice, language or speed changed mid-playback: restart this paragraph.
-      if (
-        playing &&
-        paragraph !== null &&
-        (key === "lang" ||
-          key === "voiceEs" ||
-          key === "voiceEn" ||
-          key === "speed")
-      ) {
-        void start(paragraph, next);
-      }
-    },
-    [paragraph, playing, settings, setSettings, start],
-  );
+  function updateSetting<K extends keyof AudiobookSettings>(
+    key: K,
+    value: AudiobookSettings[K] | null,
+  ) {
+    if (key === "voice" || key === "voiceEs")
+      void overrideVoice({ [key]: value });
+    else void update({ [key]: value });
+    if (
+      playing &&
+      paragraph !== null &&
+      ["lang", "voice", "voiceEs", "speed"].includes(key)
+    )
+      void start(paragraph);
+  }
 
   const toggle = useCallback(() => {
     if (playing) stop();
@@ -253,7 +241,7 @@ export function useReaderAudiobook({
   );
 
   // Stop cleanly when leaving the chapter or page.
-  useEffect(() => stop, [stop]);
+  useEffect(() => stop, [stop, endpoint, chapter]);
 
   // Resume automatically after the previous chapter ended.
   useEffect(() => {
@@ -286,6 +274,8 @@ export function useReaderAudiobook({
 
   return {
     settings,
+    explicit,
+    global,
     updateSetting,
     playing,
     loading,

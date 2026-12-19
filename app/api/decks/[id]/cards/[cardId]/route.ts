@@ -1,3 +1,4 @@
+import { preferencesFor } from "../../../../../../src/modules/preferences/server";
 import { z } from "zod";
 import { pilotLanguageModel } from "../../../../../../src/agents/pilot";
 import { AgentFailure } from "../../../../../../src/domain/agent-runtime";
@@ -46,7 +47,7 @@ const actionSchema = z.discriminatedUnion("action", [
       .array(z.enum(["word", "source", "example"]))
       .min(1)
       .max(3),
-    voice: voiceIdSchema.default("af_heart"),
+    voice: voiceIdSchema.optional(),
     speed: z.number().min(0.75).max(1.25).default(1),
     exampleIndex: z.number().int().nonnegative().optional(),
   }),
@@ -148,7 +149,7 @@ export async function POST(request: Request, { params }: Params) {
     if (body.action === "regenerateAudio") {
       const clips = await regenerateCardAudio(card, {
         roles: body.roles,
-        voice: body.voice,
+        voice: body.voice ?? (await preferencesFor(owner)).voice,
         speed: body.speed,
         exampleIndex: body.exampleIndex,
       });

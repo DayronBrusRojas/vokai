@@ -58,6 +58,7 @@ export function createAgentHandler({
   confirmLogin,
   readQuota,
   closeTransport = () => {},
+  harness,
 }) {
   const expectedToken = Buffer.concat([Buffer.from("Bearer "), token]);
   const templates =
@@ -84,6 +85,8 @@ export function createAgentHandler({
 
   async function login(req, res) {
     if (req.url === "/login/start") {
+      // Some providers are signed in by the operator, never through Vokai.
+      if (!startLogin) return reply(res, 404, { error: "invalid" });
       if (task || attempt?.child) return reply(res, 409, { error: "busy" });
       closeTransport();
       attempt = startLogin();
@@ -140,7 +143,19 @@ export function createAgentHandler({
             : {}),
         },
       };
-    return { prompt: assembled.prompt, trace: assembled.trace, preference };
+    // Only a short model alias is forwarded; each adapter decides whether it
+    // supports choosing one.
+    const model =
+      typeof body?.model === "string" &&
+      /^[a-z0-9][a-z0-9.:-]{0,63}$/.test(body.model)
+        ? body.model
+        : undefined;
+    return {
+      prompt: assembled.prompt,
+      trace: assembled.trace,
+      preference,
+      model,
+    };
   }
 
   return async (req, res) => {
@@ -200,8 +215,14 @@ export function createAgentHandler({
           await checkSession(signal);
           return reply(res, 200, { connected: true });
         }
-        const data = await runTurn(signal, request.prompt, request.preference);
-        return reply(res, 200, { ...data, prompt: request.trace });
+        const data = await runTurn(signal, request.prompt, request.preference, {
+          model: request.model,
+        });
+        return reply(res, 200, {
+          ...data,
+          ...(harness?.name ? { harness } : {}),
+          prompt: request.trace,
+        });
       } finally {
         task = undefined;
         if (finishBackground) {

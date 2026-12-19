@@ -7,12 +7,14 @@ import {
   parseReaderSettings,
   type ReaderSettings,
 } from "../../../../src/domain/reader-settings";
+import { usePreferences } from "../../../../src/modules/preferences";
 import { useStoredState } from "../../ui/use-stored-state";
 
 /** Appearance and reading preferences stored in this browser. */
 export function useReaderSettings() {
+  const { owner } = usePreferences();
   return useStoredState<ReaderSettings>(
-    "vokai-reader-settings",
+    `vokai-reader-settings:${owner}`,
     defaultReaderSettings,
     parseReaderSettings,
   );

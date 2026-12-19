@@ -29,6 +29,7 @@ export interface GenerationPlan {
         sentenceOffset?: number;
         preparedEntry?: Record<string, unknown>;
         preparedWordAudio?: string;
+        preparedWordVoice?: VoiceId;
       }
     >;
   };

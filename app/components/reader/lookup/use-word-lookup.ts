@@ -14,7 +14,7 @@ import {
   wait,
   type ReadingApiError,
 } from "../reading-api";
-import { readContextEngine } from "./context-engine";
+import { usePreferences } from "../../../../src/modules/preferences";
 import type { ReaderPanelState } from "./reader-lookup-panel";
 import type { SelectionChip } from "../selection/reader-selection";
 import type { SelectionMeaning } from "../../../../src/modules/selection-meaning/policy";
@@ -47,10 +47,11 @@ export function useWordLookup({
   paragraphs: string[];
   setTerms: Dispatch<SetStateAction<ReadingTerm[]>>;
 }) {
+  const { flush } = usePreferences();
   const {
     setPanel,
     cacheRef: cache,
-    foregroundRef: foreground,
+    foregroundRef,
     audioRef: audio,
     isCurrent,
   } = panelState;
@@ -71,21 +72,21 @@ export function useWordLookup({
     const base = { selectedRange, where, form, rect };
     const found = specific ? undefined : cache.current.get(key);
     if (found) {
-      foreground.current = false;
+      foregroundRef.current = false;
       setPanel({ ...base, busy: false, term: found });
       measure("cached_meaning", agentRequested);
       return;
     }
-    foreground.current = true;
+    foregroundRef.current = true;
     setPanel({ ...base, busy: true, specific });
     try {
+      await flush();
       for (let attempt = 0; attempt < LOOKUP_ATTEMPTS; attempt++) {
         const data = await api<LookupResponse>(
           vocabulary,
           {
             action: "lookup",
             specific,
-            ...(specific ? { engine: readContextEngine() } : {}),
             ...where,
           },
           "POST",
@@ -122,7 +123,7 @@ export function useWordLookup({
     } finally {
       if (signal.aborted) outcome = "abandoned";
       measure(outcome, agentRequested);
-      if (isCurrent(id)) foreground.current = false;
+      if (isCurrent(id)) foregroundRef.current = false;
     }
   }
 
@@ -146,9 +147,10 @@ export function useWordLookup({
     };
     setPanel({ ...base, busy: true, passage: { range } });
     try {
+      await flush();
       const data = await api<SelectionMeaning>(
         vocabulary,
-        { action: "translate", chapter, ...range, engine: readContextEngine() },
+        { action: "translate", chapter, ...range },
         "POST",
         signal,
       );

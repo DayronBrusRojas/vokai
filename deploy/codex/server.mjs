@@ -74,6 +74,10 @@ export function createCodexHandler({
   ...options
 }) {
   return createAgentHandler({
+    harness: {
+      name: "codex-cli",
+      version: process.env.CODEX_VERSION || undefined,
+    },
     ...options,
     runTurn,
     checkSession,

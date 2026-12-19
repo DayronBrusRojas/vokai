@@ -132,13 +132,14 @@ export function createCardEdits({
     setError("");
     setNotice("");
     try {
+      if (!voice) await draft.flush();
       const res = await apiJson<{ card: StudyCard }>(
         `/api/decks/${deckId}/cards/${card.id}`,
         "POST",
         {
           action: "regenerateAudio",
           roles,
-          voice,
+          voice: voice || undefined,
           speed,
           exampleIndex: 0,
         },

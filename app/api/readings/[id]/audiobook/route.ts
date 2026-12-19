@@ -1,3 +1,6 @@
+import { preferencesFor } from "../../../../../src/modules/preferences/server";
+import { spanishVoice as spanishVoiceSchema } from "../../../../../src/modules/preferences/policy";
+import { voiceIdSchema as englishVoiceSchema } from "../../../../../src/domain/decks";
 import { z } from "zod";
 import {
   currentOwner,
@@ -27,14 +30,6 @@ import { savedParagraphTranslation } from "../../../../../src/modules/chapter-tr
 
 type Context = { params: Promise<{ id: string }> };
 
-const spanishVoiceSchema = z.enum(["ef_dora", "em_alex", "em_santa"]);
-const englishVoiceSchema = z.enum([
-  "af_heart",
-  "am_michael",
-  "bf_emma",
-  "bm_george",
-]);
-
 export async function GET(request: Request, { params }: Context) {
   const owner = await currentOwner();
   const { id } = await params;
@@ -45,12 +40,7 @@ export async function GET(request: Request, { params }: Context) {
   const query = new URL(request.url).searchParams;
   const chapter = Number(query.get("chapter") ?? "0");
   const paragraph = Number(query.get("paragraph") ?? "0");
-  const lang = query.get("lang") === "en" ? "en" : "es";
   const mode = query.get("mode") === "meta" ? "meta" : "audio";
-  const rawSpeed = Number(query.get("speed") ?? "1");
-  const speed = Number.isFinite(rawSpeed)
-    ? Math.max(0.75, Math.min(1.5, rawSpeed))
-    : 1;
 
   if (
     !Number.isInteger(chapter) ||
@@ -63,18 +53,20 @@ export async function GET(request: Request, { params }: Context) {
     return fail("Párrafo o capítulo no válido.");
   }
 
-  const spanishVoice: KokoroSpanishVoice = spanishVoiceSchema.safeParse(
-    query.get("voice"),
-  ).success
-    ? (query.get("voice") as KokoroSpanishVoice)
-    : "ef_dora";
-  const englishVoice: KokoroVoice = englishVoiceSchema.safeParse(
-    query.get("voice"),
-  ).success
-    ? (query.get("voice") as KokoroVoice)
-    : "af_heart";
-
   try {
+    const prefs = await preferencesFor(owner, `reading:${id}`);
+    const lang =
+      z.enum(["en", "es"]).safeParse(query.get("lang")).data ?? prefs.lang;
+    const speed =
+      z
+        .number()
+        .min(0.75)
+        .max(1.5)
+        .safeParse(Number(query.get("speed"))).data ?? prefs.speed;
+    const spanishVoice: KokoroSpanishVoice =
+      spanishVoiceSchema.safeParse(query.get("voice")).data ?? prefs.voiceEs;
+    const englishVoice: KokoroVoice =
+      englishVoiceSchema.safeParse(query.get("voice")).data ?? prefs.voice;
     const englishText = await getReadingParagraphText(
       owner,
       id,
@@ -129,7 +121,7 @@ export async function GET(request: Request, { params }: Context) {
       assetKey = await renderSpeech(
         englishText,
         {
-          voice: englishVoice in KOKORO_VOICES ? englishVoice : "af_heart",
+          voice: englishVoice,
           speed,
           interactive: true,
         },

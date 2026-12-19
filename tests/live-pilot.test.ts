@@ -276,6 +276,7 @@ test("combinedOutputSchema matches authoritative prompt assembly hashes and pers
   assert.ok(serverCalls <= 3);
 
   // Simulated restart reading the same ledger refuses further calls even if caller requests higher limit.
+  budget1.release();
   const restarted = createRequestBudget(12, { ledgerPath });
   assert.equal(restarted.snapshot().limit, 3);
   assert.equal(restarted.snapshot().consumed, 3);
@@ -284,4 +285,5 @@ test("combinedOutputSchema matches authoritative prompt assembly hashes and pers
     () => restarted.claim("after-restart"),
     (error: unknown) => error instanceof BudgetExhaustedError,
   );
+  restarted.release();
 });

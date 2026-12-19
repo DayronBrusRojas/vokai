@@ -3,7 +3,7 @@
 import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { ReadingTerm } from "../../../../src/domain/reading";
 import type { LookupPanel } from "../lookup/use-lookup-panel";
-import { loadAudioSettings } from "../../study/maze-options";
+import { usePreferences } from "../../../../src/modules/preferences";
 import { api, messageOf, termKey, wait } from "../reading-api";
 
 const AUDIO_ATTEMPTS = 65;
@@ -36,6 +36,7 @@ export function useVocabularyActions({
   setNotice: (notice: string) => void;
   onDeck: (id: string) => void;
 }) {
+  const { flush } = usePreferences();
   const [speaking, setSpeaking] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const requestIds = useRef(new Map<string, string>());
@@ -48,6 +49,7 @@ export function useVocabularyActions({
   ) {
     setNotice("");
     try {
+      if (action === "save") await flush();
       const updated = await api<ReadingTerm>(vocabulary, {
         action,
         termId: term.id,
@@ -88,13 +90,9 @@ export function useVocabularyActions({
     setSpeaking(true);
     try {
       const clip =
-        variant === undefined
-          ? term.pronunciations?.find((item) => item.ipa === term.ipa)
-          : term.pronunciations?.[variant];
-      if (clip && (variant !== undefined || !term.audio))
-        return await panel.playAudio(clip.audioUrl);
-      if (term.audio)
-        return await panel.playAudio(`${vocabulary}?audio=${term.id}`);
+        variant === undefined ? undefined : term.pronunciations?.[variant];
+      if (clip) return await panel.playAudio(clip.audioUrl);
+      await flush();
       for (let attempt = 0; attempt < AUDIO_ATTEMPTS; attempt++) {
         const result = await api<{ url: string } | { pending: true }>(
           vocabulary,
@@ -132,13 +130,13 @@ export function useVocabularyActions({
     const requestId = requestIds.current.get(requestKey) ?? crypto.randomUUID();
     requestIds.current.set(requestKey, requestId);
     try {
+      await flush();
       const result = await api<{ id: string }>(vocabulary, {
         action: "prepare",
         requestId,
         target: target && target !== "new" ? target : null,
         newDeck: target === "new",
         termId,
-        voice: loadAudioSettings().voice,
       });
       onDeck(result.id);
     } catch (failure) {

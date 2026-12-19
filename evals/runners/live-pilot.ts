@@ -1,141 +1,56 @@
 import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  writeFileSync,
-} from "node:fs";
-import { dirname } from "node:path";
-import { randomUUID } from "node:crypto";
-import { resolvePromptSpec } from "../../prompts/registry.mjs";
+  assembleAuthoritativePrompt,
+  resolvePromptSpec,
+} from "../../prompts/registry.mjs";
+import type { Budget } from "./budget-ledger.ts";
 
-export class BudgetExhaustedError extends Error {
-  readonly consumed: number;
-  readonly limit: number;
-  constructor(consumed: number, limit: number) {
-    super(
-      `Pilot request budget exhausted (${consumed}/${limit}). Stopping before making another request.`,
-    );
-    this.name = "BudgetExhaustedError";
-    this.consumed = consumed;
-    this.limit = limit;
-  }
-}
+export {
+  BudgetExhaustedError,
+  createRequestBudget,
+  GLOBAL_REQUEST_CEILING,
+  LedgerLockedError,
+  UnreconciledAttemptError,
+  type RequestBudget,
+} from "./budget-ledger.ts";
 
-export interface RequestBudget {
-  readonly limit: number;
-  readonly consumed: number;
-  readonly remaining: number;
-  readonly mode: "memory" | "persistent";
-  readonly ledgerPath?: string;
-}
-
-export interface RequestBudgetOptions {
-  /** Optional file path for crash/restart-safe synchronous ledger persistence. */
-  ledgerPath?: string;
-}
-
-interface BudgetLedgerFile {
-  limit: number;
-  consumed: number;
-  claims: Array<{ attemptNumber: number; label: string; timestamp: string }>;
-}
-
-/**
- * Hard, synchronous request counter shared across retries, repairs, concurrent
- * calls, and (when `ledgerPath` is set) runner restarts so an experiment can
- * never exceed its authorized cap.
- *
- * Without `ledgerPath`, state lives **in memory only** for the current process.
- */
-export function createRequestBudget(
-  maxRequests: number,
-  options: RequestBudgetOptions = {},
-) {
-  if (!Number.isInteger(maxRequests) || maxRequests < 0 || maxRequests > 52) {
-    throw new Error(
-      `Pilot request budget must be an integer between 0 and 52 (got ${maxRequests}).`,
-    );
-  }
-  const ledgerPath = options.ledgerPath;
-  const mode: "memory" | "persistent" = ledgerPath ? "persistent" : "memory";
-  let state: BudgetLedgerFile = { limit: maxRequests, consumed: 0, claims: [] };
-
-  if (ledgerPath && existsSync(ledgerPath)) {
-    const parsed = JSON.parse(
-      readFileSync(ledgerPath, "utf8"),
-    ) as Partial<BudgetLedgerFile>;
-    if (
-      !Number.isInteger(parsed.consumed) ||
-      (parsed.consumed as number) < 0 ||
-      !Number.isInteger(parsed.limit) ||
-      (parsed.limit as number) < 0 ||
-      (parsed.limit as number) > 52
-    ) {
-      throw new Error(`Invalid pilot budget ledger at ${ledgerPath}.`);
-    }
-    state = {
-      limit: Math.min(maxRequests, parsed.limit as number),
-      consumed: parsed.consumed as number,
-      claims: Array.isArray(parsed.claims) ? parsed.claims : [],
-    };
-  }
-
-  function persist() {
-    if (!ledgerPath) return;
-    mkdirSync(dirname(ledgerPath), { recursive: true });
-    const tempPath = `${ledgerPath}.${randomUUID()}.tmp`;
-    writeFileSync(tempPath, JSON.stringify(state, null, 2) + "\n", "utf8");
-    renameSync(tempPath, ledgerPath);
-  }
-
-  return {
-    claim(label: string) {
-      if (state.consumed >= state.limit) {
-        throw new BudgetExhaustedError(state.consumed, state.limit);
-      }
-      state.consumed += 1;
-      const entry = {
-        attemptNumber: state.consumed,
-        label,
-        timestamp: new Date().toISOString(),
-      };
-      state.claims.push(entry);
-      // Persist BEFORE the HTTP request leaves the process so crashes still account for it.
-      persist();
-      return {
-        attemptNumber: state.consumed,
-        label,
-        remaining: state.limit - state.consumed,
-      };
-    },
-    snapshot(): RequestBudget {
-      return {
-        limit: state.limit,
-        consumed: state.consumed,
-        remaining: Math.max(0, state.limit - state.consumed),
-        mode,
-        ...(ledgerPath ? { ledgerPath } : {}),
-      };
-    },
-  };
-}
+export type LiveErrorKind =
+  | "prompt_trace_mismatch"
+  | "schema_invalid"
+  | "timeout"
+  | "unavailable"
+  | string;
 
 export interface LiveCaptureRecord {
   attemptNumber: number;
   label: string;
+  provider: string | null;
+  harness: string | null;
+  harnessVersion: string | null;
   taskId: string;
   promptVersion: string;
   templateHash: string;
+  /** Hash Vokai computed locally for these instructions and this schema. */
+  expectedAssembledHash: string;
+  /** Hash the agent service reported; kept even when it does not match. */
   assembledHash: string | null;
+  requestedPreference: "fast" | "balanced" | "advanced";
+  requestedModel: string | null;
   effectiveModel: string | null;
+  reportedEffort: string | null;
+  /** Measured from dispatch until the response body was fully read. */
   latencyMs: number;
   httpStatus: number | null;
+  transportOk: boolean;
+  traceMatch: boolean;
+  /** `null` when the caller supplied no validator. */
+  schemaValid: boolean | null;
   ok: boolean;
-  errorKind: string | null;
+  errorKind: LiveErrorKind | null;
   rawData: unknown;
-  tokenSource: "unavailable";
-  totalTokens: null;
+  tokenSource: "provider" | "unavailable";
+  inputTokens: number | null;
+  outputTokens: number | null;
+  totalTokens: number | null;
   timestamp: string;
 }
 
@@ -143,6 +58,8 @@ export interface PilotTransportConfig {
   pilotUrl: string;
   pilotToken: string;
   preference?: "fast" | "balanced" | "advanced";
+  /** Model alias requested from the harness; `undefined` keeps its default. */
+  model?: string;
   timeoutMs?: number;
 }
 
@@ -173,27 +90,104 @@ export async function checkPilotAvailability(config: PilotTransportConfig) {
   }
 }
 
+const count = (value: unknown) =>
+  Number.isInteger(value) && (value as number) >= 0 ? (value as number) : null;
+const text = (value: unknown, max = 120) =>
+  typeof value === "string" && value ? value.slice(0, max) : null;
+
+interface LearnBody {
+  data?: unknown;
+  model?: unknown;
+  effort?: unknown;
+  error?: unknown;
+  harness?: { name?: unknown; version?: unknown };
+  usage?: {
+    inputTokens?: unknown;
+    outputTokens?: unknown;
+    totalTokens?: unknown;
+  };
+  prompt?: {
+    taskId?: unknown;
+    version?: unknown;
+    templateHash?: unknown;
+    assembledHash?: unknown;
+  };
+}
+
 /**
- * Executes a single authorized `/learn` request guarded by `budget`, capturing
- * raw output, errors, latency, model, and prompt hashes without ever logging
- * tokens, cookies, or secrets.
+ * Executes a single authorized `/learn` request guarded by `budget`. The
+ * record separates transport, exact prompt trace and schema validity: a
+ * service answering HTTP 200 earns nothing unless the instructions it reports
+ * are the ones Vokai assembled for this schema.
  */
 export async function capturePilotLearnCall(input: {
   config: PilotTransportConfig;
-  budget: ReturnType<typeof createRequestBudget>;
+  budget: Budget;
   label: string;
   taskId: string;
   data: unknown;
   outputSchema: Record<string, unknown>;
   expectedVersion?: string;
+  provider?: string;
+  validate?: (data: unknown) => boolean;
 }): Promise<LiveCaptureRecord> {
   const spec = resolvePromptSpec(input.taskId, {
     expectedVersion: input.expectedVersion,
   });
-  const claimed = input.budget.claim(input.label);
+  const expected = assembleAuthoritativePrompt({
+    taskId: spec.taskId,
+    requestedVersion: spec.version,
+    requestedTemplateHash: spec.templateHash,
+    outputSchema: input.outputSchema as {
+      properties?: Record<string, unknown>;
+    },
+    serializedInput: "",
+  });
+  if (!expected.ok)
+    throw new Error(
+      `Prompt assembly failed before dispatch: ${expected.reason}`,
+    );
+  const claimed = input.budget.claim(input.label, input.provider);
   const started = performance.now();
-  const timestamp = new Date().toISOString();
+  const preference = input.config.preference ?? "fast";
+  const base = {
+    attemptNumber: claimed.attemptNumber,
+    label: input.label,
+    provider: input.provider ?? null,
+    taskId: spec.taskId,
+    promptVersion: spec.version,
+    templateHash: spec.templateHash,
+    expectedAssembledHash: expected.trace.assembledHash,
+    requestedPreference: preference,
+    requestedModel: input.config.model ?? null,
+    timestamp: new Date().toISOString(),
+  };
+  const failure = (
+    errorKind: string,
+    httpStatus: number | null,
+    body: LearnBody | null = null,
+  ): LiveCaptureRecord => ({
+    ...base,
+    harness: text(body?.harness?.name),
+    harnessVersion: text(body?.harness?.version),
+    assembledHash: text(body?.prompt?.assembledHash, 64),
+    effectiveModel: text(body?.model),
+    reportedEffort: text(body?.effort, 20),
+    latencyMs: Math.round(performance.now() - started),
+    httpStatus,
+    transportOk: httpStatus !== null && httpStatus < 400,
+    traceMatch: false,
+    schemaValid: null,
+    ok: false,
+    errorKind,
+    rawData: null,
+    tokenSource: "unavailable",
+    inputTokens: null,
+    outputTokens: null,
+    totalTokens: null,
+  });
 
+  let record: LiveCaptureRecord;
   try {
     const response = await fetch(new URL("/learn", input.config.pilotUrl), {
       method: "POST",
@@ -207,97 +201,68 @@ export async function capturePilotLearnCall(input: {
         templateHash: spec.templateHash,
         data: input.data,
         outputSchema: input.outputSchema,
-        preference: input.config.preference ?? "fast",
+        preference,
+        ...(input.config.model ? { model: input.config.model } : {}),
         speculative: false,
       }),
-      signal: AbortSignal.timeout(input.config.timeoutMs ?? 120_000),
+      signal: AbortSignal.timeout(input.config.timeoutMs ?? 180_000),
       cache: "no-store",
       redirect: "error",
     });
-    const latencyMs = Math.round(performance.now() - started);
-    const body = (await response.json().catch(() => null)) as {
-      data?: unknown;
-      model?: unknown;
-      error?: unknown;
-      prompt?: {
-        taskId?: unknown;
-        version?: unknown;
-        templateHash?: unknown;
-        assembledHash?: unknown;
-      };
-    } | null;
-
+    const raw = await response.text();
+    let body: LearnBody | null = null;
+    try {
+      const parsed = JSON.parse(raw) as unknown;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
+        body = parsed as LearnBody;
+    } catch {
+      body = null;
+    }
     if (!response.ok || !body) {
-      return {
-        attemptNumber: claimed.attemptNumber,
-        label: input.label,
-        taskId: spec.taskId,
-        promptVersion: spec.version,
-        templateHash: spec.templateHash,
-        assembledHash: null,
-        effectiveModel: null,
-        latencyMs,
-        httpStatus: response.status,
-        ok: false,
-        errorKind:
-          typeof body?.error === "string"
-            ? body.error
-            : `http_${response.status}`,
-        rawData: null,
-        tokenSource: "unavailable",
-        totalTokens: null,
-        timestamp,
+      record = failure(
+        typeof body?.error === "string"
+          ? body.error
+          : `http_${response.status}`,
+        response.status,
+        body,
+      );
+    } else {
+      const traceMatch =
+        body.prompt?.taskId === spec.taskId &&
+        body.prompt?.version === spec.version &&
+        body.prompt?.templateHash === spec.templateHash &&
+        body.prompt?.assembledHash === expected.trace.assembledHash;
+      const schemaValid =
+        traceMatch && input.validate ? input.validate(body.data) : null;
+      const usage = {
+        inputTokens: count(body.usage?.inputTokens),
+        outputTokens: count(body.usage?.outputTokens),
+        totalTokens: count(body.usage?.totalTokens),
+      };
+      const reported = Object.values(usage).some((value) => value !== null);
+      record = {
+        ...failure("", response.status, body),
+        traceMatch,
+        schemaValid,
+        ok: traceMatch && schemaValid !== false,
+        errorKind: !traceMatch
+          ? "prompt_trace_mismatch"
+          : schemaValid === false
+            ? "schema_invalid"
+            : null,
+        rawData: traceMatch ? body.data : null,
+        tokenSource: reported ? "provider" : "unavailable",
+        ...usage,
       };
     }
-
-    const promptMatch =
-      body.prompt?.taskId === spec.taskId &&
-      body.prompt?.version === spec.version &&
-      body.prompt?.templateHash === spec.templateHash &&
-      typeof body.prompt?.assembledHash === "string" &&
-      /^[a-f0-9]{64}$/.test(body.prompt.assembledHash);
-
-    return {
-      attemptNumber: claimed.attemptNumber,
-      label: input.label,
-      taskId: spec.taskId,
-      promptVersion: spec.version,
-      templateHash: spec.templateHash,
-      assembledHash:
-        typeof body.prompt?.assembledHash === "string"
-          ? body.prompt.assembledHash
-          : null,
-      effectiveModel:
-        typeof body.model === "string" ? body.model.slice(0, 120) : null,
-      latencyMs,
-      httpStatus: response.status,
-      ok: promptMatch,
-      errorKind: promptMatch ? null : "prompt_trace_mismatch",
-      rawData: promptMatch ? body.data : null,
-      tokenSource: "unavailable",
-      totalTokens: null,
-      timestamp,
-    };
   } catch (error) {
-    return {
-      attemptNumber: claimed.attemptNumber,
-      label: input.label,
-      taskId: spec.taskId,
-      promptVersion: spec.version,
-      templateHash: spec.templateHash,
-      assembledHash: null,
-      effectiveModel: null,
-      latencyMs: Math.round(performance.now() - started),
-      httpStatus: null,
-      ok: false,
-      errorKind:
-        error instanceof Error && error.name === "TimeoutError"
-          ? "timeout"
-          : "unavailable",
-      rawData: null,
-      tokenSource: "unavailable",
-      totalTokens: null,
-      timestamp,
-    };
+    record = failure(
+      error instanceof Error && error.name === "TimeoutError"
+        ? "timeout"
+        : "unavailable",
+      null,
+    );
   }
+  input.budget.settle(claimed, { ok: record.ok, errorKind: record.errorKind });
+  return record;
 }

@@ -10,7 +10,7 @@ import { LearningHome } from "../home/learning-home";
 import { ReadingWorkspace } from "../reader/reading-workspace";
 import { SettingsView } from "../settings/settings-view";
 import { ActivityCalendar } from "../study/activity-calendar";
-import { loadStudyOptions } from "../study/maze-options";
+import { usePreferences } from "../../../src/modules/preferences";
 import { StudyView } from "../study/study-view";
 import { AddChooser, EmptyDeckForm, ManualCardForm } from "./add-forms";
 import { CreateForm } from "./create/create-form";
@@ -32,6 +32,7 @@ export function Workspace({
   urlEnabled: boolean;
   entry: "home" | "create" | "readings";
 }) {
+  const { forScope } = usePreferences();
   const [view, setView] = useState<View>(entry);
   const [readingImport, setReadingImport] = useState(entry === "readings");
   const [readingId, setReadingId] = useState("");
@@ -88,7 +89,7 @@ export function Workspace({
         );
         const scheduled = scheduledStudyIds(
           selected,
-          loadStudyOptions(selected.id),
+          forScope(`deck:${selected.id}`),
           activity,
         );
         if (!scheduled) return setError(DAILY_LIMIT_REACHED);

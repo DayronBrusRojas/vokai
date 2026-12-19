@@ -1,25 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  readContextEngine,
-  saveContextEngine,
-  type ContextEngine,
-} from "../reader/lookup/context-engine";
+import { usePreferences } from "../../../src/modules/preferences";
+import type { Settings } from "../../../src/modules/preferences/policy";
+import { PROVIDER_LABELS } from "../../../src/modules/agent-connections/policy";
+import type { AgentsView } from "../../../src/modules/agent-connections/types/connection.types";
+type ContextEngine = Settings["engine"];
 
-type AgentAccount = {
-  name?: string | null;
-  attached?: boolean;
-  verified?: boolean;
-  reasoning_mode?: "fast" | "balanced" | "advanced";
-};
-
-type AgentStatus = {
-  enabled?: boolean;
-  account?: AgentAccount;
-  codex?: { account?: AgentAccount };
-  active?: "antigravity" | "codex" | null;
-};
+type AgentStatus = Partial<Pick<AgentsView, "enabled" | "reader">>;
 
 const MODE_LABELS: Record<"fast" | "balanced" | "advanced", string> = {
   fast: "rápido",
@@ -32,26 +20,43 @@ const MODE_LABELS: Record<"fast" | "balanced" | "advanced", string> = {
  * reader). Only engines that can actually answer are offered.
  */
 export function ContextEngineSettings() {
-  const [engine, setEngine] = useState<ContextEngine>("auto");
+  const {
+    effective: { engine },
+    update,
+  } = usePreferences();
   const [agent, setAgent] = useState<AgentStatus>();
 
   useEffect(() => {
-    queueMicrotask(() => setEngine(readContextEngine()));
-    const request = new AbortController();
-    fetch("/api/agents", { signal: request.signal })
-      .then((response) => (response.ok ? response.json() : {}))
-      .then((status: AgentStatus) => setAgent(status))
-      .catch(() => {});
-    return () => request.abort();
+    let request: AbortController;
+    function refresh() {
+      request?.abort();
+      request = new AbortController();
+      const { signal } = request;
+      fetch("/api/agents", { signal, cache: "no-store" })
+        .then((response) => (response.ok ? response.json() : {}))
+        .then((status: AgentStatus) => {
+          if (!signal.aborted) setAgent(status);
+        })
+        .catch(() => {
+          if (!signal.aborted) setAgent({});
+        });
+    }
+    refresh();
+    window.addEventListener("vokai:agents", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      request.abort();
+      window.removeEventListener("vokai:agents", refresh);
+      window.removeEventListener("focus", refresh);
+    };
   }, []);
 
-  const usesCodex = agent?.active === "codex";
-  const account = usesCodex ? agent?.codex?.account : agent?.account;
-  const agentReady = Boolean(account?.attached && account.verified);
-  const modeLabel = MODE_LABELS[account?.reasoning_mode ?? "fast"] ?? "rápido";
+  // The reader route already accounts for task preference, primary and order.
+  const route = agent?.reader ?? null;
+  const agentReady = Boolean(route);
+  const modeLabel = MODE_LABELS[route?.mode ?? "fast"] ?? "rápido";
   const choose = (value: ContextEngine) => {
-    setEngine(value);
-    saveContextEngine(value);
+    void update({ engine: value });
   };
   const options: {
     id: ContextEngine;
@@ -63,7 +68,7 @@ export function ContextEngineSettings() {
       id: "auto",
       title: "Automático (recomendado)",
       detail: agentReady
-        ? "Prioriza la cuenta conectada más rápida y respalda con la IA local de Vokai."
+        ? "Prioriza la conexión del lector y respalda con la IA local de Vokai."
         : "Usa la IA local de Vokai mientras no haya cuentas conectadas.",
     },
     {
@@ -74,12 +79,10 @@ export function ContextEngineSettings() {
     {
       id: "agent",
       title: agentReady
-        ? `Agente conectado · ${account?.name || (usesCodex ? "OpenAI Codex" : "Antigravity")}`
+        ? `Agente conectado · ${route!.name}`
         : "Agente conectado",
-      detail: agentReady
-        ? usesCodex
-          ? `OpenAI Codex (ChatGPT · modo ${modeLabel}).`
-          : `Antigravity (Gemini · modo ${modeLabel}). Otras cuentas autorizadas aparecerán aquí al vincularse.`
+      detail: route
+        ? `${PROVIDER_LABELS[route.provider]} · modo ${modeLabel}${route.model ? ` · ${route.model}` : ""}.`
         : "Disponible al vincular una cuenta en «Tus agentes».",
       disabled: !agentReady,
     },
@@ -92,7 +95,7 @@ export function ContextEngineSettings() {
           <p className="product-eyebrow">Lector</p>
           <h2 id="context-engine-title">Sentido en contexto</h2>
         </div>
-        <p>Motor para resolver significados y pasajes dentro de la oración.</p>
+        <p>Palabras y fragmentos dentro de una oración.</p>
       </header>
       <fieldset className="voice-list">
         <legend>Quién resuelve el sentido</legend>

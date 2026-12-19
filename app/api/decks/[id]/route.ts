@@ -10,6 +10,7 @@ import {
   sameSiteWrite,
   serviceFailure,
 } from "../../../../src/http/session";
+import { refreshPinOnResume } from "../../../../src/modules/agent-connections/server";
 import {
   addManualCard,
   deleteCard,
@@ -110,6 +111,8 @@ export async function PATCH(request: Request, { params }: Params) {
         : fail("Este mazo ya no está en generación.", 409);
     }
     if (body.action === "retry" || body.action === "retryFailed") {
+      // Resuming is the explicit change that may release a lost connection.
+      await refreshPinOnResume(owner, id);
       return (await retryDeck(owner, id, body.action === "retryFailed"))
         ? Response.json({ ok: true })
         : fail("Este deck no se puede reintentar.", 409);

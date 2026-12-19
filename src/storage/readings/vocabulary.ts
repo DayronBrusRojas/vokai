@@ -1,6 +1,6 @@
 import { pronunciationList } from "../../domain/pronunciation.ts";
 import { randomUUID } from "node:crypto";
-import type { StudyCard } from "../../domain/decks.ts";
+import type { StudyCard, VoiceId } from "../../domain/decks.ts";
 import {
   cardMatchesReadingSense,
   contextualSenseKey,
@@ -49,6 +49,8 @@ export type LookupRow = {
   quote_offset: number;
   resolution: (ReaderResolution & { senseKey: string; ipa?: string }) | null;
   audio_key: string | null;
+  audio_voice: VoiceId;
+  audio_variants: Partial<Record<VoiceId, string>>;
   audio_failed?: boolean;
   audio_priority?: boolean;
   audio_requested_at?: Date;
@@ -60,7 +62,6 @@ export type LookupRow = {
   lease_token?: string;
   lease_until?: Date;
 };
-
 export function termRow(row: LookupRow): ReadingTerm {
   return {
     id: row.id,
@@ -195,6 +196,7 @@ export async function updateReadingTerm(
   id: string,
   action: "save" | "known" | "remove",
   meaning?: string,
+  voice?: VoiceId,
 ) {
   const client = await database().connect();
   try {
@@ -229,9 +231,9 @@ export async function updateReadingTerm(
       selection = result.rows[0];
       await client.query(
         `UPDATE vokai_reader_lookup
-         SET audio_requested_at=coalesce(audio_requested_at,now()),audio_failed=false
+         SET audio_voice=CASE WHEN audio_requested_at IS NULL THEN coalesce($3,audio_voice) ELSE audio_voice END,audio_requested_at=coalesce(audio_requested_at,now()),audio_failed=false
          WHERE owner_id=$1 AND id=$2 AND audio_key IS NULL`,
-        [owner, id],
+        [owner, id, voice ?? null],
       );
     } else if (action === "remove")
       await client.query(

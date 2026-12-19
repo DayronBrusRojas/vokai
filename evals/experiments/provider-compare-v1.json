@@ -1,0 +1,48 @@
+{
+  "id": "provider-compare-v1",
+  "status": "ready_blocked_pending_authorized_connections",
+  "baseManifest": "pilot-a-dev-8",
+  "split": "dev_only",
+  "holdoutAccessed": false,
+  "taskId": "combined",
+  "promptVersion": "v2",
+  "rubric": "v1",
+  "level": "B2",
+  "batchSize": 4,
+  "caseIds": [
+    "dev-poly-01",
+    "dev-poly-02",
+    "dev-poly-03",
+    "dev-phr-01",
+    "dev-phr-02",
+    "dev-het-01",
+    "dev-het-02",
+    "dev-het-03"
+  ],
+  "providers": [
+    {
+      "id": "antigravity",
+      "vendor": "Google",
+      "harness": "Antigravity ACP",
+      "preference": "fast"
+    },
+    {
+      "id": "codex",
+      "vendor": "OpenAI",
+      "harness": "Codex CLI",
+      "preference": "fast"
+    },
+    {
+      "id": "claude",
+      "vendor": "Anthropic",
+      "harness": "Claude Code CLI",
+      "preference": "fast"
+    }
+  ],
+  "plannedRequests": 6,
+  "maxRequests": 12,
+  "globalProvisionalCap": 52,
+  "orderPolicy": "Provider order rotates between batches to document timing effects. It never works around limits; a failed arm is not retried automatically.",
+  "comparabilityCaveat": "The common fast preset maps to different models and harness defaults per provider. This compares whole configurations, not models. Eight cases are exploratory.",
+  "labelCaveat": "Heteronym pronunciations are CMUdict source_verified. The eight Spanish glosses remain ai_proposed until a blinded human review."
+}

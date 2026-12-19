@@ -4,7 +4,7 @@ import {
   lookupCmuVariants,
   resolveWordPhonetics,
 } from "../domain/phonetics.ts";
-import { renderSpeech } from "../providers/kokoro.ts";
+import { renderSpeech, speechLocale } from "../providers/kokoro.ts";
 import {
   claimReaderAudio,
   claimSavedTerms,
@@ -25,14 +25,10 @@ export async function prepareSavedTerms(signal: AbortSignal) {
       await finishSavedTerms(token, []);
       return;
     }
-    const provider = await pilotLanguageModel(
-      first.owner_id,
-      {
-        readingId: first.reading_id,
-        operation: "reader_preparation",
-      },
-      "fast",
-    );
+    const provider = await pilotLanguageModel(first.owner_id, {
+      readingId: first.reading_id,
+      operation: "reader_preparation",
+    });
     const { entries } = await requestCombinedEntries(
       provider,
       supported.map((term, index) => ({
@@ -85,13 +81,13 @@ export async function prepareReaderAudio(signal: AbortSignal) {
       partOfSpeech: term.resolution.partOfSpeech,
       gloss: term.resolution.gloss,
       evidenceText: term.quote,
-      accent: "en-US",
+      accent: speechLocale(term.audio_voice),
     });
     let cacheHit: boolean | undefined;
     const key = await renderSpeech(
       term.form,
       {
-        voice: "af_heart",
+        voice: term.audio_voice,
         speed: 1,
         interactive: term.audio_priority,
         onTiming(timing) {

@@ -2,7 +2,7 @@ import {
   AgentFailure,
   type AgentFailureKind,
 } from "../domain/agent-runtime.ts";
-import type { PilotService } from "./pilot-types.ts";
+import type { PilotProvider } from "./pilot-types.ts";
 
 /** Private agent services. Each runs the provider's official CLI in its own container. */
 export const pilotServices = {
@@ -16,15 +16,75 @@ export const pilotServices = {
     url: "http://codex:3813",
     env: "VOKAI_CODEX_PILOT_URL",
   },
+  claude: {
+    label: "Claude Code",
+    url: "http://claude:3814",
+    env: "VOKAI_CLAUDE_PILOT_URL",
+  },
 } as const;
 
-/** Without a service, reports whether any private agent service is enabled. */
-export function pilotEnabled(service?: PilotService): boolean {
-  if (!service) return pilotEnabled("antigravity") || pilotEnabled("codex");
+export interface PilotProfile {
+  /** Opaque reference stored with the connection; never supplied by a user. */
+  ref: string;
+  provider: PilotProvider;
+  label: string;
+  url: string | undefined;
+  /** Built-in profiles must use their fixed private URL on a public origin. */
+  fixedUrl?: string;
+}
+
+/**
+ * Operator-provisioned profiles: one per built-in service plus any extra
+ * isolated service declared as `ref=provider@http://service:port` in
+ * `VOKAI_AGENT_PROFILES`. Each entry needs its own container and volume.
+ */
+export function pilotProfiles(): PilotProfile[] {
+  const builtIn = (Object.keys(pilotServices) as PilotProvider[]).map(
+    (provider) => ({
+      ref: provider,
+      provider,
+      label: pilotServices[provider].label,
+      url: process.env[pilotServices[provider].env] || undefined,
+      fixedUrl: pilotServices[provider].url as string,
+    }),
+  );
+  const extra = (process.env.VOKAI_AGENT_PROFILES ?? "")
+    .split(",")
+    .map((item) =>
+      item
+        .trim()
+        .match(
+          /^([a-z][a-z0-9-]{1,30})=([a-z]+)@(https?:\/\/(?:[a-z][a-z0-9-]*|127\.0\.0\.1):\d{2,5})$/,
+        ),
+    )
+    .flatMap((match) => {
+      if (!match || !Object.hasOwn(pilotServices, match[2])) return [];
+      if (builtIn.some((item) => item.ref === match[1])) return [];
+      const provider = match[2] as PilotProvider;
+      return [
+        {
+          ref: match[1],
+          provider,
+          label: `${pilotServices[provider].label} · ${match[1]}`,
+          url: match[3],
+        },
+      ];
+    });
+  return [...builtIn, ...extra];
+}
+
+export function pilotProfile(ref: string): PilotProfile | undefined {
+  return pilotProfiles().find((item) => item.ref === ref);
+}
+
+/** Without a profile, reports whether any private agent service is enabled. */
+export function pilotEnabled(service?: string): boolean {
+  if (!service) return pilotProfiles().some((item) => pilotEnabled(item.ref));
+  const profile = pilotProfile(service);
   const origin = process.env.VOKAI_AGENT_PILOT_ORIGIN;
-  const url = process.env[pilotServices[service].env];
+  const url = profile?.url;
   const token = process.env.VOKAI_AGENT_PILOT_TOKEN;
-  if (!origin || !url || !token || token.length < 32) return false;
+  if (!profile || !origin || !url || !token || token.length < 32) return false;
   try {
     return (
       (["http://localhost", "http://127.0.0.1", "http://[::1]"].includes(
@@ -35,7 +95,7 @@ export function pilotEnabled(service?: PilotService): boolean {
           /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(
             process.env.VOKAI_PERSONAL_WORKSPACE_ID ?? "",
           ) &&
-          url === pilotServices[service].url)) &&
+          (profile.fixedUrl === undefined || url === profile.fixedUrl))) &&
       new URL(origin).origin === origin &&
       /^https?:$/.test(new URL(url).protocol)
     );
@@ -66,27 +126,24 @@ export async function pilotCall<T>(
   method: "GET" | "POST",
   body?: unknown,
   signal?: AbortSignal,
-  service: PilotService = "antigravity",
+  service: string = "antigravity",
 ): Promise<T> {
   if (!pilotEnabled(service)) throw new AgentFailure("session");
   const timeoutSignal = signal ? undefined : AbortSignal.timeout(20_000);
   const requestSignal = signal ?? timeoutSignal!;
   let response: Response;
   try {
-    response = await fetch(
-      new URL(path, process.env[pilotServices[service].env]),
-      {
-        method,
-        headers: {
-          Authorization: `Bearer ${process.env.VOKAI_AGENT_PILOT_TOKEN}`,
-          "Content-Type": "application/json",
-        },
-        body: body === undefined ? undefined : JSON.stringify(body),
-        signal: requestSignal,
-        cache: "no-store",
-        redirect: "error",
+    response = await fetch(new URL(path, pilotProfile(service)!.url), {
+      method,
+      headers: {
+        Authorization: `Bearer ${process.env.VOKAI_AGENT_PILOT_TOKEN}`,
+        "Content-Type": "application/json",
       },
-    );
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: requestSignal,
+      cache: "no-store",
+      redirect: "error",
+    });
   } catch (error) {
     if (
       timeoutSignal?.aborted ||
@@ -126,6 +183,8 @@ export async function pilotCall<T>(
   try {
     rawText = await response.text();
     const candidate = JSON.parse(rawText) as unknown;
+    // `GET /login` answers `null` when no sign-in attempt exists.
+    if (candidate === null && response.ok) return null as T;
     if (candidate && typeof candidate === "object" && !Array.isArray(candidate))
       parsed = candidate as Record<string, unknown>;
     else parseError = new SyntaxError("Unexpected non-object JSON payload");

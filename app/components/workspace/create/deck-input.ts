@@ -16,7 +16,6 @@ function titleFromUrl(source: string) {
 export function generatedDeckInput(
   fields: FormData,
   targetTitle: string | undefined,
-  defaultVoice: VoiceId,
 ) {
   const kind = fields.get("sourceKind");
   const targetDeckId = String(fields.get("targetDeckId") || "");
@@ -47,7 +46,7 @@ export function generatedDeckInput(
       : {}),
     level: fields.get("level"),
     maxCards: Number(fields.get("count")),
-    voice: (fields.get("voice") || defaultVoice) as VoiceId,
+    voice: (fields.get("voice") || undefined) as VoiceId | undefined,
     speed: Number(fields.get("speed") || 1),
   };
 }

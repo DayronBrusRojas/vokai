@@ -1,16 +1,12 @@
 import { RefreshCw } from "lucide-react";
-import type { StudyCard, VoiceId } from "../../../../src/domain/decks";
+import { usePreferences } from "../../../../src/modules/preferences";
+import { englishVoiceOptions } from "../../../../src/modules/preferences/policy";
+import type { StudyCard } from "../../../../src/domain/decks";
 import { SelectMenu, type SelectMenuOption } from "../../ui/select-menu";
 import { AudioControl } from "../../study/audio-player";
 const ACCENTS: SelectMenuOption<"en-US" | "en-GB">[] = [
   { value: "en-US", label: "Estados Unidos (en-US)" },
   { value: "en-GB", label: "Reino Unido (en-GB)" },
-];
-const VOICES: SelectMenuOption<VoiceId>[] = [
-  { value: "af_heart", label: "Heart · EE. UU. (femenina)" },
-  { value: "am_michael", label: "Michael · EE. UU. (masculina)" },
-  { value: "bf_emma", label: "Emma · Reino Unido (femenina)" },
-  { value: "bm_george", label: "George · Reino Unido (masculina)" },
 ];
 const SPEEDS = [
   { value: "0.85", label: "0,85×" },
@@ -70,6 +66,7 @@ export function PhoneticsPanel({
     speed,
     setSpeed,
   } = draft;
+  const { effective } = usePreferences();
   const { saveTextChanges, regenerateField, regenAudio } = actions;
   return (
     <div className="form">
@@ -189,7 +186,10 @@ export function PhoneticsPanel({
           <SelectMenu
             label="Voz y acento"
             value={voice}
-            options={VOICES}
+            options={englishVoiceOptions(
+              effective.voice,
+              card.audio?.[0]?.voice,
+            )}
             onChange={setVoice}
           />
           <SelectMenu

@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import type test from "node:test";
 import { resolvePromptSpec } from "../../prompts/registry.mjs";
 
-/** Shared helpers for the Antigravity and Codex service tests. */
+/** Shared helpers for the Antigravity, Codex and Claude Code service tests. */
 export type Handler = (
   req: IncomingMessage,
   res: ServerResponse,
@@ -30,7 +30,13 @@ export async function factories() {
   const codex = (await import("../../deploy/codex/server.mjs")) as unknown as {
     createCodexHandler: Factory;
   };
+  const claude =
+    (await import("../../deploy/claude/server.mjs")) as unknown as {
+      createClaudeHandler: Factory;
+    };
   return {
+    claude: (deps: Record<string, unknown>) =>
+      claude.createClaudeHandler({ token: Buffer.from(TOKEN), ...deps }),
     antigravity: (runAcp: Turn) =>
       antigravity.createPilotHandler({
         token: Buffer.from(TOKEN),

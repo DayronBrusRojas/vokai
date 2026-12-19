@@ -2,6 +2,7 @@ FROM node:24-bookworm-slim
 
 # Official OpenAI Codex CLI, pinned to the version whose flags Vokai verified.
 ARG CODEX_VERSION=0.177.3
+ENV CODEX_VERSION=${CODEX_VERSION}
 RUN apt-get update \
     && apt-get install --no-install-recommends -y ca-certificates \
     && rm -rf /var/lib/apt/lists/* \

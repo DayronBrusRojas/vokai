@@ -175,6 +175,7 @@ export async function createEmptyDeck(
   owner: string,
   id: string,
   title: string,
+  voice: DeckInput["voice"],
 ) {
   await database().query(
     "INSERT INTO vokai_deck(owner_id,id,input,stage) VALUES ($1,$2,$3,'completed') ON CONFLICT (owner_id,id) DO NOTHING",
@@ -185,7 +186,7 @@ export async function createEmptyDeck(
         requestId: id,
         title,
         level: "B1",
-        voice: "af_heart",
+        voice,
         speed: 1,
       }),
     ],
