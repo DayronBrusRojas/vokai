@@ -1,141 +1,207 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { z } from "zod";
 import {
   assembleAuthoritativePrompt,
   resolvePromptSpec,
 } from "../../prompts/registry.mjs";
-import { combinedOutputSchema } from "../../src/workflow/generation/model-requests.ts";
-import { loadPilotDataset } from "../datasets/load.ts";
 import {
-  capturePilotLearnCall,
-  checkPilotAvailability,
+  combinedOutputSchema,
+  combinedSchema,
+} from "../../src/workflow/generation/model-requests.ts";
+import { loadDevSubset } from "../datasets/load.ts";
+import {
+  BudgetExhaustedError,
   createRequestBudget,
-  type LiveCaptureRecord,
-} from "./live-pilot.ts";
+  GLOBAL_REQUEST_CEILING,
+} from "./budget-ledger.ts";
+import {
+  checkoutState,
+  compareManifestSchema,
+  planComparison,
+  providerUrl,
+} from "./live-compare.ts";
+import { capturePilotLearnCall, checkPilotAvailability } from "./live-pilot.ts";
 
-const maxRequestsArg = Number(process.env.VOKAI_EVAL_MAX_REQUESTS ?? 12);
-const ledgerPath = resolve(
-  process.env.VOKAI_EVAL_BUDGET_LEDGER ??
-    "evals/results/local/pilot-a.budget.json",
+const args = process.argv.slice(2);
+const execute = args.includes("--execute");
+const manifestPath = resolve(
+  args.find((arg) => arg.endsWith(".json")) ??
+    "evals/experiments/provider-compare-v1.json",
 );
-const execute = process.argv.includes("--execute");
-
-const pilotUrl = process.env.VOKAI_AGENT_PILOT_URL ?? "";
+const manifest = compareManifestSchema.parse(
+  JSON.parse(await readFile(manifestPath, "utf8")),
+);
+const localDir = resolve("evals/results/local");
+const outDir = resolve(localDir, manifest.id);
+const globalLedger = resolve(localDir, "live-requests.budget.json");
+const studyLedger = resolve(outDir, "budget.json");
 const pilotToken = process.env.VOKAI_AGENT_PILOT_TOKEN ?? "";
 
-const combinedSpec = resolvePromptSpec("combined");
-const assembledCheck = assembleAuthoritativePrompt({
-  taskId: combinedSpec.taskId,
-  requestedVersion: combinedSpec.version,
-  requestedTemplateHash: combinedSpec.templateHash,
+// Environment overrides may lower the ceiling, never raise it.
+const override = Number(process.env.VOKAI_EVAL_MAX_REQUESTS);
+const ceiling = Number.isInteger(override)
+  ? Math.min(override, manifest.maxRequests)
+  : manifest.maxRequests;
+
+function print(value: unknown, stream: "out" | "err" = "out") {
+  const line = JSON.stringify(value, null, 2);
+  if (stream === "err") console.error(line);
+  else console.log(line);
+}
+
+const reconcileAt = args.indexOf("--reconcile");
+if (reconcileAt >= 0) {
+  const attempt = Number(args[reconcileAt + 1]);
+  const note = args[reconcileAt + 2] ?? "operator reconciled without replay";
+  const budget = createRequestBudget(ceiling, { ledgerPath: studyLedger });
+  budget.reconcile(attempt, note);
+  print({ reconciled: attempt, pending: budget.pending() });
+  budget.release();
+  process.exit(0);
+}
+
+const spec = resolvePromptSpec(manifest.taskId, {
+  expectedVersion: manifest.promptVersion,
+});
+const assembled = assembleAuthoritativePrompt({
+  taskId: spec.taskId,
+  requestedVersion: spec.version,
+  requestedTemplateHash: spec.templateHash,
   outputSchema: combinedOutputSchema as {
     properties?: Record<string, unknown>;
   },
   serializedInput: "",
 });
-if (!assembledCheck.ok) {
-  throw new Error(
-    `Combined prompt assembly check failed: ${assembledCheck.reason}`,
-  );
+if (!assembled.ok)
+  throw new Error(`Prompt assembly failed: ${assembled.reason}`);
+const { cases, subsetHash } = await loadDevSubset(manifest.caseIds);
+
+// Availability uses GET /activity only: no inference is consumed.
+interface Availability {
+  configured: boolean;
+  reachable: boolean;
+  busy: boolean | null;
+  status?: number | null;
 }
+const availability: Record<string, Availability> = Object.fromEntries(
+  await Promise.all(
+    manifest.providers.map(async (item): Promise<[string, Availability]> => {
+      const pilotUrl = providerUrl(item.id);
+      if (!pilotUrl || pilotToken.length < 32)
+        return [item.id, { configured: false, reachable: false, busy: null }];
+      const state = await checkPilotAvailability({ pilotUrl, pilotToken });
+      return [item.id, { configured: true, ...state }];
+    }),
+  ),
+);
+const ready = new Set(
+  Object.entries(availability)
+    .filter(([, state]) => state.reachable && !state.busy)
+    .map(([id]) => id),
+);
+const plan = planComparison(manifest, ready);
+const meta = {
+  experiment: manifest.id,
+  startedAt: new Date().toISOString(),
+  ...checkoutState(),
+  node: process.version,
+  taskId: spec.taskId,
+  promptVersion: spec.version,
+  templateHash: spec.templateHash,
+  assembledHash: assembled.trace.assembledHash,
+  subsetHash,
+  caseIds: manifest.caseIds,
+  ceiling,
+  globalCeiling: GLOBAL_REQUEST_CEILING,
+  availability,
+  plan: plan.map((item) => ({
+    batch: item.batch,
+    provider: item.provider.id,
+    preference: item.provider.preference,
+    model: item.provider.model ?? null,
+  })),
+};
 
 if (!execute) {
-  console.log(
-    JSON.stringify(
-      {
-        mode: "dry_run",
-        maxRequests: maxRequestsArg,
-        budgetMode: "persistent",
-        ledgerPath,
-        taskId: combinedSpec.taskId,
-        promptVersion: combinedSpec.version,
-        templateHash: combinedSpec.templateHash,
-        assembledHash: assembledCheck.trace.assembledHash,
-        note: "Pass --execute when the authorized Antigravity pilot service is running and you explicitly approve spending up to maxRequests.",
-      },
-      null,
-      2,
-    ),
-  );
+  print({ mode: "dry_run", consumedRequests: 0, ...meta });
   process.exit(0);
 }
-
-if (!pilotUrl || pilotToken.length < 32) {
-  console.error(
-    JSON.stringify({
-      status: "blocked",
-      reason: "pilot_env_missing",
-      consumedRequests: 0,
-    }),
+if (!plan.length) {
+  print(
+    { status: "blocked", reason: "no_ready_provider", availability },
+    "err",
   );
   process.exit(2);
 }
 
-const availability = await checkPilotAvailability({ pilotUrl, pilotToken });
-if (!availability.reachable || availability.busy) {
-  console.error(
-    JSON.stringify({
-      status: "blocked",
-      reason: availability.reachable ? "pilot_busy" : "pilot_unreachable",
-      httpStatus: availability.status,
-      consumedRequests: 0,
-    }),
-  );
-  process.exit(2);
-}
-
-const budget = createRequestBudget(maxRequestsArg, { ledgerPath });
-const manifest = JSON.parse(
-  await readFile(resolve("evals/experiments/pilot-a-dev-8.json"), "utf8"),
-) as { caseIds: string[]; batchSize: number };
-const dataset = await loadPilotDataset({ checkPilotQuotas: true });
-const devCases = dataset.cases.filter(
-  (item) => item.split === "dev" && manifest.caseIds.includes(item.id),
-);
-
-const records: LiveCaptureRecord[] = [];
-for (let i = 0; i < devCases.length; i += manifest.batchSize) {
-  const batch = devCases.slice(i, i + manifest.batchSize);
-  const candidates = batch.map((c, idx) => ({
-    candidate: idx + 1,
-    lemma: c.lemma,
-    form: c.targetForm,
-    sentence: c.text,
-  }));
-  const record = await capturePilotLearnCall({
-    config: { pilotUrl, pilotToken, preference: "fast" },
-    budget,
-    label: `pilot-a-batch-${Math.floor(i / manifest.batchSize) + 1}`,
-    taskId: "combined",
-    data: { level: "B2", candidates },
-    outputSchema: combinedOutputSchema,
-  });
-  records.push(record);
-  if (!record.ok) break;
-}
-
-// Keep raw live captures out of Git under evals/results/local/.
-const outDir = resolve("evals/results/local");
 await mkdir(outDir, { recursive: true });
-const outFile = resolve(outDir, `pilot-a-${Date.now()}.json`);
-const payloadSchema = z.object({
-  budget: z.object({
-    limit: z.number(),
-    consumed: z.number(),
-    remaining: z.number(),
-    mode: z.enum(["memory", "persistent"]),
-    ledgerPath: z.string().optional(),
-  }),
-  datasetHash: z.string(),
-  records: z.array(z.unknown()),
+const parent = createRequestBudget(GLOBAL_REQUEST_CEILING, {
+  ledgerPath: globalLedger,
 });
-const payload = payloadSchema.parse({
-  budget: budget.snapshot(),
-  datasetHash: dataset.hash,
-  records,
+const budget = createRequestBudget(ceiling, {
+  ledgerPath: studyLedger,
+  parent,
 });
-await writeFile(outFile, JSON.stringify(payload, null, 2) + "\n", "utf8");
-console.log(
-  JSON.stringify({ saved: outFile, budget: payload.budget }, null, 2),
+const attemptsFile = resolve(outDir, "attempts.jsonl");
+await writeFile(
+  resolve(outDir, `run-${meta.startedAt.replace(/[:.]/g, "-")}.json`),
+  JSON.stringify(meta, null, 2) + "\n",
 );
+
+const failedArms = new Set<string>();
+try {
+  for (const item of plan) {
+    if (failedArms.has(item.provider.id)) continue;
+    const batch = item.caseIds.map((id) => cases.find((c) => c.id === id)!);
+    const record = await capturePilotLearnCall({
+      config: {
+        pilotUrl: providerUrl(item.provider.id)!,
+        pilotToken,
+        preference: item.provider.preference,
+        model: item.provider.model,
+      },
+      budget,
+      provider: item.provider.id,
+      label: `${manifest.id}-batch-${item.batch}-${item.provider.id}`,
+      taskId: spec.taskId,
+      expectedVersion: spec.version,
+      data: {
+        level: manifest.level,
+        candidates: batch.map((c, index) => ({
+          candidate: index + 1,
+          lemma: c.lemma,
+          form: c.targetForm,
+          sentence: c.text,
+        })),
+      },
+      outputSchema: combinedOutputSchema,
+      validate: (data) => combinedSchema.safeParse(data).success,
+    });
+    // Saved before the next request so a crash keeps every outcome.
+    await appendFile(
+      attemptsFile,
+      JSON.stringify({ ...record, batch: item.batch, caseIds: item.caseIds }) +
+        "\n",
+    );
+    print({
+      attempt: record.attemptNumber,
+      provider: record.provider,
+      ok: record.ok,
+      errorKind: record.errorKind,
+      latencyMs: record.latencyMs,
+    });
+    // No automatic retry: a failed arm stops and the reason is reported.
+    if (!record.ok) failedArms.add(item.provider.id);
+  }
+} catch (error) {
+  if (!(error instanceof BudgetExhaustedError)) throw error;
+  print({ status: "stopped", reason: error.message }, "err");
+} finally {
+  print({
+    saved: attemptsFile,
+    budget: budget.snapshot(),
+    failedArms: [...failedArms],
+  });
+  budget.release();
+  parent.release();
+}

@@ -220,3 +220,28 @@ export async function loadRecordedResponses(path: string) {
   const raw = await readFile(path, "utf8");
   return parseJsonl(raw, path);
 }
+
+/**
+ * Reads only the dev split and returns the requested cases in manifest order.
+ * Live runs use this so holdout text never enters the process that dispatches.
+ */
+export async function loadDevSubset(
+  caseIds: readonly string[],
+  devPath = resolve("evals/datasets/pilot-dev.jsonl"),
+) {
+  const parsed = parseJsonl(await readFile(devPath, "utf8"), devPath);
+  const result = validateCases(parsed.rows, {
+    checkPilotQuotas: false,
+    version: PILOT_DATASET_VERSION,
+  });
+  const errors = [...parsed.errors, ...result.errors];
+  const byId = new Map(result.cases.map((item) => [item.id, item]));
+  const cases = caseIds.map((id) => byId.get(id));
+  if (cases.some((item) => !item || item.split !== "dev"))
+    errors.push("manifest references a case outside the dev split");
+  if (new Set(caseIds).size !== caseIds.length)
+    errors.push("manifest repeats a case ID");
+  if (errors.length) throw new Error(errors.join("; "));
+  const subset = cases as EvalCase[];
+  return { cases: subset, subsetHash: computeDatasetHash(subset) };
+}
