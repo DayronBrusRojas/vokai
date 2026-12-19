@@ -36,7 +36,7 @@ Install PostgreSQL server binaries and expose `initdb` and `pg_ctl` on PATH, or 
 npm run test:postgres
 ```
 
-The script creates a temporary UTF-8 cluster, generates a one-use SCRAM password, binds a random loopback port, verifies the server data directory and applies migrations 001–025. Two pool connections compete for work while another transaction locks the oldest job. Assertions check the skipped row, unique claim, expired lease takeover, saved plan, stale checkpoint rejection, preserved translation, and delayed append publication. The script stops its cluster and removes its own directory. Verified with PostgreSQL 17.9 on Windows. A running database service and Docker are unnecessary.
+The script creates a temporary UTF-8 cluster, generates a one-use SCRAM password, binds a random loopback port, verifies the server data directory and applies migrations 001–026. [`tests/migration-order.test.ts`](../../tests/migration-order.test.ts) checks that the production order, where `026_codex_agent.sql` ran before 024 and 025, yields the same schema. Two pool connections compete for work while another transaction locks the oldest job. Assertions check the skipped row, unique claim, expired lease takeover, saved plan, stale checkpoint rejection, preserved translation, and delayed append publication. The script stops its cluster and removes its own directory. Verified with PostgreSQL 17.9 on Windows. A running database service and Docker are unnecessary.
 
 ### Full application
 

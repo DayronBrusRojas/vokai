@@ -74,7 +74,7 @@ try {
   process.env.DATABASE_URL = "isolated-native-test";
   Object.assign(globalThis, { vokaiPool: pool });
   const files = (await readdir("db")).filter((f) => f.endsWith(".sql")).sort();
-  assert.equal(files.length, 25);
+  assert.equal(files.length, 26);
   for (const file of files)
     await pool.query(await readFile(join("db", file), "utf8"));
   const owner = randomUUID(),
@@ -169,7 +169,7 @@ try {
   });
   assert.equal((await getDeck(owner, first.requestId))?.cards.length, 2);
   console.log(
-    "25 migrations; concurrent claims; SKIP LOCKED; expired lease; resumed plan; fenced checkpoints; preserved edit.",
+    "26 migrations; concurrent claims; SKIP LOCKED; expired lease; resumed plan; fenced checkpoints; preserved edit.",
   );
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);

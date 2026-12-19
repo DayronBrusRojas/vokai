@@ -62,5 +62,5 @@ Note the deliberate boundary between **provider HTTP codes** and **Vokai HTTP co
 
 ## Limitations
 
-- PGlite covers the upgrade with existing rows. The [native integration check](release-replay.md) applies migrations 001–025 to an empty cluster.
+- PGlite covers the upgrade with existing rows. The [native integration check](release-replay.md) applies migrations 001–026 to an empty cluster.
 - No live Antigravity HTTP failure responses were triggered in this phase (`0/12` live pilot requests consumed). Live pilot validation and the ablation study remain pending.
