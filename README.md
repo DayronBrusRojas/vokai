@@ -4,14 +4,18 @@
   <h1>Vokai</h1>
   <p><strong>From English passages to vocabulary cards you can trace back to the source.</strong></p>
   <p>Aprende inglés leyendo lo que te interesa. Cada tarjeta conserva su cita original.</p>
-  <p><a href="#pipeline-de-vokai">Pipeline</a> · <a href="#ejemplo--dos-sentidos-una-misma-forma">Ejemplo</a> · <a href="#ejecutar-localmente">Ejecutar localmente</a></p>
+  <p><a href="#pipeline-de-vokai">Pipeline</a> · <a href="#agentes-y-proveedores">Agentes</a> · <a href="#ejecutar-localmente">Ejecutar</a> · <a href="#evaluación-y-resultados">Resultados</a> · <a href="#limitaciones">Limitaciones</a></p>
 </div>
 
-**Run the offline demo:** `npm ci`, then `npm run demo` from the repository root. [Installation, expected output and engineering evidence](docs/engineering/release-replay.md).
+**Prueba la demo sin conexión:** `npm ci` y después `npm run demo` desde la raíz del repositorio. [Instalación, salida esperada y evidencia](docs/engineering/release-replay.md).
 
-| Source formats | Local verification | Documented pilot run |
+| Fuentes | Verificación local | Ejecución real documentada |
 | :---: | :---: | :---: |
-| **Text · URL · EPUB · PDF · DOCX · TXT** | **145 passing tests** with controlled providers and in-memory PGlite | **96/96 published quotes** matched their source offsets in one run |
+| **Texto · URL · EPUB · PDF · DOCX · TXT** | **179 pruebas** con proveedores controlados, PGlite y PostgreSQL aislado | **96/96 citas publicadas** coincidieron con su posición en la fuente |
+
+## Qué resuelve
+
+Preparar una tarjeta de vocabulario a partir de una novela exige identificar el sentido exacto, conservar la oración, traducirla, escribir ejemplos y añadir pronunciación. En un capítulo eso puede repetirse cien veces. Vokai prepara ese mazo a partir de la lectura que eliges. Conserva la evidencia y distingue sentidos diferentes de la misma forma. La interfaz está en español y el MVP se dirige a estudiantes de inglés de nivel A2 a B2.
 
 ## Pipeline de Vokai
 
@@ -21,7 +25,7 @@
 ```mermaid
 flowchart TD
     Input[Texto, archivo o URL] --> Segment[Extracción y segmentación con offsets]
-    Segment --> Agent[Agente: lema, forma y oración]
+    Segment --> Agent[Agente conectado: lema, forma y oración]
     Agent --> Evidence{Forma y cita exactas}
     Evidence -->|Coinciden| Deck[(Tarjeta en PostgreSQL)]
     Evidence -->|Hay diferencias| Skip[Descartar o reintentar]
@@ -37,9 +41,9 @@ flowchart TD
 
 | Decisión | Implementación |
 | --- | --- |
-| **Citas con procedencia** | El código fija los offsets sobre el pasaje normalizado y verifica la cita mediante un corte exacto del texto. La edición conserva la referencia original. [Extracción](src/domain/study-evidence.ts) · [Validación](src/domain/contracts.ts) |
-| **Generación progresiva** | Un worker genera por lotes y guarda checkpoints. El mazo puede empezar a usarse mientras se prepara la multimedia. Kokoro sintetiza la voz en CPU por separado. |
-| **Dos caminos para estudiar** | La generación automática usa el piloto privado de Antigravity por ACP. El lector permite guardar sentidos y crear tarjetas con un diccionario local. [Piloto](docs/AGENT_AUTHENTICATION.md) · [Lector](docs/READER.md) |
+| **Citas con procedencia** | El código fija los offsets UTF-16 sobre el pasaje normalizado y verifica la cita con un corte exacto del texto. La edición conserva la referencia original. [Extracción](src/domain/study-evidence.ts) · [Validación](src/domain/contracts.ts) |
+| **Generación progresiva** | Un worker genera por lotes y guarda checkpoints. El mazo puede estudiarse mientras se prepara la multimedia. Kokoro sintetiza la voz en CPU por separado. |
+| **Instrucciones versionadas** | Todos los agentes reciben las mismas instrucciones desde [un registro](prompts/registry.mjs). Cada respuesta debe devolver el hash de las instrucciones que Vokai calculó para ese esquema. [Trazabilidad](docs/engineering/prompt-traceability.md) |
 
 ### Ejemplo · Dos sentidos, una misma forma
 
@@ -53,54 +57,104 @@ flowchart TD
 | `draw` · `drew` · segunda oración, glosa ilustrativa **desenvainar** | La misma forma puede generar otra tarjeta con su propio sentido y cita. |
 | `unsheathed` · segunda oración | Se descarta porque la forma propuesta no aparece en la oración. |
 
-La comprobación es textual. La glosa sigue siendo una interpretación del agente y puede editarse. [Mediciones y contexto del piloto](docs/PERFORMANCE.md).
-
-## Cómo se usa Vokai
-
-**Lee lo que amas. Aprende lo que aún no sabes.**
-
-Vokai convierte novelas, artículos y documentos en material para aprender inglés. Cada tarjeta conserva la frase original y su significado en español, con fonética, audio y un ejemplo de uso. Los repasos se programan según cómo te vaya.
-
-En la portada puedes probar el recorrido con **El pasaje inundado**. Toca una palabra, guárdala, escucha la pronunciación y programa un repaso de ejemplo. La demo funciona durante la visita sin una cuenta conectada. [Dirección editorial y créditos](docs/DESIGN.md#phase-61--biblioteca-de-mundos)
+La comprobación es textual. La glosa sigue siendo una interpretación del agente y puede editarse.
 
 ## Aprender con Vokai
 
-- **Crear un mazo.** Pega un enlace público HTTPS o texto, o sube un TXT, DOCX, EPUB o PDF con texto. Elige tu nivel y hasta 100 tarjetas. Vokai selecciona vocabulario, comprueba las citas y prepara el mazo. Puedes empezar a estudiar en cuanto aparece la primera tarjeta. La revisión manual de candidatos sigue disponible para páginas web.
-- **Leer y guardar palabras.** Importa un capítulo, toca una expresión y guarda el sentido que quieres aprender. Vokai traduce por ventanas, recuerda tu posición y puede preparar la pronunciación mientras lees. Crea el mazo desde **Mi vocabulario**. [Guía del lector](docs/READER.md)
-- **Repasar.** Escucha, revela el significado y califica el recuerdo con **Otra vez**, **Difícil**, **Bien** o **Fácil**. Tu actividad, el calendario y las rachas se guardan en PostgreSQL.
+- **Crear un mazo.** Pega un enlace público HTTPS o texto, o sube un TXT, DOCX, EPUB o PDF con texto. Elige tu nivel y hasta 100 tarjetas. Puedes estudiar en cuanto aparece la primera tarjeta.
+- **Leer y guardar palabras.** Importa un capítulo y toca una expresión. Vokai resuelve su sentido en la oración con el diccionario local, la IA local o el agente conectado. Traduce por ventanas, recuerda tu posición y conserva subrayados y notas. Crea el mazo desde **Mi vocabulario**. [Guía del lector](docs/READER.md)
+- **Repasar.** Escucha, revela el significado y califica con **Otra vez**, **Difícil**, **Bien** o **Fácil**. La actividad y el calendario se guardan en PostgreSQL.
+
+## Ajustes compartidos
+
+La voz, la narración, el motor de contexto y las preferencias de estudio se guardan por propietario en PostgreSQL. Cada valor se resuelve en este orden: excepción explícita de la lectura o del mazo, preferencia global y valor predeterminado. Elegir Emma en Ajustes cambia la voz del lector. Una lectura puede usar George y volver a Ajustes con **Usar Ajustes**. Cada cambio guarda solo el campo editado, así que una pestaña antigua no borra lo que otra cambió. Los audios ya generados se conservan y los trabajos en curso mantienen sus valores de síntesis. [Evidencia](docs/engineering/shared-preferences.md)
+
+## Agentes y proveedores
+
+```mermaid
+flowchart LR
+    subgraph App[Vokai]
+      Manager[Ajustes · Tus agentes]
+      Router[Ruta por tarea, principal y orden]
+      Jobs[(Trabajo con conexión fijada)]
+    end
+    Manager --> Router
+    Router --> Jobs
+    Jobs -->|/learn con hash de instrucciones| Handler[Manejador compartido]
+    Handler --> AG[Antigravity ACP<br/>perfil aislado]
+    Handler --> CX[Codex CLI<br/>perfil aislado]
+    Handler --> CC[Claude Code CLI<br/>perfil aislado, opcional]
+```
+
+| Proveedor | Inicio de sesión | Estado |
+| --- | --- | --- |
+| Google · Antigravity | Página de Google y código de un solo uso | **Verificado** en ejecuciones reales del piloto privado |
+| OpenAI · Codex | Código de dispositivo de OpenAI | Contenedor y flujo verificados hasta el código oficial. Faltan la autorización con la cuenta del fundador y un turno de vocabulario real |
+| Anthropic · Claude Code | El operador ejecuta `claude auth login` en el servidor. Vokai no ofrece acceso a Claude | Implementado y probado con respuestas simuladas. **Desactivado** por defecto |
+
+**Tus agentes** muestra cada conexión con su alias, proveedor, perfil, estado de sesión, modo, modelo, última comprobación y cuota. Puedes comprobarla, reconectarla, desactivarla en Vokai, hacerla principal, reordenarla o desconectarla. **Por tarea** permite elegir otra conexión y otro modo para los mazos, las consultas del lector y la traducción literaria. La cuota y su renovación aparecen solo cuando el proveedor las informa. Si no, se muestra «No disponible». [Conexiones](docs/engineering/agent-connections.md) · [Claude Code](docs/engineering/claude-code-adapter.md)
+
+- **Modelos y razonamiento.** Los modos Rápido, Equilibrado y Avanzado se convierten en el esfuerzo que admite cada CLI. Claude Code acepta los alias `sonnet`, `opus` y `fable`. Antigravity elige el modelo según el modo, y Codex usa el predeterminado de la cuenta porque no informa del modelo efectivo.
+- **Sin rotación de cuentas.** Solo se eligen conexiones autorizadas que funcionan con un plan existente. Una cuota agotada pausa el trabajo. Vokai no cambia de cuenta para seguir.
+- **Recuperación de trabajos.** Al encolar un mazo, Vokai guarda la conexión, el modo, el modelo y el motivo de la elección. Una reanudación usa esa misma configuración. Si la conexión ya no está disponible, el trabajo se pausa hasta que lo reanudas. Las tarjetas validadas y la multimedia guardada se conservan. [Recuperación multimedia](docs/engineering/partial-media-recovery.md)
+- **Historial.** Cada ejecución registra conexión, modo y modelo solicitados, esfuerzo informado, versión del harness, hashes de instrucciones y los tokens que el proveedor comunicó. [Telemetría](docs/AGENT_USAGE.md)
 
 ## Ejecutar localmente
 
 1. Instala Node.js 24 y ejecuta `npm ci`. Copia `.env.example` a `.env.local`.
-2. Configura `DATABASE_URL` hacia una base PostgreSQL con codificación **UTF-8** (`ENCODING 'UTF8'`, necesaria para persistir símbolos IPA) y ejecuta `npm run migrate`.
-3. [Configura el propietario](docs/DOKPLOY_DEPLOYMENT.md#cuenta-privada) mediante el comando de administración. Activa el [piloto web privado](docs/AGENT_AUTHENTICATION.md#piloto-web-privado) y conecta Antigravity en **Ajustes → Tus agentes** para analizar textos y generar tarjetas. Puedes crear mazos manuales y estudiar los guardados desde cualquier instalación.
-4. Si ejecutas Next.js en el host y el agente en su contenedor, corre `npm run worker` y `npm run dev` en terminales separadas. Abre `http://localhost:3000`, entra en el espacio de estudio y comprueba la conexión en Ajustes. Kokoro descarga su modelo la primera vez y conserva el caché en `APP_DATA_DIR/kokoro`.
+2. Configura `DATABASE_URL` hacia una base PostgreSQL **UTF-8** y ejecuta `npm run migrate`.
+3. [Configura el propietario](docs/DOKPLOY_DEPLOYMENT.md#cuenta-privada). Activa el [piloto privado](docs/AGENT_AUTHENTICATION.md#piloto-web-privado) y conecta un agente en **Ajustes → Tus agentes**. Sin agente puedes leer con el diccionario local, crear mazos manuales y estudiar.
+4. Ejecuta `npm run worker` y `npm run dev` en terminales separadas y abre `http://localhost:3000`. Kokoro descarga su modelo la primera vez.
 
-## Qué prepara el agente
+Para desplegar en Oracle Cloud con Dokploy, sigue la [guía de despliegue](docs/DOKPLOY_DEPLOYMENT.md). Claude Code se activa aparte con el perfil de Compose `claude`.
 
-Antigravity selecciona vocabulario relevante, resuelve el significado según el pasaje y propone ejemplos. Vokai valida citas y formatos antes de publicar. Kokoro sintetiza las pronunciaciones localmente y la búsqueda visual guarda imágenes pertinentes con sus licencias. Los sentidos sin imagen validada quedan pendientes y se pueden ilustrar desde el editor. La generación visual con la cuenta ACP del piloto sigue pendiente de verificación. [Multimedia](docs/MULTIMEDIA.md)
+Comprobaciones: `npm test`, `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build` y `npm run test:postgres` (PostgreSQL nativo aislado con `PG_BIN`).
 
-La autorización del agente requiere el piloto privado de un solo usuario descrito arriba. La demostración y los resultados de validación se documentan en el repositorio. [Deskathon](docs/HACKATHON.md) · [Rendimiento](docs/PERFORMANCE.md)
+## Evaluación y resultados
 
-Para comprobar el repositorio ejecuta `npm test`, `npm run lint`, `npm run typecheck`, `npm run format:check` y `npm run build`. `/api/health` comprueba el proceso web. Scripts de verificación: `scripts/smoke-live.ts`, `scripts/probe-visuals.ts`, `scripts/probe-chapter.ts` y `scripts/benchmark-kokoro.ts`.
+| Medición | Tipo | Resultado |
+| --- | --- | --- |
+| Capítulo con Antigravity, 100 tarjetas pedidas | Real, una ejecución | 96 publicadas. 96/96 citas coinciden con su posición. No se midió la precisión semántica. [Detalle](docs/PERFORMANCE.md) |
+| Vokai Evals `pilot-v1`, 40 casos (20 dev, 20 reserva) | Sintética | 4/40 y 3/40 sin publicar. Mide el evaluador, **no** un modelo. [Informe](docs/engineering/semantic-evaluation.md) |
+| Comparación Antigravity · Codex · Claude Code | Real, preparada | **No ejecutada.** 0 de 12 solicitudes consumidas. [Protocolo y bloqueo](docs/engineering/live-evaluation.md) |
+
+Reproducir:
+
+```bash
+npm run eval:validate      # corpus y hash
+npm run eval:offline       # réplica sintética
+npm run eval:live          # plan de la comparación, sin inferencia
+npm run eval:live -- --execute   # como máximo 12 solicitudes reales
+```
+
+El ejecutor real lee solo los casos de desarrollo, comprueba el hash exacto de las instrucciones, guarda cada intento antes del siguiente y comparte un límite global de 52 solicitudes entre estudios.
+
+## Limitaciones
+
+- La comparación entre proveedores y el estudio de ablación siguen pendientes. Ocho casos solo darían una señal exploratoria.
+- Claude Code no se ha verificado con una sesión real. Codex no ha completado su autorización ni un turno de vocabulario real.
+- Codex y Claude Code no informan de la cuota restante. Antigravity no informa de tokens.
+- Las pruebas de navegador usaron servicios de agente simulados y datos ficticios.
+- La generación de imágenes con la cuenta del piloto no está verificada. Vokai usa búsqueda visual con licencias.
+- La instalación es personal y de un solo propietario. El acceso alojado para otros usuarios requiere autorización de cada proveedor.
 
 ## Engineering Evidence
 
-Reproducible engineering reports (written in English) document verified fixes, offline evaluation tooling, and pending live experiments starting from commit `3ee1ccc`:
+Informes reproducibles en inglés, desde el commit `3ee1ccc`. [Índice](docs/engineering/README.md)
 
-- [Engineering Evidence Index](docs/engineering/README.md)
-- [Prompt Traceability (H04)](docs/engineering/prompt-traceability.md) — shared versioned registry, SHA-256 template/assembled hashes, and per-attempt concurrency isolation
-- [Atomic Candidate Association (H01)](docs/engineering/atomic-candidate-association.md) — duplicate/unknown ID rejection and cache-vs-fresh isolation
-- [Contextual Occurrence Identity (H02)](docs/engineering/contextual-occurrence-identity.md) — UTF-16 occurrence coordinates, Unicode/emoji/apostrophe handling, and sibling-masked heteronym disambiguation
-- [Semantic Evaluation (Vokai Evals)](docs/engineering/semantic-evaluation.md) — offline-first TypeScript eval harness, 40-case `pilot-v1` corpus, and synthetic fixture verification (not live model scores)
-- [Partial Media Recovery (H05)](docs/engineering/partial-media-recovery.md) — clip-only audio resume, bounded backoff, optional/no-match visual distinction, and PGlite lease/edit safety
-- [Typed Error Propagation and Retry Policies (H06)](docs/engineering/error-propagation-and-retries.md) — 11-category taxonomy, HTML 502 vs invalid JSON, timeout vs cancel, `db/025_error_kind.sql`, and provider/app HTTP boundary
-- [Experimental Pilot & Repair Analysis](docs/engineering/experimental-pilot.md) — budget-capped capture harness (`12/52` cap, real `combinedOutputSchema`, persistent ledger), `vocabulary@v2` vs `v3` draft design, and current live-run blocker status
+- [Agent connections, routing and job snapshots](docs/engineering/agent-connections.md)
+- [Claude Code adapter](docs/engineering/claude-code-adapter.md)
+- [Live evaluation guard and provider comparison](docs/engineering/live-evaluation.md)
+- [Shared preferences](docs/engineering/shared-preferences.md)
+- [Prompt Traceability (H04)](docs/engineering/prompt-traceability.md) · [Atomic Candidate Association (H01)](docs/engineering/atomic-candidate-association.md) · [Contextual Occurrence Identity (H02)](docs/engineering/contextual-occurrence-identity.md)
+- [Semantic Evaluation](docs/engineering/semantic-evaluation.md) · [Partial Media Recovery (H05)](docs/engineering/partial-media-recovery.md) · [Typed Errors (H06)](docs/engineering/error-propagation-and-retries.md)
+
+Pruebas: [tests/](tests) · Decisiones: [D62 a D65](docs/DECISIONS.md)
 
 ## Documentación
 
 - [Contexto](CONTEXT.md), [contribución](AGENTS.md) y [decisiones](docs/DECISIONS.md)
 - [Arquitectura](docs/ARCHITECTURE.md), [Dokploy](docs/DOKPLOY_DEPLOYMENT.md), [workflow](docs/WORKFLOW.md) y [datos](docs/DATA_MODEL.md)
-- [Runtime de agentes](docs/AGENT_RUNTIME.md), [autenticación](docs/AGENT_AUTHENTICATION.md), [seguridad](docs/AGENT_SECURITY.md) y [rendimiento](docs/PERFORMANCE.md)
-- [Proveedores](docs/AI_PROVIDERS.md), [audio e imágenes](docs/MULTIMEDIA.md) y [Deska](docs/DESKA_INTEGRATION.md)
+- [Runtime de agentes](docs/AGENT_RUNTIME.md), [autenticación](docs/AGENT_AUTHENTICATION.md), [seguridad](docs/AGENT_SECURITY.md) y [telemetría](docs/AGENT_USAGE.md)
+- [Proveedores](docs/AI_PROVIDERS.md), [audio e imágenes](docs/MULTIMEDIA.md), [rendimiento](docs/PERFORMANCE.md) y [Deska](docs/DESKA_INTEGRATION.md)
 - [Requisitos](docs/REQUIREMENTS.md), [hoja de ruta](docs/ROADMAP.md) y [Deskathon](docs/HACKATHON.md)
