@@ -139,6 +139,7 @@ export function ReadingPage({
     setNotice,
   });
   const audiobook = useReaderAudiobook({
+    readingId: reading.id,
     endpoint,
     chapter,
     paragraphCount: paragraphs.length,

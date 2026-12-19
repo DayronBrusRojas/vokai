@@ -12,17 +12,22 @@ import {
 import {
   AUDIOBOOK_MAX_SPEED,
   AUDIOBOOK_MIN_SPEED,
-  AUDIOBOOK_VOICES_EN,
-  AUDIOBOOK_VOICES_ES,
   type AudiobookSettings,
-} from "./reader-audiobook";
+} from "./audiobook-options";
+import {
+  englishVoiceOptions,
+  spanishVoiceOptions,
+} from "../../../../src/modules/preferences/policy";
+import { usePreviousReaderVoice } from "../../../../src/modules/preferences";
 import { SelectMenu } from "../../ui/select-menu";
 
 export type ReaderAudioPlayerProps = {
   settings: AudiobookSettings;
+  explicit: Partial<AudiobookSettings>;
+  global: AudiobookSettings;
   onSettingChange: <K extends keyof AudiobookSettings>(
     key: K,
-    value: AudiobookSettings[K],
+    value: AudiobookSettings[K] | null,
   ) => void;
   playing: boolean;
   /** Voice for the current paragraph is being translated or generated. */
@@ -45,6 +50,8 @@ const INTERACTIVE = "button, select, input, textarea, a";
 
 export function ReaderAudioPlayer({
   settings,
+  explicit,
+  global,
   onSettingChange,
   playing,
   loading,
@@ -65,8 +72,8 @@ export function ReaderAudioPlayer({
   const [draftSpeed, setDraftSpeed] = useState<number | null>(null);
   const speed = draftSpeed ?? settings.speed;
   const spanish = settings.lang === "es";
-  const voices = spanish ? AUDIOBOOK_VOICES_ES : AUDIOBOOK_VOICES_EN;
-  const voiceValue = spanish ? settings.voiceEs : settings.voiceEn;
+  const key = spanish ? "voiceEs" : "voice";
+  const previous = usePreviousReaderVoice();
 
   useEffect(() => {
     if (!open) return;
@@ -123,23 +130,14 @@ export function ReaderAudioPlayer({
         >
           <SelectMenu
             className="reader-player-field"
-            label="Voz"
-            value={voiceValue}
-            options={voices.map((voice) => ({
-              value: voice.id,
-              label: voice.label,
-            }))}
-            onChange={(voice) =>
+            label="Voz de esta lectura"
+            value={explicit[key] ?? ""}
+            options={
               spanish
-                ? onSettingChange(
-                    "voiceEs",
-                    voice as AudiobookSettings["voiceEs"],
-                  )
-                : onSettingChange(
-                    "voiceEn",
-                    voice as AudiobookSettings["voiceEn"],
-                  )
+                ? spanishVoiceOptions(global.voiceEs)
+                : englishVoiceOptions(global.voice, previous)
             }
+            onChange={(voice) => onSettingChange(key, voice || null)}
           />
 
           <div className="reader-player-field" role="group" aria-label="Idioma">
@@ -164,7 +162,7 @@ export function ReaderAudioPlayer({
 
           <div className="reader-player-field">
             <label htmlFor={`${popoverId}-speed`}>
-              <span>Velocidad</span>
+              <span>Velocidad de síntesis</span>
               <output htmlFor={`${popoverId}-speed`}>
                 {speed.toFixed(2)}×
               </output>

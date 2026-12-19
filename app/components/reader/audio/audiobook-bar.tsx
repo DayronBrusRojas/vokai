@@ -18,6 +18,8 @@ export function AudiobookBar({
   return (
     <ReaderAudioPlayer
       settings={audiobook.settings}
+      explicit={audiobook.explicit}
+      global={audiobook.global}
       onSettingChange={audiobook.updateSetting}
       playing={audiobook.playing}
       loading={audiobook.loading}
