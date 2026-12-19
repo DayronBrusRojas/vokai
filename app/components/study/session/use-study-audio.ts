@@ -11,13 +11,11 @@ import { playStudyAudio } from "../study-audio";
 import type { StudyPrefs } from "./study-prefs";
 
 /**
- * Plays the clips of the visible card face in sequence. Automatic playback
- * waits for the stored preferences and runs once per face.
+ * Plays the clips of the visible card face in sequence. Automatic playback runs once per face.
  */
 export function useStudyAudio({
   containerRef,
   prefs,
-  prefsReady,
   cardId,
   clipKeys,
   reveal,
@@ -25,7 +23,6 @@ export function useStudyAudio({
 }: {
   containerRef: RefObject<HTMLDivElement | null>;
   prefs: StudyPrefs;
-  prefsReady: boolean;
   cardId: string | undefined;
   clipKeys: string | undefined;
   reveal: boolean;
@@ -98,7 +95,7 @@ export function useStudyAudio({
   useEffect(() => {
     const face = `${cardId}:${reveal}`;
     const timer = setTimeout(() => {
-      if (!cardId || !prefsReady || editing || !prefs.autoAudio) return;
+      if (!cardId || editing || !prefs.autoAudio) return;
       if (lastFace.current === face) return;
       const clips = clipsForFace();
       if (!clips.length) return;
@@ -106,16 +103,7 @@ export function useStudyAudio({
       start(clips);
     }, 0);
     return () => clearTimeout(timer);
-  }, [
-    cardId,
-    reveal,
-    editing,
-    clipKeys,
-    prefsReady,
-    prefs.autoAudio,
-    clipsForFace,
-    start,
-  ]);
+  }, [cardId, reveal, editing, clipKeys, prefs.autoAudio, clipsForFace, start]);
 
   return {
     stop,

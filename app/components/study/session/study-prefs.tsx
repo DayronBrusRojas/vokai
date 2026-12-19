@@ -1,75 +1,16 @@
 "use client";
 
 import { LearningSwitch, Segmented } from "../../ui/learning-controls";
-import { loadAudioSettings } from "../maze-options";
+import { usePreferences } from "../../../../src/modules/preferences";
+import {
+  playbackKeys,
+  type DeckPreferences,
+} from "../../../../src/modules/preferences/policy";
 
-export interface StudyPrefs {
-  imagePosition: "front" | "back" | "hidden";
-  showIpa: boolean;
-  showSpanishApprox: boolean;
-  showSentence: boolean;
-  contextHint: boolean;
-  showExample: boolean;
-  showEnglishDefinition: boolean;
-  showIrregular: boolean;
-  showAdvanced: boolean;
-  autoAudio: boolean;
-  autoWord: boolean;
-  autoSource: boolean;
-  autoExample: boolean;
-  autoFront: boolean;
-  audioPauseMs: number;
-  showTranslation: boolean;
-  playbackRate: number;
-}
-
-export const DEFAULT_PREFS: StudyPrefs = {
-  imagePosition: "back",
-  showIpa: true,
-  showSpanishApprox: false,
-  showSentence: true,
-  contextHint: false,
-  showExample: true,
-  showEnglishDefinition: false,
-  showIrregular: true,
-  showAdvanced: false,
-  autoAudio: true,
-  autoWord: true,
-  autoSource: true,
-  autoExample: true,
-  autoFront: true,
-  audioPauseMs: 400,
-  showTranslation: true,
-  playbackRate: 1,
-};
-
-export function loadStudyPrefs(deckId: string): StudyPrefs {
-  try {
-    const saved = localStorage.getItem(`vokai-study-prefs:${deckId}`);
-    const audio = loadAudioSettings();
-    return {
-      ...DEFAULT_PREFS,
-      ...JSON.parse(saved ?? "{}"),
-      playbackRate: audio.rate,
-      autoAudio: audio.auto,
-      autoFront: audio.autoFront,
-      autoWord: audio.autoWord,
-      autoSource: audio.autoSource,
-      autoExample: audio.autoExample,
-      audioPauseMs: audio.pauseMs,
-    };
-  } catch {
-    return DEFAULT_PREFS;
-  }
-}
-
-export function saveStudyPrefs(deckId: string, prefs: StudyPrefs) {
-  try {
-    localStorage.setItem(`vokai-study-prefs:${deckId}`, JSON.stringify(prefs));
-  } catch {
-    // Preferences still apply for this session.
-  }
-}
+export type StudyPrefs = Omit<
+  DeckPreferences,
+  "order" | "newLimit" | "reviewLimit"
+>;
 
 const TOGGLES = [
   ["showIpa", "Mostrar IPA"],
@@ -88,15 +29,39 @@ const TOGGLES = [
   ["autoExample", "Escuchar el ejemplo al revelar"],
 ] as const;
 
-export function StudyPrefsPanel({
-  prefs,
-  onChange,
-}: {
-  prefs: StudyPrefs;
-  onChange: <K extends keyof StudyPrefs>(key: K, value: StudyPrefs[K]) => void;
-}) {
+export function StudyPrefsPanel({ deckId }: { deckId: string }) {
+  const {
+    effective: prefs,
+    explicit,
+    update,
+  } = usePreferences(`deck:${deckId}`);
+  function onChange<K extends keyof StudyPrefs>(key: K, value: StudyPrefs[K]) {
+    void update({ [key]: value });
+  }
+  const names = {
+    playbackRate: "Velocidad",
+    audioPauseMs: "Pausa",
+    autoAudio: "Reproducción automática",
+    autoFront: "Anverso",
+    autoWord: "Palabra",
+    autoSource: "Oración",
+    autoExample: "Ejemplo",
+  };
   return (
     <section className="panel study-prefs" aria-label="Preferencias de estudio">
+      <h3>Preferencias de este mazo</h3>
+      {playbackKeys
+        .filter((key) => explicit[key] !== undefined)
+        .map((key) => (
+          <button
+            key={key}
+            className="secondary"
+            type="button"
+            onClick={() => void update({ [key]: null })}
+          >
+            {names[key]} · Usar Ajustes
+          </button>
+        ))}
       <div className="prefs-grid">
         <Segmented
           label="Imagen conceptual"

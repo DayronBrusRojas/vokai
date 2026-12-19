@@ -1,5 +1,7 @@
 "use client";
 
+import { usePreferences } from "../../../../src/modules/preferences";
+import { englishVoiceOptions } from "../../../../src/modules/preferences/policy";
 import { useState } from "react";
 import { maxPastedCharacters } from "../../../../src/domain/contracts";
 import { ReadingFilePicker } from "../../reader/library/reading-file-picker";
@@ -20,14 +22,6 @@ export const LEVEL_OPTIONS = [
   { value: "B2", label: "B2 · Intermedio alto" },
   { value: "C1", label: "C1 · Avanzado" },
   { value: "C2", label: "C2 · Maestría" },
-];
-
-const VOICE_OPTIONS = [
-  { value: "", label: "Usar mi preferencia de Ajustes" },
-  { value: "af_heart", label: "Estados Unidos · Heart" },
-  { value: "am_michael", label: "Estados Unidos · Michael" },
-  { value: "bf_emma", label: "Reino Unido · Emma" },
-  { value: "bm_george", label: "Reino Unido · George" },
 ];
 
 const SPEED_OPTIONS = [
@@ -185,6 +179,7 @@ export function CardCountPicker({
 }
 
 export function AdvancedVoiceOptions() {
+  const { effective } = usePreferences();
   const [voice, setVoice] = useState("");
   const [speed, setSpeed] = useState("1");
   return (
@@ -195,11 +190,11 @@ export function AdvancedVoiceOptions() {
           label="Voz de pronunciación"
           name="voice"
           value={voice}
-          options={VOICE_OPTIONS}
+          options={englishVoiceOptions(effective.voice)}
           onChange={setVoice}
         />
         <SelectMenu
-          label="Velocidad de pronunciación"
+          label="Velocidad de síntesis"
           name="speed"
           value={speed}
           options={SPEED_OPTIONS}

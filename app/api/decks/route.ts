@@ -1,3 +1,4 @@
+import { preferencesFor } from "../../../src/modules/preferences/server";
 import { z } from "zod";
 import { pilotLanguageModel } from "../../../src/agents/pilot";
 import {
@@ -94,7 +95,12 @@ export async function POST(request: Request) {
       const { requestId, title } = empty.data;
       return Response.json(
         {
-          id: await createEmptyDeck(owner, requestId, title),
+          id: await createEmptyDeck(
+            owner,
+            requestId,
+            title,
+            (await preferencesFor(owner)).voice,
+          ),
         },
         { status: 201 },
       );
@@ -113,6 +119,8 @@ export async function POST(request: Request) {
     if (!target.success) return fail("Selecciona un mazo de destino válido.");
 
     const data = parsed.data;
+    if (body.voice === undefined)
+      data.voice = (await preferencesFor(owner)).voice;
     await pilotLanguageModel(owner);
     if (data.source.kind === "url") {
       if (process.env.VOKAI_DISABLE_URLS === "1")

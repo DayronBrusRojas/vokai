@@ -3,13 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, SlidersHorizontal } from "lucide-react";
 import type { DeckDetail, StudyCard } from "../../../src/domain/decks";
-import {
-  DEFAULT_PREFS,
-  StudyPrefsPanel,
-  loadStudyPrefs,
-  saveStudyPrefs,
-  type StudyPrefs,
-} from "./session/study-prefs";
+import { StudyPrefsPanel } from "./session/study-prefs";
+import { usePreferences } from "../../../src/modules/preferences";
 import { useStudyReview } from "./session/use-study-review";
 import { useStudyAudio } from "./session/use-study-audio";
 import {
@@ -45,8 +40,7 @@ export function StudyView({
   const [index, setIndex] = useState(0);
   const [reveal, setReveal] = useState(false);
   const [showPrefs, setShowPrefs] = useState(false);
-  const [prefs, setPrefs] = useState(DEFAULT_PREFS);
-  const [prefsReady, setPrefsReady] = useState(false);
+  const { effective: prefs } = usePreferences(`deck:${deck.id}`);
   const studyContainerRef = useRef<HTMLDivElement | null>(null);
 
   const card = deck.cards.find((value) => value.id === queue[index]);
@@ -75,19 +69,10 @@ export function StudyView({
   }
   const sourceUrl =
     card?.sourceUrl === undefined ? deck.sourceUrl : card.sourceUrl;
-  useEffect(() => {
-    // Browser-only preferences load after hydration.
-    const timer = setTimeout(() => {
-      setPrefs(loadStudyPrefs(deck.id));
-      setPrefsReady(true);
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [deck.id]);
 
   const audio = useStudyAudio({
     containerRef: studyContainerRef,
     prefs,
-    prefsReady,
     cardId,
     clipKeys,
     reveal,
@@ -118,15 +103,6 @@ export function StudyView({
     stopAudio: stop,
   });
   const { rate, isSending } = review;
-
-  function updatePref<K extends keyof StudyPrefs>(
-    key: K,
-    value: StudyPrefs[K],
-  ) {
-    const next = { ...prefs, [key]: value };
-    setPrefs(next);
-    saveStudyPrefs(deck.id, next);
-  }
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -236,7 +212,7 @@ export function StudyView({
         </button>
       </div>
 
-      {showPrefs && <StudyPrefsPanel prefs={prefs} onChange={updatePref} />}
+      {showPrefs && <StudyPrefsPanel deckId={deck.id} />}
       {card ? (
         <>
           <Flashcard

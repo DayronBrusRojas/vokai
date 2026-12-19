@@ -1,3 +1,4 @@
+import { usePreferences } from "../../../../src/modules/preferences";
 import { useState } from "react";
 import type { ImageAsset } from "../../../../src/domain/contracts";
 import type { StudyCard, VoiceId } from "../../../../src/domain/decks";
@@ -25,9 +26,11 @@ export function useCardEditorDraft(card: StudyCard) {
     card.examples.map((ex) => ({ ...ex })),
   );
 
+  const { effective, flush } = usePreferences();
   // Phonetics & Audio
   const [accent, setAccent] = useState<"en-US" | "en-GB">(
-    card.phonetics?.accent ?? "en-US",
+    card.phonetics?.accent ??
+      (effective.voice.startsWith("b") ? "en-GB" : "en-US"),
   );
   const [ipa, setIpa] = useState(
     card.phonetics?.ipa ??
@@ -44,10 +47,7 @@ export function useCardEditorDraft(card: StudyCard) {
   const [selectedVariant, setSelectedVariant] = useState<number | undefined>(
     card.phonetics?.selectedVariantIndex,
   );
-  const [voice, setVoice] = useState<VoiceId>(
-    (card.audio?.[0]?.voice as VoiceId) ||
-      (accent === "en-GB" ? "bf_emma" : "af_heart"),
-  );
+  const [voice, setVoice] = useState<VoiceId | "">("");
   const [speed, setSpeed] = useState<number>(card.audio?.[0]?.speed ?? 1);
 
   // Image search
@@ -128,6 +128,7 @@ export function useCardEditorDraft(card: StudyCard) {
     selectedVariant,
     setSelectedVariant,
     voice,
+    flush,
     setVoice,
     speed,
     setSpeed,

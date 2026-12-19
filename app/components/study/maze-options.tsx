@@ -1,76 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { voiceIdSchema, type VoiceId } from "../../../src/domain/decks";
+import { useState } from "react";
+import {
+  usePreferences,
+  RestoreSettings,
+} from "../../../src/modules/preferences";
 import { SelectMenu, type SelectMenuOption } from "../ui/select-menu";
 
-const audioDefaults = {
-  voice: "af_heart" as VoiceId,
-  rate: 1,
-  auto: true,
-  autoFront: true,
-  autoWord: true,
-  autoSource: true,
-  autoExample: true,
-  pauseMs: 400,
-};
-export function loadAudioSettings() {
-  try {
-    const saved = JSON.parse(localStorage.getItem("vokai-audio") ?? "{}");
-    const voice = voiceIdSchema.safeParse(saved.voice);
-    return {
-      voice: voice.success ? voice.data : audioDefaults.voice,
-      rate: [0.8, 1, 1.2].includes(saved.rate)
-        ? Number(saved.rate)
-        : audioDefaults.rate,
-      auto: typeof saved.auto === "boolean" ? saved.auto : audioDefaults.auto,
-      autoFront: saved.autoFront !== false,
-      autoWord: saved.autoWord !== false,
-      autoSource: saved.autoSource !== false,
-      autoExample: saved.autoExample !== false,
-      pauseMs: [300, 400, 500].includes(saved.pauseMs)
-        ? Number(saved.pauseMs)
-        : audioDefaults.pauseMs,
-    };
-  } catch {
-    return audioDefaults;
-  }
-}
-
-export function saveAudioSettings(
-  settings: ReturnType<typeof loadAudioSettings>,
-) {
-  localStorage.setItem("vokai-audio", JSON.stringify(settings));
-}
-
-export interface StudyOptions {
-  newLimit: number;
-  reviewLimit: number;
-  order: "deck" | "new" | "review";
-}
+import type { DeckPreferences } from "../../../src/modules/preferences/policy";
+export type StudyOptions = Pick<
+  DeckPreferences,
+  "order" | "newLimit" | "reviewLimit"
+>;
 
 const STUDY_ORDERS: SelectMenuOption<StudyOptions["order"]>[] = [
   { value: "deck", label: "Orden del mazo" },
   { value: "new", label: "Nuevas primero" },
   { value: "review", label: "Repasos primero" },
 ];
-
-const defaults: StudyOptions = {
-  newLimit: 20,
-  reviewLimit: 200,
-  order: "deck",
-};
-
-export function loadStudyOptions(id: string): StudyOptions {
-  try {
-    return {
-      ...defaults,
-      ...JSON.parse(localStorage.getItem(`vokai-deck-options:${id}`) ?? "{}"),
-    };
-  } catch {
-    return defaults;
-  }
-}
 
 export function MazoOptions({
   id,
@@ -81,12 +28,10 @@ export function MazoOptions({
   total: number;
   onPractice: (count: number) => void;
 }) {
-  const [options, setOptions] = useState(defaults);
+  const { effective, update, flush } = usePreferences(`deck:${id}`);
+  const [draft, setOptions] = useState<Partial<StudyOptions>>({});
+  const options = { ...effective, ...draft };
   const [saved, setSaved] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setOptions(loadStudyOptions(id)), 0);
-    return () => clearTimeout(timer);
-  }, [id]);
 
   return (
     <>
@@ -96,11 +41,14 @@ export function MazoOptions({
           className="learning-form"
           onSubmit={(event) => {
             event.preventDefault();
-            localStorage.setItem(
-              `vokai-deck-options:${id}`,
-              JSON.stringify(options),
-            );
-            setSaved(true);
+            if (!Object.keys(draft).length) return;
+            void update(draft)
+              .then(flush)
+              .then(() => {
+                setOptions({});
+                setSaved(true);
+              })
+              .catch(() => setSaved(false));
           }}
           onChange={() => setSaved(false)}
         >
@@ -113,7 +61,7 @@ export function MazoOptions({
               required
               value={options.newLimit}
               onChange={(event) =>
-                setOptions({ ...options, newLimit: Number(event.target.value) })
+                setOptions({ ...draft, newLimit: Number(event.target.value) })
               }
             />
           </label>
@@ -127,7 +75,7 @@ export function MazoOptions({
               value={options.reviewLimit}
               onChange={(event) =>
                 setOptions({
-                  ...options,
+                  ...draft,
                   reviewLimit: Number(event.target.value),
                 })
               }
@@ -139,14 +87,13 @@ export function MazoOptions({
             options={STUDY_ORDERS}
             onChange={(order) => {
               setSaved(false);
-              setOptions({ ...options, order });
+              setOptions({ ...draft, order });
             }}
           />
           <button className="secondary">Guardar preferencias</button>
-          {saved && (
-            <p role="status">Preferencias guardadas en este navegador.</p>
-          )}
+          {saved && <p role="status">Preferencias guardadas.</p>}
         </form>
+        <RestoreSettings deckId={id} />
       </details>
       {total > 0 && (
         <details className="mazo-options">

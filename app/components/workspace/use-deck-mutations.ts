@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, type FormEvent } from "react";
-import { loadAudioSettings } from "../study/maze-options";
+import { usePreferences } from "../../../src/modules/preferences";
 import { generatedDeckInput, manualCardInput } from "./create/deck-input";
 import type { GenerationAction } from "./deck/deck-screen";
 import { request } from "./request";
@@ -21,6 +21,7 @@ export function useDeckMutations({
   openDeck: (id: string) => void;
   onManualCard: (cardId: string) => void;
 }) {
+  const { flush } = usePreferences();
   const pending = useRef<{ signature: string; id: string }>(undefined);
   const { library, deck, deckId } = data;
 
@@ -29,10 +30,10 @@ export function useDeckMutations({
     const fields = new FormData(event.currentTarget);
     void run(async () => {
       const target = String(fields.get("targetDeckId") || "");
+      await flush();
       const input = generatedDeckInput(
         fields,
         library.find((item) => item.id === target)?.title ?? deck?.title,
-        loadAudioSettings().voice,
       );
       const file = fields.get("file");
       const signature = JSON.stringify({
@@ -78,6 +79,7 @@ export function useDeckMutations({
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
     void run(async () => {
+      await flush();
       const { id } = await request<{ id: string }>("/api/decks", "POST", {
         kind: "empty",
         requestId: crypto.randomUUID(),
