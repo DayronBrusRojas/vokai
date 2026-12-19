@@ -6,6 +6,15 @@ Every report separates **verified behavior**, **synthetic offline validation**, 
 
 Start with the [offline walkthrough, native database check and evidence matrix](release-replay.md).
 
+## Reader audit · 2026-12-19
+
+The [founder review and implementation matrix in Spanish](reader-audit/plan.md) covers `69a9c57`. It separates offline findings from proposed changes. No live inference or deployment was performed.
+
+- [Preference ownership and offline voice reproduction](reader-audit/preferences.md)
+- [Connection limits, authorization, routing and recovery](reader-audit/connections.md)
+- [Claude Code feasibility and official authentication boundaries](reader-audit/claude.md)
+- [Experiment history, capture gaps and proposed comparison](reader-audit/experiments.md)
+
 ## Index
 
 | Report | Scope | Status |
