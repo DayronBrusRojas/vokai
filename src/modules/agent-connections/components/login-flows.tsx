@@ -15,6 +15,7 @@ interface FlowProps {
   saving: boolean;
   perform: Perform;
   copy: (value: string, label: string) => void;
+  notify: (message: string) => void;
 }
 
 const time = (value: number) =>
@@ -50,8 +51,9 @@ function useAutoAttach({ profile, connection, open, perform }: FlowProps) {
   ]);
 }
 
-function Retry({ profile, connection, saving, perform }: FlowProps) {
+function Retry({ profile, connection, saving, perform, notify }: FlowProps) {
   const phase = connection?.attempt?.phase;
+  if (connection?.attached && connection.verified) return null;
   const idle =
     !connection?.attempt ||
     ["failed", "expired", "cancelled"].includes(phase ?? "") ||
@@ -72,9 +74,11 @@ function Retry({ profile, connection, saving, perform }: FlowProps) {
       <button
         className="primary"
         disabled={saving || connection?.busy}
-        onClick={() =>
-          void perform("connect", { ref: profile.ref }, "Conexión comprobada.")
-        }
+        onClick={async () => {
+          const result = await perform("connect", { ref: profile.ref });
+          // A new sign-in attempt is still pending; only a session counts.
+          if (result && !result.attempt) notify("Conexión comprobada.");
+        }}
       >
         {phase === "failed" || phase === "expired" ? "Reintentar" : "Conectar"}
       </button>
@@ -125,9 +129,7 @@ export function CodeLogin(props: FlowProps) {
               <Copy size="1em" aria-hidden /> Copiar enlace
             </button>
           </div>
-          <small className="muted">
-            Vence a las {time(attempt.expiresAt)}.
-          </small>
+          <small className="muted">Vence a las {time(attempt.expiresAt)}</small>
           <label>
             Código de un solo uso
             <input
@@ -179,7 +181,7 @@ export function DeviceLogin(props: FlowProps) {
             </button>
           </div>
           <small className="muted" role="status">
-            Esperando a OpenAI. Vence a las {time(attempt.expiresAt)}.
+            Esperando a OpenAI. Vence a las {time(attempt.expiresAt)}
           </small>
         </div>
       )}
@@ -196,6 +198,7 @@ export const OPERATOR_LOGIN =
  * sign-in, so the operator signs in on the server and Vokai only checks.
  */
 export function OperatorLogin(props: FlowProps) {
+  if (props.connection?.attached && props.connection.verified) return null;
   return (
     <div className="agent-auth-form">
       <p>Inicia sesión en el servidor con tu suscripción de Claude.</p>

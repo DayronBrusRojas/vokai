@@ -45,6 +45,7 @@ interface DialogProps {
   perform: Perform;
   choose: (ref: string | null) => void;
   copy: (value: string, label: string) => void;
+  notify: (message: string) => void;
   /** Close button and Escape: cancels a pending sign-in, then closes. */
   onClose: () => void;
   /** The native dialog finished closing. */
@@ -73,6 +74,7 @@ export function ConnectDialog({ ref, ...props }: DialogProps) {
     saving: props.saving,
     perform: props.perform,
     copy: props.copy,
+    notify: props.notify,
   };
   return (
     <dialog

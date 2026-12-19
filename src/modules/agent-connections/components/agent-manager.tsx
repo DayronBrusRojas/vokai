@@ -26,7 +26,7 @@ function RouteLine({
     <span>
       {label} ·{" "}
       {route
-        ? `${route.name} (${PROVIDER_LABELS[route.provider]}, ${REASONS[route.reason] ?? route.reason})`
+        ? `${route.name} (${route.name === PROVIDER_LABELS[route.provider] ? "" : `${PROVIDER_LABELS[route.provider]}, `}${REASONS[route.reason] ?? route.reason})`
         : "Sin conexión disponible"}
     </span>
   );
@@ -143,6 +143,7 @@ export function AgentManager({ children }: { children?: ReactNode }) {
         perform={perform}
         choose={setProfileRef}
         copy={copy}
+        notify={agents.setNotice}
         onClose={() => void close()}
         onClosed={() => setOpen(false)}
       />
