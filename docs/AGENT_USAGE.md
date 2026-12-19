@@ -12,6 +12,10 @@ The deck usage query finds the analysis and generation jobs by owner and uses `E
 
 Phase 5 groups executions by reading import, contextual lookup, automatic analysis, automatic generation and generation from a reading. Prior rows remain visible as historical activity. Retries are counted inside their operation. A deterministic import or cache hit creates no agent execution. The effective model is recorded when ACP supplies it. Input, output and total tokens remain unavailable in the installed ACP path. The native illustration probe is documented independently. [Visual probe](MULTIMEDIA.md#phase-5--native-antigravity-image-probe)
 
+## Connections and reported usage (2026-12-19)
+
+Migration `028` stores the connection UUID in `account_id` and adds `requested_mode`, `requested_model`, `route_reason` (`pinned`, `task`, `primary` or `order`), `reported_effort` and `harness_version`. Token columns are filled only from counters a service reported: Claude Code's `usage` object and Codex's `turn.completed` usage when present. `token_source` is `provider` in that case and `unavailable` otherwise. Antigravity ACP still reports none. Claude's `total_cost_usd` is an estimate for subscriptions and is not stored. Codex and Claude Code expose no remaining quota, so the Agent Manager shows «No disponible». [Connections](engineering/agent-connections.md) · [Claude Code](engineering/claude-code-adapter.md)
+
 ## Prompt traceability (H04)
 
 `prompts/registry.mjs` is the single authoritative prompt registry shared by the web app, worker and both private agent services (`deploy/antigravity/server.mjs` and `deploy/codex/server.mjs`), which serve the same route through `deploy/shared/pilot-handler.mjs`. Every registered task declares an explicit `version`, required `schemaKey`, markdown `templateFiles`, and `systemLines`. Caller-supplied `instructions` strings are never forwarded to the private pilot service; the service assembles its own authoritative prompt from the registry and rejects unknown tasks, version mismatches, schema mismatches, or template-hash mismatches with HTTP `400` before invoking the provider CLI (`agy` or `codex`).

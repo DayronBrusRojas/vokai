@@ -33,7 +33,7 @@ El 18 de diciembre de 2026, el fundador pidió conectar su cuenta de ChatGPT en 
 
 Cada tarea usa `codex exec --json --ephemeral` con las mismas tareas versionadas que Antigravity (`prompts/registry.mjs`), a través del manejador compartido `deploy/shared/pilot-handler.mjs`, que valida versión y hash y devuelve la traza del prompt. El perfil desactiva shell, búsqueda web, imágenes, navegador, aplicaciones, plugins, hooks y memoria; cualquier evento de herramienta termina el turno. El modo de razonamiento se traduce a `model_reasoning_effort` (rápido = low, equilibrado = medium, avanzado = high). El uso cuenta contra el plan de ChatGPT; Codex no expone aquí la cuota restante.
 
-Si Antigravity y Codex están conectados, la cuenta marcada como agente principal prepara mazos y lecturas; conectar Codex lo marca como principal. **Desconectar de Vokai** retira la selección y conserva la sesión en el volumen; revócala desde la configuración de seguridad de ChatGPT o borrando el volumen.
+Con varias conexiones, la ruta por tarea, después la conexión principal y después el orden deciden quién prepara cada trabajo. Desde D63, conectar Codex ya no lo convierte en principal: el cambio de principal es siempre una acción explícita. **Desconectar de Vokai** retira la selección y conserva la sesión en el volumen; revócala desde la configuración de seguridad de ChatGPT o borrando el volumen.
 
 Verificado: la imagen se construye, el contenedor endurecido (`read_only`, `cap_drop: ALL`) muestra la página oficial y el código, cancela el intento y responde `session` sin credenciales. Pendiente: completar la autorización con la cuenta del fundador y una tarea real de vocabulario.
 
@@ -66,9 +66,24 @@ Abre `http://localhost:3000` desde ese equipo. El servicio ACP queda en la red p
 
 Google documenta generación visual en Antigravity App y en el SDK. La interfaz ACP comprobada aquí devuelve texto estructurado y sus sesiones de vocabulario rechazan herramientas. Las capacidades de esas otras superficies no acreditan generación de imágenes para esta sesión. Vokai sigue aplicando su propio motor híbrido. [Antigravity App](https://antigravity.google/docs/models/) · [Herramientas del SDK](https://antigravity.google/docs/sdk/tools/) · [Interfaz ACP](https://antigravity.google/docs/cli/acp/)
 
+## Claude Code
+
+### Piloto privado de Claude Code
+
+La instalación personal puede ejecutar la CLI oficial de Claude Code (2.1.318) en el contenedor opcional `claude`. Anthropic no permite que una aplicación de terceros ofrezca el inicio de sesión de Claude ni gestione sus credenciales. Por eso Vokai no muestra ningún formulario de acceso: el operador inicia sesión directamente en el servidor, dentro del perfil aislado.
+
+```bash
+docker compose --profile claude up -d claude
+docker compose exec -it claude claude auth login
+```
+
+Después, configura `VOKAI_CLAUDE_PILOT_URL=http://claude:3814` en la web y el worker y pulsa **Comprobar sesión** en **Ajustes → Tus agentes → Claude Code**. Vokai solo lee `claude auth status --json` y acepta únicamente una suscripción de claude.ai. Una sesión de Console o una clave de API se tratan como sesión ausente para evitar facturación por uso. Revisa en tu cuenta de Claude que el uso adicional esté desactivado; Vokai no puede leer ese ajuste. Los turnos se ejecutan sin herramientas, sin servidores MCP, sin comandos y sin sesiones guardadas. [Detalles técnicos](engineering/claude-code-adapter.md)
+
+**Estado.** Implementado y probado con respuestas simuladas. Falta verificarlo con una sesión real autorizada.
+
 ## Other agents and Deska
 
-Anthropic's Agent SDK documents API credentials and requires prior approval to offer claude.ai login or plan limits in a third-party product. OpenCode documents its SDK and account-specific provider integrations, including ChatGPT plan usage and Google's Ultra pilot on its own surfaces. These examples do not establish enrollment or authorization for Vokai.
+Anthropic's Agent SDK documents API credentials and requires prior approval to offer claude.ai login or plan limits in a third-party product. The Claude Code pilot above follows that boundary: the operator signs in to the unmodified CLI. OpenCode documents its SDK and account-specific provider integrations, including ChatGPT plan usage and Google's Ultra pilot on its own surfaces. These examples do not establish enrollment or authorization for Vokai.
 
 Deska publicly documents structured sessions on the computer owning the project, separate account directories where supported, and account-specific defaults and authorization. This informs the isolation design. Deska sessions are outside the Vokai integration.
 
