@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { DeckSummary, VoiceId } from "../../../src/domain/decks";
 import { PronunciationDictionary } from "./pronunciation-dictionary";
-import { AgentManager } from "../agents/agent-manager";
+import { AgentManager } from "../../../src/modules/agent-connections";
+import { AgentUsageHistory } from "../agents/generation-usage";
 import { ContextEngineSettings } from "./context-engine-settings";
 import { Pause, Play } from "lucide-react";
 import { LearningSwitch, Segmented } from "../ui/learning-controls";
@@ -201,7 +202,9 @@ export function SettingsView({ library }: { library: DeckSummary[] }) {
       </section>
       <PronunciationDictionary />
       <ContextEngineSettings />
-      <AgentManager library={library} />
+      <AgentManager>
+        <AgentUsageHistory library={library} />
+      </AgentManager>
       <form method="post" action="/api/session">
         <button
           type="submit"

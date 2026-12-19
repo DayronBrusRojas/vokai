@@ -1,0 +1,114 @@
+.agent-routing {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 18px;
+  font-size: 0.9rem;
+}
+
+.agent-connection {
+  gap: 10px;
+}
+
+.agent-connection-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.agent-connection-title {
+  min-width: 0;
+}
+
+.agent-connection-title :is(h3, p) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-order {
+  display: flex;
+  gap: 4px;
+}
+
+.agent-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.agent-quota-line {
+  font-size: 0.88rem;
+}
+
+.agent-routes {
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+
+.agent-route {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) repeat(2, minmax(0, 1.2fr));
+  align-items: end;
+  gap: 12px;
+}
+
+.agent-profile-list {
+  display: grid;
+  gap: 8px;
+}
+
+.agent-profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: var(--surface);
+  text-align: start;
+  transition: border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.agent-profile:hover {
+  border-color: var(--brand);
+}
+
+.agent-profile span {
+  display: grid;
+}
+
+.agent-command {
+  display: block;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--surface-alt);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .agent-connection-head {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .agent-connection-head .pill {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .agent-order {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .agent-route {
+    grid-template-columns: 1fr;
+  }
+}

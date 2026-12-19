@@ -21,7 +21,19 @@ export {
   refreshPinOnResume,
   resolveRoute,
 } from "./services/routing.service.ts";
+export {
+  agentsView,
+  ConnectionError,
+  LOGIN_KIND,
+  runAgentAction,
+} from "./services/management.service.ts";
+export {
+  agentActionSchema,
+  type AgentAction,
+} from "./schemas/connection.schema.ts";
 export type {
+  AgentsView,
+  ConnectionView,
   ConnectionPatch,
   ConnectionRow,
 } from "./types/connection.types.ts";

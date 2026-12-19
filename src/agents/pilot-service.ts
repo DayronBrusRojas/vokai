@@ -183,6 +183,8 @@ export async function pilotCall<T>(
   try {
     rawText = await response.text();
     const candidate = JSON.parse(rawText) as unknown;
+    // `GET /login` answers `null` when no sign-in attempt exists.
+    if (candidate === null && response.ok) return null as T;
     if (candidate && typeof candidate === "object" && !Array.isArray(candidate))
       parsed = candidate as Record<string, unknown>;
     else parseError = new SyntaxError("Unexpected non-object JSON payload");

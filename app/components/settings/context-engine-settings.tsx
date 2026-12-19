@@ -3,21 +3,11 @@
 import { useEffect, useState } from "react";
 import { usePreferences } from "../../../src/modules/preferences";
 import type { Settings } from "../../../src/modules/preferences/policy";
+import { PROVIDER_LABELS } from "../../../src/modules/agent-connections/policy";
+import type { AgentsView } from "../../../src/modules/agent-connections/types/connection.types";
 type ContextEngine = Settings["engine"];
 
-type AgentAccount = {
-  name?: string | null;
-  attached?: boolean;
-  verified?: boolean;
-  reasoning_mode?: "fast" | "balanced" | "advanced";
-};
-
-type AgentStatus = {
-  enabled?: boolean;
-  account?: AgentAccount;
-  codex?: { account?: AgentAccount };
-  active?: "antigravity" | "codex" | null;
-};
+type AgentStatus = Partial<Pick<AgentsView, "enabled" | "reader">>;
 
 const MODE_LABELS: Record<"fast" | "balanced" | "advanced", string> = {
   fast: "rápido",
@@ -61,12 +51,10 @@ export function ContextEngineSettings() {
     };
   }, []);
 
-  const usesCodex = agent?.active === "codex";
-  const account = usesCodex ? agent?.codex?.account : agent?.account;
-  const agentReady = Boolean(
-    agent?.active && account?.attached && account.verified,
-  );
-  const modeLabel = MODE_LABELS[account?.reasoning_mode ?? "fast"] ?? "rápido";
+  // The reader route already accounts for task preference, primary and order.
+  const route = agent?.reader ?? null;
+  const agentReady = Boolean(route);
+  const modeLabel = MODE_LABELS[route?.mode ?? "fast"] ?? "rápido";
   const choose = (value: ContextEngine) => {
     void update({ engine: value });
   };
@@ -80,7 +68,7 @@ export function ContextEngineSettings() {
       id: "auto",
       title: "Automático (recomendado)",
       detail: agentReady
-        ? "Prioriza la cuenta principal y respalda con la IA local de Vokai."
+        ? "Prioriza la conexión del lector y respalda con la IA local de Vokai."
         : "Usa la IA local de Vokai mientras no haya cuentas conectadas.",
     },
     {
@@ -91,12 +79,10 @@ export function ContextEngineSettings() {
     {
       id: "agent",
       title: agentReady
-        ? `Agente conectado · ${account?.name || (usesCodex ? "OpenAI Codex" : "Antigravity")}`
+        ? `Agente conectado · ${route!.name}`
         : "Agente conectado",
-      detail: agentReady
-        ? usesCodex
-          ? `OpenAI Codex (ChatGPT · modo ${modeLabel}).`
-          : `Antigravity (Gemini · modo ${modeLabel}). Otras cuentas autorizadas aparecerán aquí al vincularse.`
+      detail: route
+        ? `${PROVIDER_LABELS[route.provider]} · modo ${modeLabel}${route.model ? ` · ${route.model}` : ""}.`
         : "Disponible al vincular una cuenta en «Tus agentes».",
       disabled: !agentReady,
     },
