@@ -6,6 +6,10 @@ Every report separates **verified behavior**, **synthetic offline validation**, 
 
 Start with the [offline walkthrough, native database check and evidence matrix](release-replay.md).
 
+## Shared preferences · 2026-12-19
+
+[Preference resolution, consistency and audio compatibility](shared-preferences.md) records the first implementation after the audit, including the browser exercise, concurrent PostgreSQL writes and the limits of the media simulation.
+
 ## Reader audit · 2026-12-19
 
 The [founder review and implementation matrix in Spanish](reader-audit/plan.md) covers `69a9c57`. It separates offline findings from proposed changes. No live inference or deployment was performed.

@@ -8,6 +8,8 @@ Vokai prepares a contextual multimedia deck from reading a learner chooses. The 
 
 Vokai is a standalone Next.js and TypeScript web app with UTF-8 PostgreSQL, a background generation worker, founder-approved Kokoro local speech (`en-US` and `en-GB`), CMUdict + IPA phonetics, a Phase 3.1 hybrid visual engine (meaning-first semantic classifier routing concrete items to licensed Wikimedia Commons, Wikipedia, Openverse, Pexels/Pixabay search and actions/abstracts to an independent `ImageGenerationProvider` or strict semantic fallback/`pending` without ever mislabeling web images as AI-generated, plus sense-scoped approved cache reuse), and a four-rating study scheduler. The founder's existing Oracle Cloud VPS with Dokploy remains the deployment destination, pending a VPS resource benchmark. Deska integration (`deska/spike`) is paused from the critical path in Phase 3 without deleting the prototype. Additional API spend is USD 0.
 
+Shared voice, narration, contextual lookup and study preferences use owner-scoped PostgreSQL settings (D62). An explicit reading voice or deck playback setting takes precedence. Reader appearance stays local to the owner and browser. Existing jobs retain their synthesis inputs. [Engineering evidence](docs/engineering/shared-preferences.md)
+
 URL extraction enforces SSRF-safe public HTTPS boundaries with optional strict host allowlists.
 
 Phase 3.2 centers the interface on **Mazos**, focused study and activity from PostgreSQL review events. Learners can start with an empty deck, add contextual cards manually, or append an AI generation job to an existing deck. Scheduled review retains the four-rating planner. Additional practice leaves the schedule and activity history intact.
