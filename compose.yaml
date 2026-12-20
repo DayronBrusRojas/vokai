@@ -13,9 +13,9 @@ x-vokai: &vokai
     VOKAI_MEDIA_PARALLEL: "${VOKAI_MEDIA_PARALLEL:-1}"
     VOKAI_PERSONAL_WORKSPACE_ID: "${VOKAI_PERSONAL_WORKSPACE_ID:-}"
     VOKAI_CODEX_PILOT_URL: "${VOKAI_CODEX_PILOT_URL:-http://codex:3813}"
-    # Claude Code stays off until the operator sets this to http://claude:3814
-    # and starts the opt-in `claude` profile.
-    VOKAI_CLAUDE_PILOT_URL: "${VOKAI_CLAUDE_PILOT_URL:-}"
+    # VOKAI_CLAUDE_PILOT_URL is deliberately absent here: `environment` would
+    # override pilot.env. Claude Code stays off until pilot.env sets it to
+    # http://claude:3814 and the opt-in `claude` profile is started.
   networks:
     - private
   volumes:
