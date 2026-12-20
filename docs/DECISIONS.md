@@ -88,6 +88,6 @@ Run `npm run landing:audio` once in a clean checkout before previewing the landi
 | D66 · 2026-12-20 | Accepted | Extend D55 through combined enrichment, individual repair, regeneration and reader pronunciation. For repeated forms, pass the verified UTF-16 start and a one-based occurrence number with its total. Keep source text intact, mining indices zero-based and historical Evals manifests on their original payload. Distinguish requested effort from an observed ACP level. Keep mode defaults unchanged pending human review. [Evidence](engineering/occurrence-ablation.md) |
 | D67 · 2026-12-20 | Accepted | Group missing meanings and translations in batches of at most four. Isolate remaining failures once, preserve source IDs and measure checkpoint waits separately. Keep indexed mining behind an evaluation-only switch and hold the production prompt constant for the first comparison. [Performance](engineering/generation-performance.md) · [Mining](engineering/mining-comparison.md) |
 
-### Explicit model selection ? 2026-12-20
+### Explicit model selection · 2026-12-20
 
 Keep connection-scoped catalogues out of polling. Recheck explicit choices on save and require ACP confirmation before dispatch. Separate CLI arguments from observed runtime metadata. [Adapter behavior](engineering/agent-connections.md#explicit-model-selection-20-december-2026).
