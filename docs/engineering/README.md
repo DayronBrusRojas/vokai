@@ -48,13 +48,24 @@ The [founder review and implementation matrix in Spanish](reader-audit/plan.md) 
 | [Typed Error Propagation and Retry Policies (H06)](error-propagation-and-retries.md) | 11-category taxonomy, cause-preserving errors, HTML 502 vs invalid JSON, timeout vs cancel, provider vs Vokai session boundary, `db/025_error_kind.sql`, and API status mapping | Implemented & regression-tested (PGlite) |
 | [Experimental Pilot & Next Steps](experimental-pilot.md) | Budget-capped live capture runner (`12/52` cap, real `combinedOutputSchema`, persistent ledger), `vocabulary@v2` vs `v3` draft design, repair strategy analysis (A/B/C), and current live-pilot blocker | Historical design, superseded by [live runs](live-evaluation.md#experiment-register) |
 
+## Release candidate · 2026-12-20
+
+| Question | Inspect | Reproduce |
+| --- | --- | --- |
+| How does a word become a card? | [Architecture](../ARCHITECTURE.md) · [generator](../../src/workflow/generate.ts) · [reader paths](product-paths.md) | `npm run demo` |
+| Which agent wins a race? | [Provider contracts](provider-contracts.md) · [routing](../../src/modules/agent-connections/services/routing.service.ts) | `node --test tests/agent-connections.test.ts` |
+| Can valid output still be wrong? | [H03 ablation](occurrence-ablation.md) · [human rubric import](human-review.md) | `node --test tests/occurrence-ablation.test.ts tests/human-review.test.ts` |
+| Do indices recover missing spans? | [Mining comparison](mining-comparison.md) · [scorer](../../evals/runners/mining-comparison.ts) | `node evals/runners/mining-comparison-cli.ts` |
+| Why did the first card take a minute? | [Latency and grouped repairs](generation-performance.md) | `node scripts/benchmark-generation.ts` |
+| What survives an interrupted worker? | [Media recovery](partial-media-recovery.md) · [native upgrade and claims](../../scripts/test-postgres.ts) | `npm run test:postgres` |
+
 ## Remaining semantic work
 
 The [original H03 reproduction](../../tests/repro/baseline-h01-h06.test.ts) showed why a valid translation shape can still express the wrong sense.
 
 The [selector change](occurrence-ablation.md) closes one source of ambiguity. A general semantic validator, human ratings and live v3 mining remain open.
 
-The [combined register](functional-validation.md#ledger-reconciliation) accounts for 37/52 slots including application reservations.
+The [updated register](mining-comparison.md#cumulative-request-register) accounts for 41/52 slots including application reservations.
 
 ## Related Existing Docs
 

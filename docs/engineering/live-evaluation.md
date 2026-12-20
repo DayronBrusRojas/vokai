@@ -2,7 +2,7 @@
 
 2026-12-19 · Commits `803dd0c` to `354f55a` · [Evals README](../../evals/README.md#live-comparison) · Manifest [`provider-compare-v1.json`](../../evals/experiments/provider-compare-v1.json)
 
-**Guard implemented and tested. The first real runs used 8 of the 52 global requests on 2026-12-20. [First results](provider-comparison.md) · [Updated application and evaluation ledger](functional-validation.md#ledger-reconciliation)**
+**Guard implemented and tested. The first real runs used 8 of the 52 global requests on 2026-12-20. [First results](provider-comparison.md) · [Application ledger](functional-validation.md#ledger-reconciliation) · [Current total after mining](mining-comparison.md#cumulative-request-register)**
 
 ## Defects fixed before any inference
 

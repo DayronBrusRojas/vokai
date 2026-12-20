@@ -55,7 +55,7 @@ Template / assembled SHA-256 prefixes from successful rows are `76a43a6ab2/a17ff
 | [H03 comparison](occurrence-ablation.md) | 2 | 2 |
 | Total | 31 | 37 of 52 |
 
-The first application run was initially reserved as eight slots, then seven more were accounted for by the previous operator. Rechecking by job found 14 rows, consistent with the global row-count delta. A further eight slots were reserved for the reader. Only three were observed. Leave all six excess reservations counted. The shared ledger has 15 slots left. Reservations recorded as settled are accounting entries, not evidence of successful responses. The web app does not enforce the evaluation ledger. Avoid further unbounded app jobs near a hard ceiling.
+The first application run was initially reserved as eight slots, then seven more were accounted for by the previous operator. Rechecking by job found 14 rows, consistent with the global row-count delta. A further eight slots were reserved for the reader. Only three were observed. Leave all six excess reservations counted. At this checkpoint the shared ledger had 15 slots left. [The subsequent mining comparison](mining-comparison.md#cumulative-request-register) used four. Reservations recorded as settled are accounting entries, not evidence of successful responses. The web app does not enforce the evaluation ledger. Avoid further unbounded app jobs near a hard ceiling.
 
 ## Provider and release boundaries
 
