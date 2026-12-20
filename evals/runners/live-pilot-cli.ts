@@ -18,9 +18,14 @@ import {
   checkoutState,
   compareManifestSchema,
   planComparison,
+  productionCandidate,
   providerUrl,
 } from "./live-compare.ts";
-import { capturePilotLearnCall, checkPilotAvailability } from "./live-pilot.ts";
+import {
+  capturePilotLearnCall,
+  checkPilotAvailability,
+  checkPilotSession,
+} from "./live-pilot.ts";
 
 const args = process.argv.slice(2);
 const execute = args.includes("--execute");
@@ -53,10 +58,21 @@ const reconcileAt = args.indexOf("--reconcile");
 if (reconcileAt >= 0) {
   const attempt = Number(args[reconcileAt + 1]);
   const note = args[reconcileAt + 2] ?? "operator reconciled without replay";
-  const budget = createRequestBudget(ceiling, { ledgerPath: studyLedger });
+  const parent = createRequestBudget(GLOBAL_REQUEST_CEILING, {
+    ledgerPath: globalLedger,
+  });
+  const budget = createRequestBudget(ceiling, {
+    ledgerPath: studyLedger,
+    parent,
+  });
   budget.reconcile(attempt, note);
-  print({ reconciled: attempt, pending: budget.pending() });
+  print({
+    reconciled: attempt,
+    pending: budget.pending(),
+    globalPending: parent.pending(),
+  });
   budget.release();
+  parent.release();
   process.exit(0);
 }
 
@@ -82,6 +98,8 @@ interface Availability {
   reachable: boolean;
   busy: boolean | null;
   status?: number | null;
+  /** Session reported by `POST /check`; never an inference request. */
+  session?: boolean;
 }
 const availability: Record<string, Availability> = Object.fromEntries(
   await Promise.all(
@@ -90,14 +108,25 @@ const availability: Record<string, Availability> = Object.fromEntries(
       if (!pilotUrl || pilotToken.length < 32)
         return [item.id, { configured: false, reachable: false, busy: null }];
       const state = await checkPilotAvailability({ pilotUrl, pilotToken });
-      return [item.id, { configured: true, ...state }];
+      const session =
+        state.reachable && !state.busy
+          ? (await checkPilotSession({ pilotUrl, pilotToken })).connected
+          : false;
+      return [item.id, { configured: true, ...state, session }];
     }),
   ),
 );
+// `--providers=codex,claude` limits a controlled repeat to some arms.
+const only = args
+  .find((arg) => arg.startsWith("--providers="))
+  ?.slice("--providers=".length)
+  .split(",");
 const ready = new Set(
   Object.entries(availability)
-    .filter(([, state]) => state.reachable && !state.busy)
-    .map(([id]) => id),
+    // An arm without a session would only spend budget on 401 answers.
+    .filter(([, state]) => state.reachable && !state.busy && state.session)
+    .map(([id]) => id)
+    .filter((id) => !only || only.includes(id)),
 );
 const plan = planComparison(manifest, ready);
 const meta = {
@@ -167,12 +196,7 @@ try {
       expectedVersion: spec.version,
       data: {
         level: manifest.level,
-        candidates: batch.map((c, index) => ({
-          candidate: index + 1,
-          lemma: c.lemma,
-          form: c.targetForm,
-          sentence: c.text,
-        })),
+        candidates: batch.map(productionCandidate),
       },
       outputSchema: combinedOutputSchema,
       validate: (data) => combinedSchema.safeParse(data).success,

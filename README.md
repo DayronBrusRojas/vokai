@@ -11,7 +11,7 @@
 
 | Fuentes | Verificación local | Ejecución real documentada |
 | :---: | :---: | :---: |
-| **Texto · URL · EPUB · PDF · DOCX · TXT** | **179 pruebas** con proveedores controlados, PGlite y PostgreSQL aislado | **96/96 citas publicadas** coincidieron con su posición en la fuente |
+| **Texto · URL · EPUB · PDF · DOCX · TXT** | **184 pruebas** con proveedores controlados, PGlite y PostgreSQL aislado | **96/96 citas** en un capítulo real y **16/16 entradas válidas** en la comparación de proveedores |
 
 ## Qué resuelve
 
@@ -88,15 +88,15 @@ flowchart LR
 
 | Proveedor | Inicio de sesión | Estado |
 | --- | --- | --- |
-| Google · Antigravity | Página de Google y código de un solo uso | **Verificado** en ejecuciones reales del piloto privado |
-| OpenAI · Codex | Código de dispositivo de OpenAI | Contenedor y flujo verificados hasta el código oficial. Faltan la autorización con la cuenta del fundador y un turno de vocabulario real |
-| Anthropic · Claude Code | El operador ejecuta `claude auth login` en el servidor. Vokai no ofrece acceso a Claude | Implementado y probado con respuestas simuladas. **Desactivado** por defecto |
+| Google · Antigravity | Página de Google y código de un solo uso | **Verificado** con inferencia real (piloto y comparación del 20 de diciembre) |
+| OpenAI · Codex | Código de dispositivo de OpenAI | **Verificado** con inferencia real: cuenta del fundador conectada y 4 lotes de vocabulario con traza exacta |
+| Anthropic · Claude Code | El operador ejecuta `claude auth login` en el servidor. Vokai no ofrece acceso a Claude | Implementado, probado con respuestas simuladas y con la CLI real sin sesión en ARM64. **Desactivado** por defecto y sin sesión verificada |
 
 **Tus agentes** muestra cada conexión con su alias, proveedor, perfil, estado de sesión, modo, modelo, última comprobación y cuota. Puedes comprobarla, reconectarla, desactivarla en Vokai, hacerla principal, reordenarla o desconectarla. **Por tarea** permite elegir otra conexión y otro modo para los mazos, las consultas del lector y la traducción literaria. La cuota y su renovación aparecen solo cuando el proveedor las informa. Si no, se muestra «No disponible». [Conexiones](docs/engineering/agent-connections.md) · [Claude Code](docs/engineering/claude-code-adapter.md)
 
-- **Modelos y razonamiento.** Los modos Rápido, Equilibrado y Avanzado se convierten en el esfuerzo que admite cada CLI. Claude Code acepta los alias `sonnet`, `opus` y `fable`. Antigravity elige el modelo según el modo, y Codex usa el predeterminado de la cuenta porque no informa del modelo efectivo.
+- **Modelos y razonamiento.** Los modos Rápido, Equilibrado y Avanzado se convierten en el esfuerzo que admite cada CLI. Claude Code acepta los alias `sonnet`, `opus` y `fable`. Antigravity usa un modelo Flash en Rápido y ajusta el nivel de razonamiento en los demás modos. Codex usa el modelo predeterminado de la cuenta porque no informa del modelo efectivo.
 - **Sin rotación de cuentas.** Solo se eligen conexiones autorizadas que funcionan con un plan existente. Una cuota agotada pausa el trabajo. Vokai no cambia de cuenta para seguir.
-- **Recuperación de trabajos.** Al encolar un mazo, Vokai guarda la conexión, el modo, el modelo y el motivo de la elección. Una reanudación usa esa misma configuración. Si la conexión ya no está disponible, el trabajo se pausa hasta que lo reanudas. Las tarjetas validadas y la multimedia guardada se conservan. [Recuperación multimedia](docs/engineering/partial-media-recovery.md)
+- **Recuperación de trabajos.** Al encolar un mazo, Vokai guarda la conexión, el modo, el modelo y el motivo de la elección. Una reanudación usa esa misma configuración mientras siga disponible. Si la conexión desaparece, el trabajo se pausa; al reanudarlo manualmente, Vokai elige de nuevo y registra el motivo. Las tarjetas validadas y la multimedia guardada se conservan. [Recuperación multimedia](docs/engineering/partial-media-recovery.md)
 - **Historial.** Cada ejecución registra conexión, modo y modelo solicitados, esfuerzo informado, versión del harness, hashes de instrucciones y los tokens que el proveedor comunicó. [Telemetría](docs/AGENT_USAGE.md)
 
 ## Ejecutar localmente
@@ -116,7 +116,9 @@ Comprobaciones: `npm test`, `npm run typecheck`, `npm run lint`, `npm run format
 | --- | --- | --- |
 | Capítulo con Antigravity, 100 tarjetas pedidas | Real, una ejecución | 96 publicadas. 96/96 citas coinciden con su posición. No se midió la precisión semántica. [Detalle](docs/PERFORMANCE.md) |
 | Vokai Evals `pilot-v1`, 40 casos (20 dev, 20 reserva) | Sintética | 4/40 y 3/40 sin publicar. Mide el evaluador, **no** un modelo. [Informe](docs/engineering/semantic-evaluation.md) |
-| Comparación Antigravity · Codex · Claude Code | Real, preparada | **No ejecutada.** 0 de 12 solicitudes consumidas. [Protocolo y bloqueo](docs/engineering/live-evaluation.md) |
+| Comparación Antigravity · Codex, 8 casos dev | Real, exploratoria | 8/8 publicadas en ambos, con estructura e identidad válidas en todas. Lote de 4: ~7 s Antigravity, ~14–15 s Codex. Sentido pendiente de revisión humana ciega. Claude Code sin sesión. [Resultados](docs/engineering/provider-comparison.md) |
+| Ablación: razonamiento Equilibrado frente a Rápido | Real, exploratoria | Mismos 8 casos y 4 solicitudes. Cambia sobre todo la elección en heterónimos ambiguos. No demuestra mejora. [Detalle](docs/engineering/provider-comparison.md#effort-ablation-balanced-mode) |
+| Ablación offline de validadores | Sobre capturas reales | Los validadores estructurales no rechazaron ninguna de las 16 entradas: los errores encontrados fueron semánticos |
 
 Reproducir:
 
@@ -125,14 +127,17 @@ npm run eval:validate      # corpus y hash
 npm run eval:offline       # réplica sintética
 npm run eval:live          # plan de la comparación, sin inferencia
 npm run eval:live -- --execute   # como máximo 12 solicitudes reales
+npm run eval:score         # puntuación offline y hoja de revisión ciega
 ```
 
-El ejecutor real lee solo los casos de desarrollo, comprueba el hash exacto de las instrucciones, guarda cada intento antes del siguiente y comparte un límite global de 52 solicitudes entre estudios.
+El ejecutor real lee solo los casos de desarrollo, envía los candidatos como producción, comprueba el hash exacto de las instrucciones, guarda cada intento antes del siguiente y comparte un límite global de 52 solicitudes. Consumidas: 8 de 52.
 
 ## Limitaciones
 
-- La comparación entre proveedores y el estudio de ablación siguen pendientes. Ocho casos solo darían una señal exploratoria.
-- Claude Code no se ha verificado con una sesión real. Codex no ha completado su autorización ni un turno de vocabulario real.
+- La comparación usó ocho casos por brazo: es exploratoria y no permite afirmar superioridad. Los sentidos en español esperan revisión humana ciega.
+- En `combined@v2` la petición no indica qué ocurrencia de un heterónimo se pide. Esos casos quedan indeterminados hasta registrar el contrato de ocurrencias (`vocabulary@v3`).
+- La comparación usó los perfiles de producción en reposo, no perfiles nuevos aislados, porque estos no llegaron a iniciar sesión.
+- Claude Code no se ha verificado con una sesión real.
 - Codex y Claude Code no informan de la cuota restante. Antigravity no informa de tokens.
 - Las pruebas de navegador usaron servicios de agente simulados y datos ficticios.
 - La generación de imágenes con la cuenta del piloto no está verificada. Vokai usa búsqueda visual con licencias.
@@ -140,7 +145,10 @@ El ejecutor real lee solo los casos de desarrollo, comprueba el hash exacto de l
 
 ## Engineering Evidence
 
-Informes reproducibles en inglés, desde el commit `3ee1ccc`. [Índice](docs/engineering/README.md)
+Informes reproducibles en inglés. [Índice](docs/engineering/README.md)
+
+- [Live provider comparison and effort ablation](docs/engineering/provider-comparison.md)
+- [Release and deployment of the agent connections](docs/engineering/release-deployment.md)
 
 - [Agent connections, routing and job snapshots](docs/engineering/agent-connections.md)
 - [Claude Code adapter](docs/engineering/claude-code-adapter.md)

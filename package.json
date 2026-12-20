@@ -21,6 +21,7 @@
     "eval:validate": "node --experimental-strip-types --disable-warning=ExperimentalWarning evals/runners/validate-cli.ts",
     "eval:offline": "node --experimental-strip-types --disable-warning=ExperimentalWarning evals/runners/offline-cli.ts",
     "eval:live": "node --experimental-strip-types --disable-warning=ExperimentalWarning evals/runners/live-pilot-cli.ts",
+    "eval:score": "node --experimental-strip-types --disable-warning=ExperimentalWarning evals/runners/live-score-cli.ts",
     "eval:report": "node --experimental-strip-types --disable-warning=ExperimentalWarning evals/runners/report-cli.ts",
     "demo": "node scripts/demo/run.ts",
     "test:postgres": "node scripts/test-postgres.ts"

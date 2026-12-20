@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import {
@@ -155,10 +155,18 @@ test("a persistent ledger has one owner, blocks after a crash and refuses reques
 
 test("a lock left by a dead process is replaced and corrupt ledgers fail closed", async (t) => {
   const ledgerPath = await tempLedger(t);
-  await writeFile(`${ledgerPath}.lock`, "999999:stale");
+  await writeFile(`${ledgerPath}.lock`, `${hostname()}:999999:stale`);
   const budget = createRequestBudget(2, { ledgerPath });
   budget.settle(budget.claim("one"), { ok: true });
   budget.release();
+
+  // Another container: its process IDs are invisible here, so it stays held.
+  await writeFile(`${ledgerPath}.lock`, "other-container:1:held");
+  assert.throws(
+    () => createRequestBudget(2, { ledgerPath }),
+    (error: unknown) => error instanceof LedgerLockedError,
+  );
+  await rm(`${ledgerPath}.lock`);
 
   await writeFile(
     ledgerPath,
@@ -217,4 +225,30 @@ test("comparison plan rotates providers between identical dev batches and fits t
     loadDevSubset(["holdout-poly-01"]),
     /outside the dev split/,
   );
+});
+
+test("reconciling a study attempt also reconciles its global claim", async (t) => {
+  const globalPath = await tempLedger(t);
+  const studyPath = await tempLedger(t);
+  const open = () => {
+    const parent = createRequestBudget(52, { ledgerPath: globalPath });
+    return {
+      parent,
+      study: createRequestBudget(12, { ledgerPath: studyPath, parent }),
+    };
+  };
+  const first = open();
+  first.study.claim("crashed", "codex");
+  first.study.release();
+  first.parent.release();
+
+  const second = open();
+  assert.throws(() => second.study.claim("next"), UnreconciledAttemptError);
+  second.study.reconcile(1, "killed before an answer; not replayed");
+  assert.deepEqual(second.parent.pending(), []);
+  second.study.settle(second.study.claim("next"), { ok: true });
+  assert.equal(second.parent.snapshot().consumed, 2);
+  assert.equal(second.parent.claims()[0].outcome, "reconciled");
+  second.study.release();
+  second.parent.release();
 });

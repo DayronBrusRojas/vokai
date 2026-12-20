@@ -34,14 +34,15 @@ node --experimental-strip-types --disable-warning=ExperimentalWarning evals/runn
 ## Live comparison
 
 ```bash
-npm run eval:live                 # dry run: plan, hashes and GET /activity only
+npm run eval:live                 # dry run: plan, hashes, GET /activity and POST /check (no inference)
 npm run eval:live -- --execute    # spends at most the manifest ceiling
-npm run eval:live -- --reconcile 3 "process killed; not replayed"
+npm run eval:live -- --reconcile 3 "process killed; not replayed"  # study and global ledgers
+npm run eval:score                # offline scoring, eval-<arm>.json, summary and blind review sheet
 ```
 
 Each provider service is addressed with `VOKAI_EVAL_ANTIGRAVITY_URL`, `VOKAI_EVAL_CODEX_URL` and `VOKAI_EVAL_CLAUDE_URL` plus `VOKAI_AGENT_PILOT_TOKEN`. The runner reads only the dev split, rotates provider order between batches and never retries a failed arm.
 
-- **One spender.** A persistent ledger takes an exclusive lock file. A second process fails with `LedgerLockedError`. A lock left by a dead process is replaced.
+- **One spender.** A persistent ledger takes an exclusive lock file. A second process fails with `LedgerLockedError`. A lock left by a dead process on the same host is replaced; a lock from another host or container is always treated as held.
 - **Outcome before the next call.** Every claim is written before dispatch and settled after the body is read. After a crash, an attempt without an outcome blocks further claims until `--reconcile` marks it counted. It is never replayed.
 - **Two ceilings.** The study ledger (12) charges the global ledger (52) on each claim. `VOKAI_EVAL_MAX_REQUESTS` can lower the study ceiling, never raise it.
 - **Exact trace.** Capture recomputes the assembled instruction hash for the schema it sent. A service reporting another hash, even well formed, is recorded as `prompt_trace_mismatch` with its data discarded. Transport, trace and schema validity are separate fields.

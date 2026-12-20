@@ -1,5 +1,10 @@
 import { execFileSync } from "node:child_process";
 import { z } from "zod";
+import {
+  arpabetToPhonetics,
+  lookupCmuVariants,
+} from "../../src/domain/phonetics.ts";
+import type { EvalCase } from "../schemas/dataset.ts";
 
 export const compareManifestSchema = z.object({
   id: z.string().min(1),
@@ -61,7 +66,35 @@ export function planComparison(
   return plan;
 }
 
-/** Commit and dirty flag of the checkout that ran the experiment. */
+/**
+ * Candidate exactly as the production deck pipeline sends it to the combined
+ * task (see `batchInputs` in src/workflow/generate.ts): lemma, form and
+ * sentence, plus numbered CMUdict variants when the form has several. No
+ * expected label, sense or offset from the dataset is included.
+ */
+export function productionCandidate(evalCase: EvalCase, index: number) {
+  const cmu = lookupCmuVariants(evalCase.targetForm);
+  return {
+    candidate: index + 1,
+    lemma: evalCase.lemma,
+    form: evalCase.targetForm,
+    sentence: evalCase.text,
+    ...(cmu.length > 1
+      ? {
+          phoneticOptions: cmu.map((entry, idx) => ({
+            variant: idx + 1,
+            ipa: arpabetToPhonetics(entry.arpabet, entry.entryKey).ipa,
+          })),
+        }
+      : {}),
+  };
+}
+
+/**
+ * Commit and dirty flag of the checkout that ran the experiment. A container
+ * without Git can pass them as `VOKAI_EVAL_COMMIT` and `VOKAI_EVAL_DIRTY`;
+ * the source is recorded so the value is never presented as observed.
+ */
 export function checkoutState(cwd = process.cwd()) {
   const git = (...args: string[]) => {
     try {
@@ -72,7 +105,21 @@ export function checkoutState(cwd = process.cwd()) {
   };
   const commit = git("rev-parse", "HEAD");
   const status = git("status", "--porcelain");
-  return { commit, dirty: status === null ? null : status.length > 0 };
+  if (commit)
+    return {
+      commit,
+      dirty: status === null ? null : status.length > 0,
+      commitSource: "git",
+    };
+  const supplied = process.env.VOKAI_EVAL_COMMIT;
+  return {
+    commit: supplied && /^[0-9a-f]{7,40}$/.test(supplied) ? supplied : null,
+    dirty:
+      process.env.VOKAI_EVAL_DIRTY === undefined
+        ? null
+        : process.env.VOKAI_EVAL_DIRTY === "1",
+    commitSource: supplied ? "env" : "unknown",
+  };
 }
 
 /** Provider service URL from the environment, or `undefined` when absent. */

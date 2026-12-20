@@ -1,15 +1,15 @@
 # Live evaluation guard and provider comparison
 
-2026-12-19 · Commit `803dd0c` · [Evals README](../../evals/README.md#live-comparison) · Manifest [`provider-compare-v1.json`](../../evals/experiments/provider-compare-v1.json)
+2026-12-19 · Commits `803dd0c` to `354f55a` · [Evals README](../../evals/README.md#live-comparison) · Manifest [`provider-compare-v1.json`](../../evals/experiments/provider-compare-v1.json)
 
-**Guard implemented and tested offline. Real comparison not executed: 0 of 12 study requests and 0 of 52 global requests consumed.**
+**Guard implemented and tested. The first real runs used 8 of the 52 global requests on 2026-12-20. [Results](provider-comparison.md)**
 
 ## Defects fixed before any inference
 
 | Audit finding | Reproduction | Fix |
 | --- | --- | --- |
 | A well-formed but wrong `assembledHash` was accepted | A stub returning 64 zeroes with HTTP 200 produced `ok: true` | [`capturePilotLearnCall`](../../evals/runners/live-pilot.ts) recomputes the assembled hash for the schema it sent and requires equality. The record keeps `transportOk`, `traceMatch` and `schemaValid` separately. Data from a mismatched trace is discarded |
-| Two processes could spend the same budget | The JSON ledger had no exclusion | [`budget-ledger.ts`](../../evals/runners/budget-ledger.ts) takes an exclusive lock file. A second process gets `LedgerLockedError`. A lock left by a dead PID is replaced |
+| Two processes could spend the same budget | The JSON ledger had no exclusion | [`budget-ledger.ts`](../../evals/runners/budget-ledger.ts) takes an exclusive lock file. A second process gets `LedgerLockedError`. A lock left by a dead process on the same host is replaced. A lock from another host or container is never replaced automatically |
 | A crash left no outcome | Claims were saved, outcomes were not | Each claim is written before dispatch and settled after the body is read. After a restart, an attempt without an outcome raises `UnreconciledAttemptError`. `--reconcile` marks it counted without replaying it |
 | Corrupt ledgers were partly trusted | `claims` was not checked | Inconsistent counts, numbering or JSON fail closed |
 | The 12 and 52 ceilings were independent | Separate files with no relation | The study ledger charges the global ledger on every claim. An environment override can lower the study ceiling but never raise it |
@@ -27,32 +27,30 @@ Offline replays were unchanged: `npm run eval:validate` reports 40 valid cases w
 | --- | --- |
 | Task and prompt | `combined@v2`, template `4b34e833…6fc92`, assembled `648fcd4f…7d739` |
 | Cases | `dev-poly-01..03`, `dev-phr-01..02`, `dev-het-01..03`, subset hash `024b9b4b…e413c` (canonical `computeDatasetHash`, a different serialisation from the audit's anchor) |
-| Arms | Antigravity ACP, Codex CLI, Claude Code CLI, each `fast` with the account default model |
-| Requests | 6 planned (2 batches of 4 per arm), 12 maximum including probes, errors and repairs |
-| Availability | No service URL configured locally, so the plan is empty and nothing would be sent |
+| Arms | Antigravity ACP, Codex CLI, Claude Code CLI, each `fast` with no model alias (Antigravity picks a Flash model, the others use the account default) |
+| Requests | 6 planned (2 batches of 4 per arm), 12 as the ceiling. No automatic retries; `/activity` and `/check` consume no budget |
+| Candidates | Same shape as production `batchInputs`: lemma, form, sentence and CMUdict `phoneticOptions` for heteronyms. No expected label |
+| Planning | An arm is planned only when its URL is set, `/activity` reports it idle and `/check` reports a session. `--providers=a,b` limits a controlled repeat |
 
 The fast preset maps to different models per provider, so the comparison is between whole configurations. Eight cases give an exploratory signal only. The blinded rubric fields stay empty until a human reviewer scores them.
 
-## Why the real run did not happen
+## Status of the real run
 
-- **Isolation.** The protocol requires isolated agent profiles with no real user work. The production profiles serve the founder's own jobs. The only local CLIs are the founder's everyday profiles, one of them running this development session.
-- **Cost.** Neither the plan pages nor the CLIs expose whether usage beyond the plan is enabled. Without the founder's confirmation, zero additional spend cannot be established.
-- **Claude Code.** Signing in must be done by the operator inside the Claude container.
+Run on 2026-12-20 with Antigravity and Codex: 4 comparison requests and 4 effort-ablation requests, all with matching traces. Claude Code had no signed-in profile. The isolated profiles were started on the private host but never signed in, so the production profiles were used while idle. See [results, deviation and blind review](provider-comparison.md).
 
-To run it, start the three services on a private host with fresh profiles, sign in each one through its official flow, confirm that extra usage is off, then:
+To repeat with fresh profiles, start the three services on a private host, sign in each one through its official flow, confirm that extra usage is off, then:
 
 ```bash
 export VOKAI_AGENT_PILOT_TOKEN=…   # same token as the services
 export VOKAI_EVAL_ANTIGRAVITY_URL=http://127.0.0.1:3812
 export VOKAI_EVAL_CODEX_URL=http://127.0.0.1:3813
 export VOKAI_EVAL_CLAUDE_URL=http://127.0.0.1:3814
-npm run eval:live              # check plan and availability
+npm run eval:live              # plan, /activity and /check
 npm run eval:live -- --execute # at most 12 requests
+npm run eval:score             # offline scoring and blind review sheet
 ```
 
-Raw attempts go to `evals/results/local/provider-compare-v1/attempts.jsonl`, which is ignored by Git.
-
-The [ablation study](../../evals/experiments/ablation-v1.json) stays separate and depends on captured outputs from this run. No holdout case is read by any live runner.
+Raw attempts go to `evals/results/local/<experiment>/attempts.jsonl`, which is ignored by Git. The [validator ablation](../../evals/experiments/ablation-v2.json) replays those captures offline. No holdout case is read by any live runner.
 
 ## Experiment register
 
@@ -62,6 +60,9 @@ Product runs (what Vokai sent to a model):
 | --- | --- | --- | --- |
 | 2026-12-11 | Google / Antigravity ACP | Gemini 4 Hydrogen, low | [96/100 published, 96/96 citation offsets](../PERFORMANCE.md#phase-44--one-live-chapter-run). No semantic accuracy measured |
 | 2026-12-18 | Synthetic / offline | None | Evaluator fixtures, 4/40 and 3/40 unpublished |
-| 2026-12-19 | — | — | Provider comparison prepared, not executed |
+| 2026-12-20 04:46 | Google / Antigravity ACP (image with CLI 1.6.0) | `Gemini Helium · low` reported, mode fast | [8/8 published, 2 batches, ~7 s each](provider-comparison.md) |
+| 2026-12-20 04:46 | OpenAI / Codex CLI 0.177.3 | Model not reported, effort low | [8/8 published, 2 batches, ~14–15 s each, ~9.3k tokens per batch](provider-comparison.md) |
+| 2026-12-20 04:48 | Antigravity and Codex | Balanced: `Gemini Helium · medium`, Codex medium | [Effort ablation, 4 requests](provider-comparison.md#effort-ablation-balanced-mode) |
+| 2026-12-20 | Anthropic / Claude Code 2.1.318 | — | Not run: no signed-in profile |
 
 Development tooling (who or what wrote the code) is a separate register from product runs. No development model is attributed in this repository: the commits carry no model evidence, so none of them, earlier or current, is credited to a specific model.

@@ -1,0 +1,92 @@
+{
+  "manifestVersion": "v1",
+  "id": "ablation-v2",
+  "status": "offline_arms_run_effort_followup_run_others_deferred",
+  "baseExperiment": "provider-compare-v1",
+  "split": "dev_only",
+  "holdoutAccessed": false,
+  "question": "What do Vokai's validators contribute over plain structured generation?",
+  "globalCeilingRequests": 52,
+  "alreadyPlannedRequests": 12,
+  "offlineArms": {
+    "requests": 0,
+    "source": "evals/results/local/provider-compare-v1/attempts.jsonl",
+    "runner": "evals/runners/ablation-replay-cli.ts",
+    "arms": [
+      {
+        "id": "A",
+        "label": "structured only",
+        "rule": "Accept every entry that is a JSON object with a numeric candidate."
+      },
+      {
+        "id": "B",
+        "label": "envelope schema",
+        "rule": "A plus the production per-entry schema (parseCombinedEntry)."
+      },
+      {
+        "id": "C",
+        "label": "full validators",
+        "rule": "B plus candidate identity (no unknown or duplicate IDs via indexCombinedBatch) and the phrasal-particle check for cases with requiredParticles."
+      }
+    ],
+    "reported": [
+      "entries returned",
+      "accepted",
+      "rejected by reason",
+      "accepted entries flagged known_bad by heuristic triage (not ground truth)"
+    ],
+    "countingRule": "Requests are counted once per batch attempt, never per case.",
+    "result": "Run 2026-12-20 on provider-compare-v1 captures: 16 entries from Antigravity and Codex, 16 accepted by arms A, B and C alike. No structural rejection occurred; the detected problems were semantic (heteronym occurrence), which structural validators cannot catch."
+  },
+  "liveFollowUps": {
+    "executed": "partial",
+    "approvalRequired": "Each follow-up needs explicit founder authorization, an authorized connection and its own budget claim before any request.",
+    "studies": [
+      {
+        "id": "vocabulary_v2_vs_v3_occurrence_identity",
+        "description": "Compare vocabulary@v2 with the draft vocabulary@v3 (required occurrenceIndex) on two passages with repeated heteronyms.",
+        "reference": [
+          "evals/experiments/vocabulary-v3-contract.ts",
+          "evals/experiments/vocabulary-v3-draft.md"
+        ],
+        "requests": 4,
+        "reserveRequests": 4,
+        "estimatedRequests": 8,
+        "deferred": "combined@v2 does not identify the occurrence, which makes heteronym cases underdetermined. The occurrence-identity contract must be registered and reviewed before spending requests; vocabulary@v3 is still a draft outside the production registry."
+      },
+      {
+        "id": "repair_effect",
+        "description": "Repair is attempted only on failures that are identical to a recorded first-pass failure; the repaired answer is compared with the same case's first pass.",
+        "requests": 4,
+        "reserveRequests": 2,
+        "estimatedRequests": 6,
+        "deferred": "No first-pass failure occurred (16/16 entries schema-valid), so there is no identical failure to repair."
+      },
+      {
+        "id": "reasoning_effort_low_vs_medium",
+        "description": "One provider, same two batches of four cases. The low-effort answers already exist in provider-compare-v1, so only medium is requested.",
+        "requests": 2,
+        "reserveRequests": 2,
+        "estimatedRequests": 4,
+        "executed": {
+          "manifest": "evals/experiments/effort-balanced-v1.json",
+          "requests": 4,
+          "note": "Run on both Antigravity and Codex (2 batches each) instead of one provider; charged to the 52-request global ledger."
+        }
+      }
+    ],
+    "followUpRequests": 18,
+    "totalWithProviderComparison": 30,
+    "consumed": {
+      "providerComparison": 4,
+      "effort": 4,
+      "globalLedger": 8
+    }
+  },
+  "notes": [
+    "Only the dev split is used. The holdout is never read.",
+    "Eight cases are exploratory: results show direction and failure modes, not statistical superiority.",
+    "Heuristic known_bad uses the dataset term lists. It is triage, not a measured error rate.",
+    "Spanish glosses remain ai_proposed until a blinded human review."
+  ]
+}

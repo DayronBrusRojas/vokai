@@ -1,6 +1,6 @@
 # Agent connections, routing and job snapshots
 
-2026-12-19 · Branch `feat/shared-preferences` · Commits `d6f6ec7`, `155b648`, `d377a90` · Migration [`028_agent_connections.sql`](../../db/028_agent_connections.sql)
+2026-12-19 · Merged in `7846bd4` (PR #2) · Commits `d6f6ec7`, `155b648`, `d377a90` · Migration [`028_agent_connections.sql`](../../db/028_agent_connections.sql)
 
 **Verified with PGlite, isolated PostgreSQL 17 and Chromium against simulated agent services. No real provider session, quota or inference was used.**
 
@@ -38,7 +38,7 @@ flowchart LR
 
 - **Identity.** Each connection has a UUID and an opaque `profile_ref`. The reference is unique across owners because a profile is one credential volume. Built-in references equal the provider (`antigravity`, `codex`, `claude`). An operator can declare more isolated services in `VOKAI_AGENT_PROFILES=ref=provider@http://service:port`. Each declared profile needs its own container and volume. Users never supply endpoints, paths or tokens.
 - **Routing.** [`chooseRoute`](../../src/modules/agent-connections/policy.ts) is pure. It considers only *ready* connections: attached, verified, enabled in Vokai and served by this installation. The order is job snapshot, then task route, then primary, then `priority`. Operations map to three tasks: `generation` (decks, analysis, imports), `reader` (lookups, fragments, preparation, prefetch) and `translation` (chapter and paragraph).
-- **Snapshot.** Deck routes pin the route when they queue a job. Otherwise the first worker claim pins it. The snapshot is written once (`agent_connection_id IS NULL` guard). A resumed job uses the pinned connection, mode and model. If that connection is no longer ready, the job pauses as `session`. It never moves to another account. A manual resume is the explicit change. [`refreshPinOnResume`](../../src/modules/agent-connections/services/routing.service.ts) keeps a ready pin and releases one that is gone.
+- **Snapshot.** Deck routes pin the route when they queue a job. Otherwise the first worker claim pins it. The snapshot is written once (`agent_connection_id IS NULL` guard). A resumed job uses the pinned connection, mode and model. If that connection is no longer ready, the job pauses as `session`; a reading job with a prepared plan continues without the agent. It never moves to another account. A manual resume is the explicit change. [`refreshPinOnResume`](../../src/modules/agent-connections/services/routing.service.ts) keeps a ready pin and releases one that is gone.
 - **No quota rotation.** Every candidate runs on an existing plan (`billingMode: "existing-plan"`). A quota failure pauses the work as before. Vokai does not pick another connection to continue that attempt.
 - **Execution history.** `vokai_agent_execution.account_id` now stores the connection UUID. New columns hold `requested_mode`, `requested_model`, `route_reason`, `reported_effort` and `harness_version`. Token columns are filled only when the service reports counters. `token_source` becomes `provider` in that case and stays `unavailable` otherwise.
 
@@ -92,4 +92,4 @@ Deska does not type into password or one-time-code fields. The session cookie ca
 - No real Antigravity, Codex or Claude session was exercised by these tests.
 - Extra profiles require operator work: an additional container, volume and `VOKAI_AGENT_PROFILES` entry. The bundled Compose file declares one profile per provider.
 - Codex and Claude Code expose no remaining-quota interface through their CLIs. The manager shows «No disponible» instead of inferring one.
-- Analyses and reader operations are not pinned. They are short and are routed per call.
+- Analyses, lookups and prefetch are not pinned; they are short and routed per call. Deck jobs, including those created from a reading, are pinned.

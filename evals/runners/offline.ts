@@ -137,7 +137,7 @@ export async function runOfflineEvaluation(
     const disclaimer =
       options.sourceKind === "synthetic_offline_fixture"
         ? "SYNTHETIC OFFLINE FIXTURE: validates evaluator metrics and rejection logic only; does NOT measure real Antigravity or model accuracy."
-        : "RECORDED PROVIDER OUTPUT: pilot sample of 40 cases (20 dev / 20 holdout) is exploratory and NOT sufficient to claim statistical superiority.";
+        : `RECORDED PROVIDER OUTPUT: ${evaluatedCases.length} cases (${evaluatedCases.filter((c) => c.split === "dev").length} dev / ${evaluatedCases.filter((c) => c.split === "holdout").length} holdout) are exploratory and NOT sufficient to claim statistical superiority.`;
 
     return evalRunSchema.parse({
       trace: {

@@ -2,7 +2,7 @@
 
 2026-12-19 · Commit `8a38a51` · [`deploy/claude/`](../../deploy/claude) · Builds on the [feasibility review](reader-audit/claude.md)
 
-**Implemented and tested with simulated CLI output. Not yet verified with a real signed-in profile. Disabled by default.**
+**Implemented and tested with simulated CLI output and with the real CLI in an ARM64 container without a session. Not yet verified with a signed-in profile. Off by default: it stays disabled until the operator sets `VOKAI_CLAUDE_PILOT_URL`.**
 
 ## What Anthropic documents and what Vokai does
 
@@ -19,10 +19,10 @@ claude -p --output-format json --tools "" --strict-mcp-config --disable-slash-co
   --safe-mode --no-session-persistence --permission-mode dontAsk --effort low|medium|high [--model sonnet|opus|fable]
 ```
 
-- `--tools ""` removes every built-in tool. `--strict-mcp-config` without a config loads no MCP server. `--safe-mode` disables CLAUDE.md, skills, plugins and hooks while keeping auth and model selection. `--no-session-persistence` avoids saved sessions.
+- `--tools ""` removes every built-in tool. `--strict-mcp-config` without a config loads no MCP server. `--safe-mode` disables CLAUDE.md, skills, plugins and hooks while keeping auth and model selection; administrator policy settings still apply. `--no-session-persistence` avoids saved sessions.
 - The prompt from the [registry](../../prompts/registry.mjs) is written to stdin. It never passes through a shell or an argument.
 - Modes map to effort: fast → `low`, balanced → `medium`, advanced → `high`. Model aliases come from the same `--help` text. The account default is used unless the owner picks one.
-- The [Dockerfile](../../deploy/claude/Dockerfile) pins `@anthropic-ai/claude-code@2.1.318`. The [Compose service](../../compose.yaml) is behind the `claude` profile and `VOKAI_CLAUDE_PILOT_URL` defaults to empty. It uses the same hardening as Codex: dropped capabilities, read-only root, a private volume, no logging and the internal `agents` network only.
+- The [Dockerfile](../../deploy/claude/Dockerfile) pins `@anthropic-ai/claude-code@2.1.318`. The [Compose service](../../compose.yaml) is behind the `claude` profile and `VOKAI_CLAUDE_PILOT_URL` defaults to empty. It uses the same hardening as Codex: dropped capabilities, read-only root, a private volume, no logging and the private `agents` network only: no published ports, outbound access allowed.
 
 ## Result handling
 
@@ -31,7 +31,7 @@ claude -p --output-format json --tools "" --strict-mcp-config --disable-slash-co
 - `is_error` or a non-success subtype is classified as `quota` (usage limit), `session` (login or token messages) or `unavailable`.
 - Any `permission_denials` entry or more than one turn means the answer did not come from the supplied data only. The result is `invalid`.
 - The answer must parse as JSON after removing an optional code fence. The shared handler and the app then validate the task schema and the prompt trace, as for Antigravity and Codex.
-- **Telemetry.** The model is read from `modelUsage` keys. Input tokens add `input_tokens`, `cache_creation_input_tokens` and `cache_read_input_tokens`. Cached input is `cache_read_input_tokens`. Output is `output_tokens`. Missing values stay missing. `total_cost_usd` is ignored: for a subscription it is an estimate, not a charge.
+- **Telemetry.** The model is read from `modelUsage` keys. Input tokens add `input_tokens`, `cache_creation_input_tokens` and `cache_read_input_tokens`. Cached input is `cache_read_input_tokens`. Output is `output_tokens`. Missing values stay missing, except that an absent cache-creation count adds 0 to the input total. `total_cost_usd` is ignored: for a subscription it is an estimate, not a charge.
 
 Codex now also returns its effort and, when `turn.completed` carries `usage`, its token counts. Its model is still unreported, so none is stored.
 
@@ -48,7 +48,7 @@ Codex now also returns its effort and, when `turn.completed` carries `usage`, it
    docker compose exec -it claude claude auth login
    ```
 
-2. Set `VOKAI_CLAUDE_PILOT_URL=http://claude:3814` for `web` and `worker`, then select *Comprobar sesión* in *Tus agentes*.
+2. Add `VOKAI_CLAUDE_PILOT_URL=http://claude:3814` to `pilot.env`, which already holds the pilot origin and token that `web` and `worker` require, redeploy, then select *Comprobar sesión* in *Tus agentes*.
 3. Before any learning task, confirm in the Claude account settings that usage beyond the plan (extra usage) is disabled. Vokai cannot read that setting.
 4. One authorized task with a valid schema and a matching prompt trace is required before calling the integration functional. It counts against the experiment ceiling.
 

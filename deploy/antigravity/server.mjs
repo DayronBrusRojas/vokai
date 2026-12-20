@@ -150,6 +150,17 @@ export function createPilotHandler({
   });
 }
 
+/** Version printed by the installed CLI, for example `1.6.0`. */
+async function agyVersion() {
+  const child = agentProcess(["--version"], false);
+  let stdout = "";
+  child.stdout.on("data", (chunk) => (stdout += chunk));
+  child.stderr.resume();
+  child.stdin.end();
+  await once(child, "close").catch(() => undefined);
+  return stdout.match(/\d+\.\d+\.\d+/)?.[0];
+}
+
 const isDirectRun =
   process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isDirectRun) {
@@ -157,7 +168,12 @@ if (isDirectRun) {
   if (token.length === 0) process.exit(0);
   if (token.length < 32) throw new Error("Missing pilot service token");
   applyPilotSettings();
-  const server = createServer(createPilotHandler({ token }));
+  const server = createServer(
+    createPilotHandler({
+      token,
+      harness: { name: "antigravity-acp", version: await agyVersion() },
+    }),
+  );
   server.requestTimeout = 20_000;
   server.listen(3812, "0.0.0.0");
 }
