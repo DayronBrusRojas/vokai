@@ -1,5 +1,6 @@
 // Run only in a one-off release worker with the central ledger mounted.
 // No deck or review writes. Routing and generation are the released code.
+import { agentFailureKind } from "../../src/domain/agent-runtime.ts";
 import { resolve } from "node:path";
 import { access, writeFile, mkdir } from "node:fs/promises";
 import { pilotLanguageModel, pilotCall } from "../../src/agents/pilot.ts";
@@ -17,7 +18,7 @@ const words =
     " ",
   );
 const root = resolve("evals/results/local");
-const dir = resolve(root, "release-pr4-v1");
+const dir = resolve(root, "release-pr4-v2");
 const owner = process.env.VOKAI_PERSONAL_WORKSPACE_ID;
 async function execute() {
   if (!owner || process.env.VOKAI_EVAL_COMMIT !== "50a070c")
@@ -26,7 +27,7 @@ async function execute() {
   await access(ledgerPath);
   const parent = createRequestBudget(GLOBAL_REQUEST_CEILING, { ledgerPath });
   try {
-    if (parent.pending().length || parent.snapshot().consumed !== 79)
+    if (parent.pending().length || parent.snapshot().consumed !== 83)
       throw Error("Wrong checkpoint");
     await mkdir(dir, { recursive: true });
     const budget = createRequestBudget(16, {
@@ -63,13 +64,17 @@ async function execute() {
           );
           const start = performance.now();
           let ok = false;
+          let errorKind: string | null = null;
           try {
             const data = await dispatch(input, signal);
             ok = true;
             return data;
+          } catch (error) {
+            errorKind = agentFailureKind(error);
+            stopped = errorKind !== "invalid";
+            throw error;
           } finally {
-            if (!ok) stopped = true;
-            budget.settle(claim, { ok });
+            budget.settle(claim, { ok, errorKind });
             calls.push({ task, ok, ms: Math.round(performance.now() - start) });
           }
         };
@@ -136,4 +141,12 @@ async function execute() {
     parent.release();
   }
 }
-if (process.argv.includes("--execute")) await execute();
+if (process.argv.includes("--execute"))
+  await execute().catch((e) => {
+    console.error(
+      "Stopped",
+      agentFailureKind(e),
+      e instanceof Error ? e.name : "unknown",
+    );
+    process.exitCode = 1;
+  });
