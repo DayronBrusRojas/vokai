@@ -226,3 +226,29 @@ test("comparison plan rotates providers between identical dev batches and fits t
     /outside the dev split/,
   );
 });
+
+test("reconciling a study attempt also reconciles its global claim", async (t) => {
+  const globalPath = await tempLedger(t);
+  const studyPath = await tempLedger(t);
+  const open = () => {
+    const parent = createRequestBudget(52, { ledgerPath: globalPath });
+    return {
+      parent,
+      study: createRequestBudget(12, { ledgerPath: studyPath, parent }),
+    };
+  };
+  const first = open();
+  first.study.claim("crashed", "codex");
+  first.study.release();
+  first.parent.release();
+
+  const second = open();
+  assert.throws(() => second.study.claim("next"), UnreconciledAttemptError);
+  second.study.reconcile(1, "killed before an answer; not replayed");
+  assert.deepEqual(second.parent.pending(), []);
+  second.study.settle(second.study.claim("next"), { ok: true });
+  assert.equal(second.parent.snapshot().consumed, 2);
+  assert.equal(second.parent.claims()[0].outcome, "reconciled");
+  second.study.release();
+  second.parent.release();
+});

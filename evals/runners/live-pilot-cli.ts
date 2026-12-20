@@ -58,10 +58,21 @@ const reconcileAt = args.indexOf("--reconcile");
 if (reconcileAt >= 0) {
   const attempt = Number(args[reconcileAt + 1]);
   const note = args[reconcileAt + 2] ?? "operator reconciled without replay";
-  const budget = createRequestBudget(ceiling, { ledgerPath: studyLedger });
+  const parent = createRequestBudget(GLOBAL_REQUEST_CEILING, {
+    ledgerPath: globalLedger,
+  });
+  const budget = createRequestBudget(ceiling, {
+    ledgerPath: studyLedger,
+    parent,
+  });
   budget.reconcile(attempt, note);
-  print({ reconciled: attempt, pending: budget.pending() });
+  print({
+    reconciled: attempt,
+    pending: budget.pending(),
+    globalPending: parent.pending(),
+  });
   budget.release();
+  parent.release();
   process.exit(0);
 }
 

@@ -58,6 +58,8 @@ export interface LedgerClaim {
   label: string;
   timestamp: string;
   provider?: string;
+  /** Matching claim in the enclosing ledger, so both can be reconciled. */
+  parentAttempt?: number;
   outcome?: "ok" | "failed" | "reconciled" | "legacy";
   errorKind?: string | null;
   settledAt?: string;
@@ -259,6 +261,7 @@ export function createRequestBudget(
         label,
         timestamp: new Date().toISOString(),
         ...(provider ? { provider } : {}),
+        ...(parentClaim ? { parentAttempt: parentClaim.attemptNumber } : {}),
       });
       // Persist BEFORE the request leaves the process so crashes still count it.
       persist();
@@ -282,9 +285,14 @@ export function createRequestBudget(
       if (parent && claimed.parentAttempt)
         parent.settle({ attemptNumber: claimed.parentAttempt }, outcome);
     },
-    /** Marks an interrupted attempt as counted without sending it again. */
+    /**
+     * Marks an interrupted attempt as counted without sending it again, in
+     * this ledger and in the enclosing one.
+     */
     reconcile(attemptNumber: number, note: string) {
       const claim = find(attemptNumber);
+      if (parent && claim.parentAttempt)
+        parent.reconcile(claim.parentAttempt, note);
       if (claim.outcome) return;
       claim.outcome = "reconciled";
       claim.errorKind = note.slice(0, 120);
