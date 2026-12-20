@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { z } from "zod";
+import { occurrenceHint } from "../../src/domain/study-evidence.ts";
 import {
   arpabetToPhonetics,
   lookupCmuVariants,
@@ -15,6 +16,7 @@ export const compareManifestSchema = z.object({
   level: z.enum(["A2", "B1", "B2"]),
   batchSize: z.number().int().min(1).max(8),
   caseIds: z.array(z.string().min(1)).min(1),
+  candidateShape: z.enum(["legacy", "occurrence"]).optional(),
   providers: z
     .array(
       z.object({
@@ -67,10 +69,8 @@ export function planComparison(
 }
 
 /**
- * Candidate exactly as the production deck pipeline sends it to the combined
- * task (see `batchInputs` in src/workflow/generate.ts): lemma, form and
- * sentence, plus numbered CMUdict variants when the form has several. No
- * expected label, sense or offset from the dataset is included.
+ * Preserve the original input shape for archived manifests. A selected
+ * occurrence is a task input, never a reference meaning or pronunciation.
  */
 export function productionCandidate(evalCase: EvalCase, index: number) {
   const cmu = lookupCmuVariants(evalCase.targetForm);
@@ -88,6 +88,18 @@ export function productionCandidate(evalCase: EvalCase, index: number) {
         }
       : {}),
   };
+}
+
+export function comparisonCandidates(
+  cases: readonly EvalCase[],
+  shape: CompareManifest["candidateShape"],
+) {
+  return cases.map((item, index) => ({
+    ...productionCandidate(item, index),
+    ...(shape === "occurrence"
+      ? occurrenceHint(item.text, item.targetForm, item.startOffset)
+      : {}),
+  }));
 }
 
 /**

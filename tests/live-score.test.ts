@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadDevSubset } from "../evals/datasets/load.ts";
-import { productionCandidate } from "../evals/runners/live-compare.ts";
+import {
+  comparisonCandidates,
+  productionCandidate,
+} from "../evals/runners/live-compare.ts";
 import {
   armOperations,
   blindReview,
@@ -75,7 +78,7 @@ const entry = (candidate: number, overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-test("live candidates match production and carry no expected labels", async () => {
+test("live candidates preserve the historical payload and carry no expected labels", async () => {
   const { cases } = await loadDevSubset(ids);
   const record = productionCandidate(cases[2], 2);
   assert.deepEqual(Object.keys(record).sort(), [
@@ -91,13 +94,26 @@ test("live candidates match production and carry no expected labels", async () =
   });
   assert.equal("phoneticOptions" in productionCandidate(cases[0], 0), false);
   const serialized = JSON.stringify(cases.map(productionCandidate));
+  assert.equal(
+    JSON.stringify(comparisonCandidates(cases, undefined)),
+    serialized,
+  );
+  const targeted = comparisonCandidates(cases, "occurrence");
+  assert.deepEqual(targeted[0], productionCandidate(cases[0], 0));
+  assert.deepEqual(targeted[3], {
+    ...productionCandidate(cases[3], 3),
+    targetOffset: 18,
+    targetOccurrence: { number: 2, of: 2 },
+  });
   for (const leaked of [
     "acceptableSenses",
     "grabar",
     "startOffset",
     "expectedPronunciation",
-  ])
+  ]) {
+    assert.equal(JSON.stringify(targeted).includes(leaked), false, leaked);
     assert.equal(serialized.includes(leaked), false, leaked);
+  }
 });
 
 test("captures score per case, count each request once and blind the review", async () => {

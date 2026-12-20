@@ -1,0 +1,23 @@
+{
+  "id": "h03-occurrence-v1",
+  "split": "dev_only",
+  "holdoutAccessed": false,
+  "taskId": "combined",
+  "promptVersion": "v2",
+  "level": "B2",
+  "rubric": "v1",
+  "batchSize": 3,
+  "candidateShape": "occurrence",
+  "caseIds": ["dev-het-01", "dev-het-02", "dev-het-03"],
+  "providers": [
+    {
+      "id": "antigravity",
+      "vendor": "Google",
+      "harness": "Antigravity ACP",
+      "preference": "fast"
+    }
+  ],
+  "plannedRequests": 1,
+  "maxRequests": 1,
+  "globalProvisionalCap": 52
+}
