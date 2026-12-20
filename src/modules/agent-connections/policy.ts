@@ -44,12 +44,12 @@ export const PROVIDER_MODELS: Record<
   ],
 };
 
-/** Effort each harness receives for a Vokai mode. */
+/** Requested effort. A harness may not offer or confirm this level. */
 export const PROVIDER_EFFORTS: Record<
   AgentProvider,
   Record<ReasoningMode, string>
 > = {
-  antigravity: { fast: "Flash", balanced: "medio", advanced: "alto" },
+  antigravity: { fast: "low", balanced: "medium", advanced: "high" },
   codex: { fast: "low", balanced: "medium", advanced: "high" },
   claude: { fast: "low", balanced: "medium", advanced: "high" },
 };

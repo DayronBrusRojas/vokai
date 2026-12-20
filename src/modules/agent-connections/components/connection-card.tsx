@@ -98,7 +98,8 @@ export function ConnectionCard({
         )}
         <span>
           Modo {MODE_OPTIONS.find((m) => m.value === connection.mode)?.label} ·
-          esfuerzo {PROVIDER_EFFORTS[connection.provider][connection.mode]}
+          esfuerzo solicitado{" "}
+          {PROVIDER_EFFORTS[connection.provider][connection.mode]}
         </span>
         <span>
           Modelo{" "}

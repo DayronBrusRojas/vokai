@@ -22,6 +22,15 @@ export function agentProcess(args, acp = true) {
 
 let transport;
 
+/** Only persist a level reported by ACP, even if different from the request. */
+export function reportedThought(options, thought) {
+  if (!thought?.id) return undefined;
+  const current = options.find((item) => item.id === thought.id)?.currentValue;
+  return typeof current === "string" && current.length > 0
+    ? current
+    : undefined;
+}
+
 export function closeAcp() {
   transport?.stop();
   transport = undefined;
@@ -177,7 +186,7 @@ function openAcp() {
         .find((item) => item.value === wanted);
       if (level) await configure(thought, level.value);
       const chosenModel = options.find((item) => item.category === "model");
-      const chosenThought = options.find((item) => item.id === thought?.id);
+      const effort = reportedThought(options, thought);
       const chosenName = chosenModel?.options
         ?.flatMap((item) => item.options ?? [item])
         .find((item) => item.value === chosenModel.currentValue)?.name;
@@ -192,11 +201,8 @@ function openAcp() {
         );
         return {
           data,
-          model:
-            chosenName &&
-            [chosenName, chosenThought?.currentValue]
-              .filter(Boolean)
-              .join(" · "),
+          effort,
+          model: chosenName && [chosenName, effort].filter(Boolean).join(" · "),
         };
       } catch {
         throw new Error("invalid");

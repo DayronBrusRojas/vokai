@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import { reportedThought } from "../deploy/antigravity/acp.mjs";
 import { lanternInput } from "../scripts/demo/lantern.ts";
 import { AgentFailure } from "../src/domain/agent-runtime.ts";
 import {
   chooseRoute,
+  PROVIDER_EFFORTS,
   taskForOperation,
   type ConnectionState,
 } from "../src/modules/agent-connections/policy.ts";
@@ -22,6 +24,15 @@ import {
 import { pilotProfiles } from "../src/agents/pilot-service.ts";
 import { enqueue } from "../src/storage/decks.ts";
 import { setEnv, TOKEN } from "./support/agent-services.ts";
+
+test("Antigravity distinguishes requested effort from model and confirmed ACP level", () => {
+  assert.equal(PROVIDER_EFFORTS.antigravity.fast, "low");
+  const model = { id: "model", currentValue: "Gemini Helium" };
+  const thought = { id: "thought_level", currentValue: "high" };
+  assert.equal(reportedThought([model, thought], thought), "high");
+  assert.equal(reportedThought([model], thought), undefined);
+  assert.equal(reportedThought([model], undefined), undefined);
+});
 
 async function migrated(t: test.TestContext, until?: string) {
   const db = new PGlite();
