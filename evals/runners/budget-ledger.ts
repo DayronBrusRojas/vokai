@@ -129,7 +129,10 @@ function acquireLock(ledgerPath: string) {
         }
       };
       process.once("exit", release);
-      return release;
+      return () => {
+        process.off("exit", release);
+        release();
+      };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
       const [lockHost, lockPid] = readFileSync(lockPath, "utf8").split(":");
@@ -151,12 +154,14 @@ function acquireLock(ledgerPath: string) {
 function readLedger(ledgerPath: string, maxRequests: number): LedgerFile {
   const invalid = () =>
     new Error(`Invalid pilot budget ledger at ${ledgerPath}.`);
-  let parsed: Partial<LedgerFile> & { version?: number };
+  let parsed: Partial<Omit<LedgerFile, "version">> & { version?: number };
   try {
     parsed = JSON.parse(readFileSync(ledgerPath, "utf8"));
   } catch {
     throw invalid();
   }
+  if (!parsed || (parsed.version !== 1 && parsed.version !== 2))
+    throw invalid();
   const { consumed, limit, claims } = parsed;
   if (
     !Number.isInteger(consumed) ||
@@ -170,7 +175,13 @@ function readLedger(ledgerPath: string, maxRequests: number): LedgerFile {
       (claim, index) =>
         !claim ||
         claim.attemptNumber !== index + 1 ||
-        typeof claim.label !== "string",
+        typeof claim.label !== "string" ||
+        (claim.outcome !== undefined &&
+          !["ok", "failed", "reconciled", "legacy"].includes(claim.outcome)) ||
+        (claim.parentAttempt !== undefined &&
+          (!Number.isInteger(claim.parentAttempt) ||
+            claim.parentAttempt < 1 ||
+            claim.parentAttempt > GLOBAL_REQUEST_CEILING)),
     )
   )
     throw invalid();
@@ -209,7 +220,16 @@ export function createRequestBudget(
   }
   const { ledgerPath, parent } = options;
   const mode: "memory" | "persistent" = ledgerPath ? "persistent" : "memory";
-  const release = ledgerPath ? acquireLock(ledgerPath) : () => {};
+  const unlock = ledgerPath ? acquireLock(ledgerPath) : () => {};
+  let released = false;
+  function release() {
+    if (released) return;
+    released = true;
+    unlock();
+  }
+  function requireOwner() {
+    if (released) throw new Error("Pilot budget already released.");
+  }
   let state: LedgerFile = {
     version: 2,
     limit: maxRequests,
@@ -246,6 +266,7 @@ export function createRequestBudget(
 
   const budget: Budget = {
     claim(label, provider) {
+      requireOwner();
       // Only attempts interrupted by an earlier process are uncertain; claims
       // still in flight inside this process settle on their own.
       const stale = [...pendingAtStart].filter(
@@ -277,7 +298,12 @@ export function createRequestBudget(
       claimed: { attemptNumber: number; parentAttempt?: number },
       outcome: { ok: boolean; errorKind?: string | null },
     ) {
+      requireOwner();
       const claim = find(claimed.attemptNumber);
+      if (claim.outcome || pendingAtStart.has(claim.attemptNumber))
+        throw new Error("Cannot settle a previous or completed attempt.");
+      if (claim.parentAttempt !== claimed.parentAttempt)
+        throw new Error("Mismatched parent attempt.");
       claim.outcome = outcome.ok ? "ok" : "failed";
       claim.errorKind = outcome.errorKind ?? null;
       claim.settledAt = new Date().toISOString();
@@ -290,7 +316,10 @@ export function createRequestBudget(
      * this ledger and in the enclosing one.
      */
     reconcile(attemptNumber: number, note: string) {
+      requireOwner();
       const claim = find(attemptNumber);
+      if (!claim.outcome && !pendingAtStart.has(attemptNumber))
+        throw new Error("Cannot reconcile an in-flight attempt.");
       if (parent && claim.parentAttempt)
         parent.reconcile(claim.parentAttempt, note);
       if (claim.outcome) return;

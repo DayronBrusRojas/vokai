@@ -80,6 +80,8 @@ export async function checkPilotAvailability(config: PilotTransportConfig) {
       return { reachable: false, busy: null, status: response.status };
     }
     const json = (await response.json()) as { busy?: unknown };
+    if (typeof json?.busy !== "boolean")
+      return { reachable: false, busy: null, status: response.status };
     return {
       reachable: true,
       busy: Boolean(json.busy),
@@ -104,8 +106,11 @@ export async function checkPilotSession(config: PilotTransportConfig) {
       cache: "no-store",
       redirect: "error",
     });
-    await response.text();
-    return { connected: response.ok, status: response.status };
+    const body = await response.json().catch(() => null);
+    return {
+      connected: response.ok && body?.connected === true,
+      status: response.status,
+    };
   } catch {
     return { connected: false, status: null };
   }
