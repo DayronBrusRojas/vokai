@@ -1,4 +1,4 @@
-import { mkdir, appendFile, readFile } from "node:fs/promises";
+import { mkdir, appendFile, readFile, access } from "node:fs/promises";
 import { resolve } from "node:path";
 import {
   capturePilotLearnCall,
@@ -15,6 +15,11 @@ import {
   scoreMining,
 } from "./mining-comparison.ts";
 
+import {
+  resolvePromptSpec,
+  assembleAuthoritativePrompt,
+  MINING_EVAL_TASKS,
+} from "../../prompts/registry.mjs";
 const args = process.argv.slice(2);
 const full = args.includes("--indexed-prompt");
 const id = full ? "mining-prompt-v1" : "mining-schema-v1";
@@ -37,10 +42,14 @@ if (args.includes("--score")) {
     .trim()
     .split(/\r?\n/)
     .map((line) => JSON.parse(line) as LiveCaptureRecord & typeof meta);
-  for (const r of records) {
+  for (const [index, r] of records.entries()) {
     const item = plan[r.attemptNumber - 1];
     if (
       !item ||
+      r.attemptNumber !== index + 1 ||
+      r.provider !== provider ||
+      r.dataset !== meta.dataset ||
+      r.requestedPreference !== "fast" ||
       r.experiment !== id ||
       r.datasetHash !== miningDatasetHash ||
       r.label !== item.passage.id + "-" + item.arm ||
@@ -48,6 +57,26 @@ if (args.includes("--score")) {
       r.promptVersion !== item.expectedVersion
     )
       throw new Error("Capture does not match the mining plan.");
+    const tasks = MINING_EVAL_TASKS;
+    const spec = resolvePromptSpec(item.taskId, {
+      tasks,
+      expectedVersion: item.expectedVersion,
+    });
+    const expected = assembleAuthoritativePrompt({
+      tasks,
+      taskId: item.taskId,
+      requestedVersion: spec.version,
+      requestedTemplateHash: spec.templateHash,
+      outputSchema: item.outputSchema,
+      serializedInput: "",
+    });
+    if (
+      !expected.ok ||
+      spec.templateHash !== r.templateHash ||
+      expected.trace.assembledHash !== r.expectedAssembledHash ||
+      (r.traceMatch && r.assembledHash !== expected.trace.assembledHash)
+    )
+      throw Error("Mining trace differs from the registered instructions.");
     log({
       label: r.label,
       model: r.effectiveModel,
@@ -70,6 +99,8 @@ if (args.includes("--score")) {
   if (!pilotUrl || pilotToken.length < 32)
     throw new Error("Missing authorized pilot");
   const config = { pilotUrl, pilotToken, preference: "fast" as const };
+  // A new machine must never silently start a second global allowance.
+  await access(parentPath);
   await mkdir(dir, { recursive: true });
   const parent = createRequestBudget(GLOBAL_REQUEST_CEILING, {
     ledgerPath: parentPath,
