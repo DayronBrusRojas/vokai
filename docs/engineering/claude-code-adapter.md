@@ -8,7 +8,7 @@
 
 | Boundary | Vokai behaviour |
 | --- | --- |
-| Third-party apps must not offer Claude account sign-in or broker credentials ([legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)) | Vokai never starts a Claude sign-in. `/login/start` answers 404. The operator runs `claude auth login` inside the container. Vokai only reads `claude auth status --json` |
+| Offering the CLI in a product requires applicable commercial terms, the unmodified binary and end-user authentication ([legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)) | Vokai never starts a Claude sign-in. `/login/start` answers 404. The operator runs `claude auth login` inside the container. Vokai only reads `claude auth status --json` |
 | Subscription use and Console API billing are different ([authentication](https://code.claude.com/docs/en/authentication)) | Only `loggedIn: true` with `authMethod: "claude.ai"` counts as a session. Console or API-key auth is treated as no session. The child environment is built from scratch, so no inherited `ANTHROPIC_API_KEY` can apply |
 | `--bare` skips OAuth and reads only API keys ([headless](https://code.claude.com/docs/en/headless)) | Not used |
 
@@ -39,6 +39,12 @@ Codex now also returns its effort and, when `turn.completed` carries `usage`, it
 
 [claude-agent.test.ts](../../tests/claude-agent.test.ts): argument list without bypass flags, effort and model mapping; success envelope with telemetry; tool denial, extra turn, malformed JSON, usage limit, expired token and overload; subscription-only status; the shared handler forwarding a valid model alias and dropping an invalid one; `/login/start` absent; `/check` mapping; and an end-to-end run through `pilotLanguageModel` that stores route, effort, harness version and tokens.
 
+## ARM64 validation · 2026-12-20
+
+On the isolated VPS the image built from `f6e2dfc` reported ARM64. CLI 2.1.318 started. The authenticated activity endpoint returned 200, and the session check returned 401 with a session error. No inference ran. This was an isolated service, separate from the disabled production profile.
+
+Anthropic documents [operator login](https://code.claude.com/docs/en/authentication), [print mode](https://code.claude.com/docs/en/headless) and [plan accounting](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan). Plan sign-in and a linked Console API key have different billing paths. Keep automatic paid usage off and verify the owner's entitlement before any turn. This private installation does not establish permission to distribute a hosted service.
+
 ## Pending real verification
 
 1. Start the opt-in service on the private host and sign in as the operator:
@@ -52,4 +58,4 @@ Codex now also returns its effort and, when `turn.completed` carries `usage`, it
 3. Before any learning task, confirm in the Claude account settings that usage beyond the plan (extra usage) is disabled. Vokai cannot read that setting.
 4. One authorized task with a valid schema and a matching prompt trace is required before calling the integration functional. It counts against the experiment ceiling.
 
-Unknowns: the exact CLI wording for every error message, whether `modelUsage` is always present, and the image's behaviour on ARM64. All three are covered only by simulated output.
+Unknowns include the exact CLI wording for every signed-in error, model availability, and whether successful responses always contain `modelUsage`. The ARM64 check covers startup and unauthenticated behavior only.

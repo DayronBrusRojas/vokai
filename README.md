@@ -11,7 +11,7 @@
 
 | Fuentes | Verificación local | Ejecución real documentada |
 | :---: | :---: | :---: |
-| **Texto · URL · EPUB · PDF · DOCX · TXT** | **184 pruebas** con proveedores controlados, PGlite y PostgreSQL aislado | **96/96 citas** en un capítulo real y **16/16 entradas válidas** en la comparación de proveedores |
+| **Texto · URL · EPUB · PDF · DOCX · TXT** | **188 pruebas** con proveedores controlados y PGlite, más PostgreSQL aislado | **96/96 citas** en un capítulo real y **48/48 entradas estructuralmente válidas** en tres modos |
 
 ## Qué resuelve
 
@@ -89,12 +89,12 @@ flowchart LR
 | Proveedor | Inicio de sesión | Estado |
 | --- | --- | --- |
 | Google · Antigravity | Página de Google y código de un solo uso | **Verificado** con inferencia real (piloto y comparación del 20 de diciembre) |
-| OpenAI · Codex | Código de dispositivo de OpenAI | **Verificado** con inferencia real: cuenta del fundador conectada y 4 lotes de vocabulario con traza exacta |
+| OpenAI · Codex | Código de dispositivo de OpenAI | **Verificado** con inferencia real: seis lotes de evaluación con traza exacta y dos mazos de prueba en el navegador |
 | Anthropic · Claude Code | El operador ejecuta `claude auth login` en el servidor. Vokai no ofrece acceso a Claude | Implementado, probado con respuestas simuladas y con la CLI real sin sesión en ARM64. **Desactivado** por defecto y sin sesión verificada |
 
 **Tus agentes** muestra cada conexión con su alias, proveedor, perfil, estado de sesión, modo, modelo, última comprobación y cuota. Puedes comprobarla, reconectarla, desactivarla en Vokai, hacerla principal, reordenarla o desconectarla. **Por tarea** permite elegir otra conexión y otro modo para los mazos, las consultas del lector y la traducción literaria. La cuota y su renovación aparecen solo cuando el proveedor las informa. Si no, se muestra «No disponible». [Conexiones](docs/engineering/agent-connections.md) · [Claude Code](docs/engineering/claude-code-adapter.md)
 
-- **Modelos y razonamiento.** Los modos Rápido, Equilibrado y Avanzado se convierten en el esfuerzo que admite cada CLI. Claude Code acepta los alias `sonnet`, `opus` y `fable`. Antigravity usa un modelo Flash en Rápido y ajusta el nivel de razonamiento en los demás modos. Codex usa el modelo predeterminado de la cuenta porque no informa del modelo efectivo.
+- **Modelos y razonamiento.** Los modos Rápido, Equilibrado y Avanzado se convierten en el esfuerzo que admite cada CLI. Claude Code acepta los alias `sonnet`, `opus` y `fable`. Antigravity solicita esfuerzo bajo en Rápido y prefiere Flash si está disponible. En el piloto informó Gemini Helium. Codex usa el modelo predeterminado de la cuenta porque no informa del modelo efectivo.
 - **Sin rotación de cuentas.** Solo se eligen conexiones autorizadas que funcionan con un plan existente. Una cuota agotada pausa el trabajo. Vokai no cambia de cuenta para seguir.
 - **Recuperación de trabajos.** Al encolar un mazo, Vokai guarda la conexión, el modo, el modelo y el motivo de la elección. Una reanudación usa esa misma configuración mientras siga disponible. Si la conexión desaparece, el trabajo se pausa; al reanudarlo manualmente, Vokai elige de nuevo y registra el motivo. Las tarjetas validadas y la multimedia guardada se conservan. [Recuperación multimedia](docs/engineering/partial-media-recovery.md)
 - **Historial.** Cada ejecución registra conexión, modo y modelo solicitados, esfuerzo informado, versión del harness, hashes de instrucciones y los tokens que el proveedor comunicó. [Telemetría](docs/AGENT_USAGE.md)
@@ -116,8 +116,10 @@ Comprobaciones: `npm test`, `npm run typecheck`, `npm run lint`, `npm run format
 | --- | --- | --- |
 | Capítulo con Antigravity, 100 tarjetas pedidas | Real, una ejecución | 96 publicadas. 96/96 citas coinciden con su posición. No se midió la precisión semántica. [Detalle](docs/PERFORMANCE.md) |
 | Vokai Evals `pilot-v1`, 40 casos (20 dev, 20 reserva) | Sintética | 4/40 y 3/40 sin publicar. Mide el evaluador, **no** un modelo. [Informe](docs/engineering/semantic-evaluation.md) |
-| Comparación Antigravity · Codex, 8 casos dev | Real, exploratoria | 8/8 publicadas en ambos, con estructura e identidad válidas en todas. Lote de 4: ~7 s Antigravity, ~14–15 s Codex. Sentido pendiente de revisión humana ciega. Claude Code sin sesión. [Resultados](docs/engineering/provider-comparison.md) |
-| Ablación: razonamiento Equilibrado frente a Rápido | Real, exploratoria | Mismos 8 casos y 4 solicitudes. Cambia sobre todo la elección en heterónimos ambiguos. No demuestra mejora. [Detalle](docs/engineering/provider-comparison.md#effort-ablation-balanced-mode) |
+| Comparación Antigravity · Codex, 8 casos dev | Real, exploratoria | 8/8 aceptadas por el evaluador en ambos, con estructura e identidad válidas en todas. Lote de 4: ~7 s Antigravity, ~14–15 s Codex. Sentido pendiente de revisión humana ciega. Claude Code sin sesión. [Resultados](docs/engineering/provider-comparison.md) |
+| Rápido, Equilibrado y Avanzado | Real, exploratoria | 12 solicitudes en total, 48 entradas. Avanzado tardó más que Equilibrado sin mejorar las coincidencias de sentido. [Tres modos](docs/engineering/effort-comparison.md) |
+| Apariciones repetidas, H03 | Real y reproducción offline | Con Gemini Helium en nivel bajo, indicar la aparición cambió el triaje de 1/3 a 3/3. Dos lotes en orden fijo. [Método y límites](docs/engineering/occurrence-ablation.md) |
+| Navegador autenticado y worker | Real, datos de prueba | 7 de 8 tarjetas solicitadas, primera a los 60,805 s. Repaso persistido y tarjeta del lector recuperada tras pausa. [Validación](docs/engineering/functional-validation.md) |
 | Ablación offline de validadores | Sobre capturas reales | Los validadores estructurales no rechazaron ninguna de las 16 entradas: los errores encontrados fueron semánticos |
 
 Reproducir:
@@ -126,20 +128,20 @@ Reproducir:
 npm run eval:validate      # corpus y hash
 npm run eval:offline       # réplica sintética
 npm run eval:live          # plan de la comparación, sin inferencia
-npm run eval:live -- --execute   # como máximo 12 solicitudes reales
+# Las ejecuciones reales requieren autorización y el registro compartido del VPS.
 npm run eval:score         # puntuación offline y hoja de revisión ciega
 ```
 
-El ejecutor real lee solo los casos de desarrollo, envía los candidatos como producción, comprueba el hash exacto de las instrucciones, guarda cada intento antes del siguiente y comparte un límite global de 52 solicitudes. Consumidas: 8 de 52.
+El ejecutor real lee solo los casos de desarrollo, conserva el formato histórico de cada experimento, comprueba el hash exacto de las instrucciones, guarda cada intento antes del siguiente y comparte un límite global de 52 solicitudes. Hay 31 intentos observados y 37 plazas contabilizadas de 52 al conservar las reservas de la aplicación. [Desglose](docs/engineering/functional-validation.md#ledger-reconciliation)
 
 ## Limitaciones
 
 - La comparación usó ocho casos por brazo: es exploratoria y no permite afirmar superioridad. Los sentidos en español esperan revisión humana ciega.
-- En `combined@v2` la petición no indica qué ocurrencia de un heterónimo se pide. Esos casos quedan indeterminados hasta registrar el contrato de ocurrencias (`vocabulary@v3`).
+- La generación local ya indica qué aparición se seleccionó. El borrador de minería `vocabulary@v3` solo se evaluó con índices controlados. Falta una medición real de ese borrador.
 - La comparación usó los perfiles de producción en reposo, no perfiles nuevos aislados, porque estos no llegaron a iniciar sesión.
 - Claude Code no se ha verificado con una sesión real.
 - Codex y Claude Code no informan de la cuota restante. Antigravity no informa de tokens.
-- Las pruebas de navegador usaron servicios de agente simulados y datos ficticios.
+- El navegador usó Codex real con datos de prueba. Los cambios de prioridad y rutas por tarea se verificaron con servicios simulados en un entorno aislado.
 - La generación de imágenes con la cuenta del piloto no está verificada. Vokai usa búsqueda visual con licencias.
 - La instalación es personal y de un solo propietario. El acceso alojado para otros usuarios requiere autorización de cada proveedor.
 
@@ -147,6 +149,8 @@ El ejecutor real lee solo los casos de desarrollo, envía los candidatos como pr
 
 Informes reproducibles en inglés. [Índice](docs/engineering/README.md)
 
+- [Authenticated application, recovery and budget](docs/engineering/functional-validation.md)
+- [Three reasoning modes](docs/engineering/effort-comparison.md) · [Occurrence identity and semantic failures](docs/engineering/occurrence-ablation.md)
 - [Live provider comparison and effort ablation](docs/engineering/provider-comparison.md)
 - [Release and deployment of the agent connections](docs/engineering/release-deployment.md)
 

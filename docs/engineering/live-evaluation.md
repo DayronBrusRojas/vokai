@@ -2,7 +2,7 @@
 
 2026-12-19 · Commits `803dd0c` to `354f55a` · [Evals README](../../evals/README.md#live-comparison) · Manifest [`provider-compare-v1.json`](../../evals/experiments/provider-compare-v1.json)
 
-**Guard implemented and tested. The first real runs used 8 of the 52 global requests on 2026-12-20. [Results](provider-comparison.md)**
+**Guard implemented and tested. The first real runs used 8 of the 52 global requests on 2026-12-20. [First results](provider-comparison.md) · [Updated application and evaluation ledger](functional-validation.md#ledger-reconciliation)**
 
 ## Defects fixed before any inference
 
@@ -60,9 +60,12 @@ Product runs (what Vokai sent to a model):
 | --- | --- | --- | --- |
 | 2026-12-11 | Google / Antigravity ACP | Gemini 4 Hydrogen, low | [96/100 published, 96/96 citation offsets](../PERFORMANCE.md#phase-44--one-live-chapter-run). No semantic accuracy measured |
 | 2026-12-18 | Synthetic / offline | None | Evaluator fixtures, 4/40 and 3/40 unpublished |
-| 2026-12-20 04:46 | Google / Antigravity ACP (image with CLI 1.6.0) | `Gemini Helium · low` reported, mode fast | [8/8 published, 2 batches, ~7 s each](provider-comparison.md) |
-| 2026-12-20 04:46 | OpenAI / Codex CLI 0.177.3 | Model not reported, effort low | [8/8 published, 2 batches, ~14–15 s each, ~9.3k tokens per batch](provider-comparison.md) |
+| 2026-12-20 04:46 | Google / Antigravity ACP (image with CLI 1.6.0) | `Gemini Helium · low` reported, mode fast | [8/8 accepted offline, 2 batches, ~7 s each](provider-comparison.md) |
+| 2026-12-20 04:46 | OpenAI / Codex CLI 0.177.3 | Model not reported, effort low | [8/8 accepted offline, 2 batches, ~14–15 s each, ~9.3k tokens per batch](provider-comparison.md) |
 | 2026-12-20 04:48 | Antigravity and Codex | Balanced: `Gemini Helium · medium`, Codex medium | [Effort ablation, 4 requests](provider-comparison.md#effort-ablation-balanced-mode) |
+| 2026-12-20 05:31 | Antigravity ACP 1.6.0 and Codex CLI 0.177.3 | Advanced, Gemini Helium high and Codex requested high | [Four calls, two per provider](effort-comparison.md) |
+| 2026-12-20 05:34–05:43 | Codex CLI 0.177.3 | Default model, low requested | [17 application attempts, eight cards across two decks](functional-validation.md) |
+| 2026-12-20 05:48 | Antigravity ACP 1.6.0 | Gemini Helium low | [Two calls with and without position](occurrence-ablation.md) |
 | 2026-12-20 | Anthropic / Claude Code 2.1.318 | — | Not run: no signed-in profile |
 
 Development tooling (who or what wrote the code) is a separate register from product runs. No development model is attributed in this repository: the commits carry no model evidence, so none of them, earlier or current, is credited to a specific model.
