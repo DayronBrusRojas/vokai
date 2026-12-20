@@ -1,0 +1,62 @@
+[
+  {
+    "provider": "codex",
+    "at": "2026-12-20T16:07:30.649Z",
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "model": "gpt-6-luna",
+        "default": true,
+        "efforts": ["low", "medium", "high", "xhigh", "max"]
+      },
+      {
+        "id": "gpt-5.6-luna",
+        "model": "gpt-5.6-luna",
+        "default": false,
+        "efforts": ["low", "medium", "high", "xhigh", "max"]
+      }
+    ]
+  },
+  {
+    "provider": "antigravity",
+    "at": "2026-12-20T16:07:32.876Z",
+    "options": [
+      {
+        "category": "model",
+        "current": "gemini-helium",
+        "options": [
+          {
+            "id": "gemini-helium",
+            "name": "Gemini Helium"
+          },
+          {
+            "id": "gemini-4-hydrogen",
+            "name": "Gemini Hydrogen"
+          }
+        ]
+      },
+      {
+        "category": "thought_level",
+        "current": "high",
+        "options": [
+          {
+            "id": "low",
+            "name": "Low"
+          },
+          {
+            "id": "medium",
+            "name": "Medium"
+          },
+          {
+            "id": "high",
+            "name": "High"
+          },
+          {
+            "id": "xhigh",
+            "name": "Extra"
+          }
+        ]
+      }
+    ]
+  }
+]

@@ -1,0 +1,26 @@
+{
+  "source": "../../engineering/review-findings.md",
+  "original": {
+    "reviewed": 20,
+    "proposals": 54,
+    "notes": 13,
+    "ratings": {
+      "sense": [20, 0, 0, 0],
+      "sentence": [16, 3, 1, 0],
+      "example": [20, 0, 0, 0],
+      "exampleTranslation": [20, 0, 0, 0],
+      "pronunciation": [9, 0, 0, 11]
+    },
+    "columns": ["correct", "incorrect", "uncertain", "unrated"]
+  },
+  "derived": {
+    "inspectedAlternateSenses": 4,
+    "flaggedByReviewer": 3,
+    "lexicallyValid": 4,
+    "contextMismatch": 4,
+    "internallyConsistent": 4,
+    "renderedAsRecorded": 4,
+    "contextualAccuracy": null,
+    "modelAttribution": "indeterminate"
+  }
+}

@@ -25,6 +25,7 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm test
+      - run: npm run benchmark:check
       - run: npm run eval:validate
       - run: npm run eval:offline
       - run: npm run demo

@@ -57,6 +57,23 @@ flowchart LR
 
 The operator provisions isolated Antigravity, Codex or opt-in Claude Code profiles. The connection manager supports priority, per-task routing and settings pinned to an in-progress job. Quota or session failure does not rotate accounts. Model and reasoning options depend on the adapter. A requested preference is not proof of a particular model or comparable compute. See [contracts and limits](docs/engineering/provider-contracts.md), [authentication](docs/AGENT_AUTHENTICATION.md), [security](docs/AGENT_SECURITY.md) and [telemetry](docs/AGENT_USAGE.md).
 
+<!-- benchmark:start -->
+## Vokai Language Benchmark — 2026 Edition
+
+**2026-12-20 UTC · Exploratory** · Two four-item calls per configuration on the same eight development cases. Sorted by median request latency. Sense cues are lexical screening flags. Coverage counts published candidates. Errors count failed calls. A dash means unavailable. No exact model ID was requested or confirmed in these runs.
+
+| Harness | Reported model label | Mode | Sense cues | Covered | Errors | Median ms | Tokens |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Antigravity ACP — | Gemini Helium · low | fast | 6/8 | 8/8 | 0 | 6888 | — |
+| Antigravity ACP — | Gemini Helium · medium | balanced | 8/8 | 8/8 | 0 | 9627 | — |
+| Codex exec JSONL 0.177.3 | — | balanced | 6/8 | 8/8 | 0 | 13771 | 18612 |
+| Codex exec JSONL 0.177.3 | — | fast | 5/8 | 8/8 | 0 | 14662.5 | 18631 |
+| Antigravity ACP 1.6.0 | Gemini Helium · high | advanced | 6/8 | 8/8 | 0 | 21129 | — |
+| Codex exec JSONL 0.177.3 | — | advanced | 6/8 | 8/8 | 0 | 21492.5 | 19487 |
+
+Two matched rounds of translation repair took a median **4795 ms** for two serial calls and **2463.5 ms** for one batch of two (−48.6%). This measures service time for a subtask. The [full leaderboard](docs/benchmark/2026/README.md) separates contextual fit, mining, cards, decks, media and efficiency. [Reproduce the evidence](docs/benchmark/README.md) with `npm run benchmark:check`. [Provider capabilities](docs/benchmark/providers.md) and [proposed budget](docs/benchmark/2026/README.md#experimental-budget) explain which comparisons remain open.
+<!-- benchmark:end -->
+
 ## What we measured
 
 | Evidence | Observation | Interpretation |
