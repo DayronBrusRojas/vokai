@@ -37,6 +37,7 @@ export interface LiveCaptureRecord {
   requestedPreference: "fast" | "balanced" | "advanced";
   requestedModel: string | null;
   effectiveModel: string | null;
+  effectiveModelId?: string | null;
   reportedEffort: string | null;
   /** Measured from dispatch until the response body was fully read. */
   latencyMs: number;
@@ -52,6 +53,28 @@ export interface LiveCaptureRecord {
   inputTokens: number | null;
   outputTokens: number | null;
   totalTokens: number | null;
+  /** Optional provider-reported detail; absent from older captures. */
+  cachedInputTokens?: number | null;
+  cacheWriteInputTokens?: number | null;
+  reasoningOutputTokens?: number | null;
+  /** ACP v1 context occupancy and optional cumulative session cost. */
+  acpUsage?: {
+    contextTokens: number;
+    contextWindowTokens: number;
+    cost?: { amount: number; currency: string };
+  };
+  /** Antigravity quota snapshot returned by its documented `/quota` command. */
+  quotaSnapshot?: {
+    checkedAt: string | null;
+    groups: Array<{
+      name: string;
+      buckets: Array<{
+        window: string;
+        remaining: number | null;
+        resetsAt: string | null;
+      }>;
+    }>;
+  };
   timestamp: string;
 }
 
@@ -125,6 +148,7 @@ const text = (value: unknown, max = 120) =>
 interface LearnBody {
   data?: unknown;
   model?: unknown;
+  modelId?: unknown;
   effort?: unknown;
   error?: unknown;
   harness?: { name?: unknown; version?: unknown };
@@ -132,6 +156,14 @@ interface LearnBody {
     inputTokens?: unknown;
     outputTokens?: unknown;
     totalTokens?: unknown;
+    cachedInputTokens?: unknown;
+    cacheWriteInputTokens?: unknown;
+    reasoningOutputTokens?: unknown;
+  };
+  acpUsage?: {
+    contextTokens?: unknown;
+    contextWindowTokens?: unknown;
+    cost?: { amount?: unknown; currency?: unknown };
   };
   prompt?: {
     taskId?: unknown;
@@ -139,6 +171,52 @@ interface LearnBody {
     templateHash?: unknown;
     assembledHash?: unknown;
   };
+}
+
+async function readQuotaSnapshot(config: PilotTransportConfig) {
+  try {
+    const response = await fetch(new URL("/quota", config.pilotUrl), {
+      method: "POST",
+      headers: { Authorization: `Bearer ${config.pilotToken}` },
+      signal: AbortSignal.timeout(config.timeoutMs ?? 4_000),
+      cache: "no-store",
+      redirect: "error",
+    });
+    if (!response.ok) return undefined;
+    const value = (await response.json()) as Record<string, unknown>;
+    const checkedAt = text(value.checkedAt, 40);
+    if (!checkedAt || !Array.isArray(value.groups)) return undefined;
+    const groups = value.groups.slice(0, 20).flatMap((rawGroup) => {
+      if (!rawGroup || typeof rawGroup !== "object") return [];
+      const group = rawGroup as Record<string, unknown>;
+      if (!Array.isArray(group.buckets)) return [];
+      const buckets = group.buckets.slice(0, 10).flatMap((rawBucket) => {
+        if (!rawBucket || typeof rawBucket !== "object") return [];
+        const bucket = rawBucket as Record<string, unknown>;
+        const remaining = bucket.remaining;
+        return [
+          {
+            window: text(bucket.window, 32) ?? "",
+            remaining:
+              typeof remaining === "number" &&
+              Number.isFinite(remaining) &&
+              remaining >= 0 &&
+              remaining <= 1
+                ? remaining
+                : null,
+            resetsAt: text(bucket.resetsAt, 40),
+          },
+        ];
+      });
+      return [{ name: text(group.name, 100) ?? "", buckets }];
+    });
+    return {
+      checkedAt,
+      groups,
+    };
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -203,6 +281,7 @@ export async function capturePilotLearnCall(input: {
     harnessVersion: text(body?.harness?.version),
     assembledHash: text(body?.prompt?.assembledHash, 64),
     effectiveModel: text(body?.model),
+    effectiveModelId: text(body?.modelId),
     reportedEffort: text(body?.effort, 20),
     latencyMs: Math.round(performance.now() - started),
     httpStatus,
@@ -269,7 +348,26 @@ export async function capturePilotLearnCall(input: {
         inputTokens: count(body.usage?.inputTokens),
         outputTokens: count(body.usage?.outputTokens),
         totalTokens: count(body.usage?.totalTokens),
+        cachedInputTokens: count(body.usage?.cachedInputTokens),
+        cacheWriteInputTokens: count(body.usage?.cacheWriteInputTokens),
+        reasoningOutputTokens: count(body.usage?.reasoningOutputTokens),
       };
+      const contextTokens = count(body.acpUsage?.contextTokens);
+      const contextWindowTokens = count(body.acpUsage?.contextWindowTokens);
+      const costAmount = body.acpUsage?.cost?.amount;
+      const costCurrency = text(body.acpUsage?.cost?.currency, 12);
+      const acpUsage =
+        contextTokens !== null && contextWindowTokens !== null
+          ? {
+              contextTokens,
+              contextWindowTokens,
+              ...(typeof costAmount === "number" &&
+              Number.isFinite(costAmount) &&
+              costCurrency
+                ? { cost: { amount: costAmount, currency: costCurrency } }
+                : {}),
+            }
+          : undefined;
       const reported = Object.values(usage).some((value) => value !== null);
       record = {
         ...failure("", response.status, body),
@@ -284,7 +382,13 @@ export async function capturePilotLearnCall(input: {
         rawData: traceMatch ? body.data : null,
         tokenSource: reported ? "provider" : "unavailable",
         ...usage,
+        ...(acpUsage ? { acpUsage } : {}),
       };
+      const quotaSnapshot =
+        input.provider === "antigravity"
+          ? await readQuotaSnapshot(input.config)
+          : undefined;
+      if (quotaSnapshot) record.quotaSnapshot = quotaSnapshot;
     }
   } catch (error) {
     record = failure(

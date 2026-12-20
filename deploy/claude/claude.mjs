@@ -115,6 +115,7 @@ export function readResult(stdout, preference = "fast") {
       inputTokens,
       outputTokens: output,
       cachedInputTokens: cached,
+      cacheWriteInputTokens: count(usage.cache_creation_input_tokens),
       totalTokens:
         inputTokens !== undefined && output !== undefined
           ? inputTokens + output

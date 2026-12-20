@@ -80,6 +80,7 @@ test("Claude Code results report only measured telemetry and reject tool use", (
     inputTokens: 1012,
     outputTokens: 40,
     cachedInputTokens: 900,
+    cacheWriteInputTokens: 100,
     totalTokens: 1052,
   });
   assert.equal("total_cost_usd" in ok, false, "plan estimates are not charges");
@@ -187,9 +188,9 @@ test("the Claude service shares prompt assembly, forwards the model and has no V
   ]);
   assert.equal(
     (await call(url, "/learn", { ...learnBody(), model: "../../etc" })).status,
-    200,
+    400,
   );
-  assert.equal((seen[1] as { model?: string }).model, undefined);
+  assert.equal(seen.length, 1);
   assert.equal((await call(url, "/login/start", {})).status, 404);
   assert.equal((await call(url, "/check")).status, 200);
   session = false;

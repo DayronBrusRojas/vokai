@@ -89,6 +89,8 @@ export function readUsage(raw) {
     inputTokens,
     outputTokens,
     cachedInputTokens: count(raw?.cached_input_tokens),
+    cacheWriteInputTokens: count(raw?.cache_write_input_tokens),
+    reasoningOutputTokens: count(raw?.reasoning_output_tokens),
     totalTokens:
       inputTokens !== undefined && outputTokens !== undefined
         ? inputTokens + outputTokens
@@ -147,12 +149,24 @@ export function turnReader() {
 
 const efforts = { fast: "low", balanced: "medium", advanced: "high" };
 
-export async function runCodex(signal, prompt, preference = "fast") {
+export function codexModelArgs(model) {
+  if (model == null) return [];
+  if (typeof model !== "string" || !/^[a-z0-9][a-z0-9.:-]{0,63}$/.test(model))
+    throw Error("invalid");
+  return ["--model", model];
+}
+export async function runCodex(
+  signal,
+  prompt,
+  preference = "fast",
+  { model } = {},
+) {
   signal.throwIfAborted();
   const effort = efforts[preference] ?? "low";
   const child = codexProcess([
     "exec",
     "--json",
+    ...codexModelArgs(model),
     "--ephemeral",
     "--strict-config",
     "--skip-git-repo-check",

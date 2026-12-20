@@ -153,6 +153,8 @@ export function createAgentHandler({
       /^[a-z0-9][a-z0-9.:-]{0,63}$/.test(body.model)
         ? body.model
         : undefined;
+    if (body?.model != null && !model)
+      return { error: { error: "invalid", reason: "invalid_model" } };
     return {
       prompt: assembled.prompt,
       trace: assembled.trace,
