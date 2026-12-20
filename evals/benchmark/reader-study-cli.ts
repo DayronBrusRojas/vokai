@@ -1,4 +1,4 @@
-import { access, appendFile, mkdir } from "node:fs/promises";
+import { access, appendFile, mkdir, readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { z } from "zod";
@@ -54,13 +54,44 @@ async function execute() {
       ledgerPath: resolve(dir, "budget.json"),
     });
     try {
-      if (budget.snapshot().consumed) throw Error("Never replay spent slots");
+      const prior = budget.claims();
+      if (prior.length) {
+        const lines = (await readFile(resolve(dir, "attempts.jsonl"), "utf8"))
+          .trim()
+          .split("\n")
+          .map((line) => JSON.parse(line));
+        if (
+          parent.snapshot().consumed !== 99 + prior.length ||
+          budget.pending().length ||
+          lines.length !== prior.length ||
+          prior.some(
+            (c, i) =>
+              c.parentAttempt !== 100 + i ||
+              c.label !== lines[i].label ||
+              c.label !== parent.claims()[99 + i].label ||
+              (!lines[i].ok &&
+                !(
+                  i === 4 &&
+                  lines[i].errorKind === "invalid" &&
+                  lines[i].requestedModel === "sonnet"
+                )),
+          )
+        )
+          throw Error("Unreviewed or changed capture");
+      }
+      let slot = 0;
       for (const [i, batch] of batches.entries()) {
         const data = {
           alignments: false,
           sentences: batch.map((c, j) => ({ id: j + 1, text: c.text })),
         };
         for (const [provider, model] of i ? [...arms].reverse() : arms) {
+          const claimed = prior[slot++];
+          if (claimed) {
+            if (claimed.label !== [study, i, model].join("-"))
+              throw Error("Plan changed");
+            continue;
+          }
           const pilotUrl = providerUrl(provider);
           if (!pilotUrl) throw Error("Missing pilot");
           const config = {
