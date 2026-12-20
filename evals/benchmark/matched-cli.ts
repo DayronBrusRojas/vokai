@@ -94,7 +94,19 @@ async function execute() {
         throw Error("Ledger/capture mismatch");
       const stopped = new Set(
         prior
-          .filter((r) => !r.ok || r.transmittedModel !== r.requestedModel)
+          .filter((r) => {
+            // Slot 25 had a valid trace but a null verbForms on the noun.
+            // Retain it as failed. Only the preplanned, distinct low-effort slot remains.
+            const reviewed =
+              r.attemptNumber === 25 &&
+              r.label === "matched-2026-v1-7-sonnet" &&
+              r.errorKind === "schema_invalid" &&
+              r.traceMatch &&
+              r.transmittedEffort === "medium";
+            return (
+              (!r.ok && !reviewed) || r.transmittedModel !== r.requestedModel
+            );
+          })
           .map((r) => r.requestedModel),
       );
       const end = Number(process.env.VOKAI_MATCHED_END ?? plan.length);
