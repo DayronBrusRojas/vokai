@@ -80,6 +80,33 @@ try {
   Object.assign(globalThis, { vokaiPool: pool });
   const files = (await readdir("db")).filter((f) => f.endsWith(".sql")).sort();
   assert.equal(files.length, 28);
+  // Exercise both a clean installation and a populated upgrade on native PostgreSQL.
+  const legacyOwner = randomUUID();
+  const upgrade = await pool.connect();
+  try {
+    await upgrade.query("CREATE SCHEMA upgrade_fixture");
+    await upgrade.query("SET search_path TO upgrade_fixture,public");
+    for (const file of files) {
+      if (file.startsWith("027_")) {
+        await upgrade.query(
+          `INSERT INTO vokai_agent_pilot (provider,owner_id,name,attached,verified,primary_agent,reasoning_mode)
+          VALUES ('codex',$1,'Upgrade fixture',true,true,true,'balanced')`,
+          [legacyOwner],
+        );
+      }
+      await upgrade.query(await readFile(join("db", file), "utf8"));
+    }
+    const upgraded = await upgrade.query(
+      "SELECT profile_ref,verified,reasoning_mode FROM vokai_agent_pilot WHERE owner_id=$1",
+      [legacyOwner],
+    );
+    assert.deepEqual(upgraded.rows, [
+      { profile_ref: "codex", verified: true, reasoning_mode: "balanced" },
+    ]);
+  } finally {
+    await upgrade.query("RESET search_path");
+    upgrade.release();
+  }
   for (const file of files)
     await pool.query(await readFile(join("db", file), "utf8"));
   const owner = randomUUID(),
