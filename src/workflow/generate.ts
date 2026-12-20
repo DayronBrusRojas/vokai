@@ -169,6 +169,12 @@ export async function generateDeck(
       hooks?.sourceAnalysisMs ?? hooks?.previousMetrics?.sourceAnalysisMs,
     miningMs: hooks?.previousMetrics?.miningMs ?? 0,
     llmEnrichMs: hooks?.previousMetrics?.llmEnrichMs ?? 0,
+    segmentationMs: hooks?.previousMetrics?.segmentationMs ?? 0,
+    cardPreparationMs: hooks?.previousMetrics?.cardPreparationMs ?? 0,
+    publicationMs: hooks?.previousMetrics?.publicationMs ?? 0,
+    validationMs: hooks?.previousMetrics?.validationMs ?? 0,
+    repairMs: hooks?.previousMetrics?.repairMs ?? 0,
+    repairCalls: hooks?.previousMetrics?.repairCalls ?? 0,
     translationMs: hooks?.previousMetrics?.translationMs ?? 0,
     phoneticsMs: hooks?.previousMetrics?.phoneticsMs ?? 0,
     imageMs: hooks?.previousMetrics?.imageMs ?? 0,
@@ -261,6 +267,7 @@ export async function generateDeck(
           title: hooks.analysis.title ?? null,
         }
       : await extractSource(input.source, signal));
+  const segmentationStarted = performance.now();
   const passage = normalizePassage(source.text);
   const request = requestSchema.parse({
     ...input,
@@ -269,6 +276,9 @@ export async function generateDeck(
     native: "es",
   });
   const sentences = vocabularySentences(passage);
+  metrics.segmentationMs =
+    (metrics.segmentationMs ?? 0) +
+    Math.round(performance.now() - segmentationStarted);
   if (!sentences.length) {
     throw new Error(
       "El texto necesita al menos una oración de hasta 600 caracteres.",
@@ -734,29 +744,67 @@ export async function generateDeck(
           combinedPairs.delete(entry.candidate);
         }
       }
+      async function repairMissing<
+        T extends { candidate: number },
+        R extends { candidate: number },
+      >(
+        missing: T[],
+        request: (items: T[]) => Promise<R[]>,
+        accept: (entry: R) => boolean,
+      ) {
+        async function attempt(group: T[]) {
+          const started = performance.now();
+          metrics.repairCalls = (metrics.repairCalls ?? 0) + 1;
+          try {
+            const { unique } = indexUniqueByCandidate(
+              await request(group),
+              new Set(group.map((item) => item.candidate)),
+            );
+            return group.filter((item) => {
+              const entry = unique.get(item.candidate);
+              return !entry || !accept(entry);
+            });
+          } finally {
+            metrics.repairMs =
+              (metrics.repairMs ?? 0) + Math.round(performance.now() - started);
+          }
+        }
+        // Both dedicated schemas accept at most four entries. Keep the legacy
+        // singleton path as the last attempt for failed members of a group.
+        for (let offset = 0; offset < missing.length; offset += 4) {
+          const group = missing.slice(offset, offset + 4);
+          const unresolved = await attempt(group);
+          if (group.length > 1)
+            for (const item of unresolved) await attempt([item]);
+        }
+      }
       if (provider.combinedLearning) {
-        for (const candidate of batchInputs) {
-          if (acceptedCandidates.has(candidate.candidate)) continue;
-          combinedPairs.delete(candidate.candidate);
-          const repairStarted = performance.now();
-          const repair = await enrich([{ ...candidate, candidate: 1 }]).catch(
-            (error) => {
+        const missing = batchInputs.filter(
+          (item) => !acceptedCandidates.has(item.candidate),
+        );
+        for (const item of missing) combinedPairs.delete(item.candidate);
+        const started = performance.now();
+        await repairMissing(
+          missing,
+          async (group) => {
+            const single = group.length === 1;
+            const response = await enrich(
+              single ? [{ ...group[0], candidate: 1 }] : group,
+            ).catch((error) => {
               if (error instanceof AgentFailure && error.kind === "invalid")
                 return { entries: [] };
               throw error;
-            },
-          );
-          metrics.llmEnrichMs =
-            (metrics.llmEnrichMs ?? 0) +
-            Math.round(performance.now() - repairStarted);
-          const repaired = indexUniqueByCandidate(
-            repair.entries,
-            new Set([1]),
-          ).unique.get(1);
-          if (repaired) {
-            acceptEntry({ ...repaired, candidate: candidate.candidate });
-          }
-        }
+            });
+            return single
+              ? response.entries
+                  .filter((entry) => entry.candidate === 1)
+                  .map((entry) => ({ ...entry, candidate: group[0].candidate }))
+              : response.entries;
+          },
+          acceptEntry,
+        );
+        metrics.llmEnrichMs =
+          (metrics.llmEnrichMs ?? 0) + Math.round(performance.now() - started);
       }
 
       if (!acceptedCandidates.size) {
@@ -826,40 +874,43 @@ export async function generateDeck(
         }
       }
       const localizedByCandidate = new Map<number, TranslationEntry>();
-      for (const item of translationInput) {
+      function acceptTranslation(entry: TranslationEntry) {
+        const item = translationInput.find(
+          (input) => input.candidate === entry.candidate,
+        );
+        if (!item) return false;
         const saved = batch[item.candidate - 1].readingEntry?.resolution;
-        const usable = (entry: TranslationEntry) => {
-          const same = (left: string, right: string) =>
-            left.trim().toLowerCase() === right.trim().toLowerCase();
-          return (
-            entry.candidate === item.candidate &&
-            !same(entry.spanishExample, item.englishExample) &&
-            (Boolean(saved) ||
-              (!same(entry.spanishOriginal, item.englishOriginal) &&
-                !same(entry.spanishOriginal, entry.spanishMeaning) &&
-                entry.spanishOriginal.trim().split(/\s+/).length >= 3))
-          );
-        };
-        const candidateTranslation = translatedByCandidate.get(item.candidate);
-        let localized =
-          candidateTranslation && usable(candidateTranslation)
-            ? candidateTranslation
-            : undefined;
-        if (!localized) {
-          const retried = indexUniqueByCandidate(
-            await translate([item]),
-            new Set([item.candidate]),
-          ).unique.get(item.candidate);
-          if (retried && usable(retried)) localized = retried;
-        }
-        if (localized && saved)
-          localized = {
-            ...localized,
-            spanishMeaning: saved.meaning,
-            spanishOriginal: saved.translation,
-          };
-        if (localized) localizedByCandidate.set(item.candidate, localized);
+        const same = (left: string, right: string) =>
+          left.trim().toLowerCase() === right.trim().toLowerCase();
+        if (
+          same(entry.spanishExample, item.englishExample) ||
+          (!saved &&
+            (same(entry.spanishOriginal, item.englishOriginal) ||
+              same(entry.spanishOriginal, entry.spanishMeaning) ||
+              entry.spanishOriginal.trim().split(/\s+/).length < 3))
+        )
+          return false;
+        localizedByCandidate.set(
+          item.candidate,
+          saved
+            ? {
+                ...entry,
+                spanishMeaning: saved.meaning,
+                spanishOriginal: saved.translation,
+              }
+            : entry,
+        );
+        return true;
       }
+      for (const entry of translatedByCandidate.values())
+        acceptTranslation(entry);
+      await repairMissing(
+        translationInput.filter(
+          (item) => !localizedByCandidate.has(item.candidate),
+        ),
+        translate,
+        acceptTranslation,
+      );
       metrics.translationMs =
         (metrics.translationMs ?? 0) +
         Math.round(performance.now() - transStart);
@@ -1149,6 +1200,10 @@ export async function generateDeck(
       }
 
       // Validate source provenance for the batch before media generation
+      const preparationMs = Math.round(performance.now() - enrichStart);
+      metrics.cardPreparationMs =
+        (metrics.cardPreparationMs ?? 0) + preparationMs;
+      const validationStarted = performance.now();
       if (batchCards.length) {
         validateDeckResult(request, passage.text, {
           version: 1,
@@ -1158,6 +1213,9 @@ export async function generateDeck(
       }
 
       if (batchCards.length) {
+        metrics.validationMs =
+          (metrics.validationMs ?? 0) +
+          Math.round(performance.now() - validationStarted);
         for (const card of batchCards)
           card.mediaCheckpoint = { image: false, audio: false };
         cards.push(...batchCards);
@@ -1183,12 +1241,16 @@ export async function generateDeck(
         if (resolvedCandidates.has(key)) failedCandidates.delete(key);
         else failedCandidates.add(key);
       }
+      const publicationStarted = performance.now();
       await report(
         "saving",
         makeProgress(processedCount, totalCandidates),
         cards,
         source.sourceUrl,
       );
+      metrics.publicationMs =
+        (metrics.publicationMs ?? 0) +
+        Math.round(performance.now() - publicationStarted);
       if (batchCards.length) queueMedia(batchCards);
     }
     if (
