@@ -63,7 +63,8 @@ The operator provisions isolated Antigravity, Codex or opt-in Claude Code profil
 | --- | --- | --- |
 | [Chapter run](docs/PERFORMANCE.md) | 96 of 100 requested cards published, 96 exact citations | Source alignment on one run |
 | [Three effort modes](docs/engineering/effort-comparison.md) | 12 live requests, 48 entries across Antigravity and Codex | Exploratory dev comparison. Claude has no signed-in result |
-| [Repeated words](docs/engineering/occurrence-ablation.md) | Supplying the selected occurrence changed heuristic sense matches from 1/3 to 3/3 | A small fixed-order intervention. Human review pending |
+| [Repeated words](docs/engineering/occurrence-ablation.md) | Supplying the selected occurrence changed heuristic sense matches from 1/3 to 3/3 | A small fixed-order intervention. The targeted arm lacks human ratings |
+| [Blind review](docs/engineering/review-findings.md) | 20/54 proposals reviewed. Four alternate senses traced to ambiguous legacy inputs | Recorded choices cannot establish contextual accuracy |
 | [Mining experiment](docs/engineering/mining-comparison.md) | Both output contracts located 8/8 targets over four live calls | Same v2 prompt. No observed gain in span coverage |
 | [Deployed study flow](docs/engineering/functional-validation.md) | 7 cards, first at 60.805 s, complete at 122.536 s | Single synthetic passage with real Codex inference |
 | [Repair benchmark](docs/engineering/generation-performance.md) | 9 → 3 requests and 277 → 91 ms to first card | Matched offline replay with simulated latency |

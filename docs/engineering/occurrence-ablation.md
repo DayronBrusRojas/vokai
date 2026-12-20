@@ -42,6 +42,10 @@ The negative control appends a second copy of candidate 2. [Association](../../s
 
 The [v3 draft](../../evals/experiments/vocabulary-v3-contract.ts) requires an occurrence index. The current v2 prompt does not require one, although its schema allows one. We tested the production resolver on both occurrences of *record*, *wind*, *lead* and *bat* in the two Pilot B passages. All eight unqualified candidates were ambiguous, all eight fixture-supplied indices resolved to the exact expected spans, and all eight invalid indices were rejected. These are deterministic contract results. No model generated the fixture indices. The installed service has no registered v3 mining task. The isolated services lacked authenticated profiles, so live v2 versus v3 mining remains unmeasured. No holdout was used for these experiments.
 
+## Follow-up
+
+The [blind review investigation](review-findings.md) traced alternate senses in the legacy inputs. No ratings from this subset adjudicate the targeted arm.
+
 ## Reproduction
 
 From the repository root, Node 24 and installed dependencies. The first two commands are offline tests and a non-inference plan. The last two require private capture files and never send data. Repeat with `h03-legacy-v1.json` for the control.

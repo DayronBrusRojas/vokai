@@ -63,7 +63,7 @@ The [founder review and implementation matrix in Spanish](reader-audit/plan.md) 
 
 The [original H03 reproduction](../../tests/repro/baseline-h01-h06.test.ts) showed why a valid translation shape can still express the wrong sense.
 
-The [selector change](occurrence-ablation.md) closes one source of ambiguity. A general semantic validator, human ratings and live v3 mining remain open.
+The [selector change](occurrence-ablation.md) closes one source of ambiguity. A [partial blind review](review-findings.md) traced four wrong-occurrence proposals to ambiguous legacy inputs. General contextual accuracy remains unknown. The full v3 instructions still need live evaluation.
 
 The [updated register](mining-comparison.md#cumulative-request-register) accounts for 41/52 slots including application reservations.
 
