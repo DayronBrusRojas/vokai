@@ -1,0 +1,41 @@
+{
+  "id": "effort-advanced-v1",
+  "status": "ablation_reasoning_effort",
+  "baseManifest": "provider-compare-v1",
+  "split": "dev_only",
+  "holdoutAccessed": false,
+  "taskId": "combined",
+  "promptVersion": "v2",
+  "rubric": "v1",
+  "level": "B2",
+  "batchSize": 4,
+  "caseIds": [
+    "dev-poly-01",
+    "dev-poly-02",
+    "dev-poly-03",
+    "dev-phr-01",
+    "dev-phr-02",
+    "dev-het-01",
+    "dev-het-02",
+    "dev-het-03"
+  ],
+  "providers": [
+    {
+      "id": "antigravity",
+      "vendor": "Google",
+      "harness": "Antigravity ACP",
+      "preference": "advanced"
+    },
+    {
+      "id": "codex",
+      "vendor": "OpenAI",
+      "harness": "Codex CLI",
+      "preference": "advanced"
+    }
+  ],
+  "plannedRequests": 4,
+  "maxRequests": 4,
+  "globalProvisionalCap": 52,
+  "orderPolicy": "Same cases, batches, prompt and rotation as provider-compare-v1 and effort-balanced-v1; only the Vokai mode changes to advanced (Codex high effort, Antigravity high thought level when offered). No automatic retries.",
+  "comparabilityCaveat": "Compares each provider with itself at two efforts. Heteronym cases stay underdetermined under combined@v2 because the request does not identify the occurrence. Eight cases are exploratory."
+}
