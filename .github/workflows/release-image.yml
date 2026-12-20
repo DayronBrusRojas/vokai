@@ -1,0 +1,36 @@
+name: Release image smoke test
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/release-image.yml"
+      - "Dockerfile"
+      - "scripts/generate-landing-audio.ts"
+permissions:
+  contents: read
+jobs:
+  release-amd64:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          # Verify the proposed app when the benchmark is stacked on the release PR.
+          ref: ${{ github.base_ref == 'feat/functional-validation' && github.event.pull_request.base.sha || github.sha }}
+      - name: Build application and check its public page without external connectivity
+        shell: bash
+        run: |
+          set -eu
+          git rev-parse HEAD
+          docker build --platform linux/amd64 -t vokai-app:test .
+          test "$(docker image inspect vokai-app:test --format '{{.Architecture}}')" = amd64
+          app=$(docker run --detach --rm --network none --cap-drop ALL --security-opt no-new-privileges:true vokai-app:test)
+          trap 'docker stop "$app" >/dev/null' EXIT
+          for i in {1..30}; do
+            if docker exec "$app" node -e 'fetch("http://127.0.0.1:3000/").then(async r => process.exit(r.status === 200 && (await r.text()).toLowerCase().includes("vokai") ? 0 : 1)).catch(()=>process.exit(1))'; then
+              echo 'Landing page HTTP 200 on native x64'
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1
