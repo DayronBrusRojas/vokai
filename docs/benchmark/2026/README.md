@@ -2,6 +2,59 @@
 
 Generated with `npm run benchmark:report` from release 2026.1. [Engineering report](../README.md) · [Per-call metadata](captures.json) · [Application](application.json) · [Catalogue](catalog.json)
 
+## Authenticated comparison
+
+20 December 2026 UTC · Explicit selection · Four low-effort calls per row, 16 target slots across 12 distinct development cases. Each request contains four targets. The two calls on repeated words are replicates. Sonnet is the reported resolution of the sonnet alias. GPT is the CLI argument only. The two Gemini IDs were confirmed by ACP. Exact cards count published cards with matching evidence in offline replay. Cue hits screen Spanish glosses. Human usefulness is unknown.
+
+| Requested configuration | Harness | Calls | Cue hits | Exact cards | Median ms | Tokens / exact card |
+| --- | --- | --- | --- | --- | --- | --- |
+| gemini-4-hydrogen | antigravity-acp 1.6.0 | 4 | 16/16 | 16/16 | 7566 | — |
+| gemini-helium | antigravity-acp 1.6.0 | 4 | 16/16 | 16/16 | 7728.5 | — |
+| claude-sonnet-5-5 | claude-code 2.1.318 | 4 | 16/16 | 16/16 | 10724.5 | 1151 |
+| gpt-6.3-astra | codex-cli 0.177.3 | 4 | 14/16 | 16/16 | 19591 | 2403 |
+
+| Configuration | Flag | Reported level | Paired median ms | Failed calls | Alternate cues / scored | Exact IPA key / scored | Descriptions | Queries |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| gemini-4-hydrogen | low | low | 9256 | 0/4 | 0/6 | 6/6 | 16/16 | 14/16 |
+| gemini-helium | low | low | 7903 | 0/4 | 0/6 | 5/6 | 16/16 | 13/16 |
+| claude-sonnet-5-5 | low | — | 13900.5 | 0/4 | 0/6 | 4/6 | 16/16 | 9/16 |
+| gemini-4-hydrogen | medium | medium | 12546.5 | 0/2 | 0/6 | 6/6 | 8/8 | 2/8 |
+| gemini-helium | medium | medium | 12885.5 | 0/2 | 0/6 | 4/6 | 8/8 | 2/8 |
+| claude-sonnet-5-5 | medium | — | 14574 | 1/2 | 0/3 | 2/3 | 4/8 | 3/8 |
+| gpt-6.3-astra | medium | — | 16890.5 | 0/2 | 0/6 | 4/6 | 8/8 | 2/8 |
+| gpt-6.3-astra | low | — | 19851.5 | 0/4 | 0/6 | 4/6 | 16/16 | 4/16 |
+
+Paired medians compare only the two calls per effort on the same four targets. Other columns include all attempts at that effort. The medium Sonnet batch in slot 25 returned null verb forms for a noun. Its four slots count as missing. Across the other 45 repeated targets, no gloss matched an alternate-sense cue. The three words recur across configurations. This cannot establish an error rate on unseen text. Exact IPA agreement penalizes an alternative stressed verb vowel in *record*. [Interpretation and protocol](../authenticated.md) · [Card and repair rows](matched-2026-v1.json).
+
+### Reader and literary translation
+
+| Requested | Valid calls | Coverage | Literal cues | Reader median ms | Sheath explicit | Pair median ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| gpt-6.3-astra | 2/2 | 16/16 | 11/16 | 7016 | 2/2 | 5304 |
+| gemini-helium | 2/2 | 16/16 | 12/16 | 3743 | 2/2 | 2631 |
+| gemini-4-hydrogen | 2/2 | 16/16 | 13/16 | 3843 | 2/2 | 2998.5 |
+| sonnet | 1/2 | 8/16 | 7/16 | 3675.5 | 0/2 | 1966.5 |
+
+[Reader](reader-2026-v1.json) used two batches of eight language-2026.1 cases per configuration. Medians include failed calls. Literal matches are sensitive to synonyms. The last two columns describe separate two-item translations repeated twice. A missing noun can be implicit in a verb. Naturalness is ungraded.
+
+[Long-context probe](literary-2026-v1.json) used 100 preceding sentences and three new paragraphs. The dialogue, thought and detail checks are string tests. A dash means no valid response.
+
+| Requested | Reported | Paragraphs | Dialogue | Thought | Brass + third + blue | ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| gemini-helium | gemini-helium | 3/3 | true | true | true | 3924 |
+| gpt-6.3-astra | — | 3/3 | true | true | true | 5985 |
+| gemini-4-hydrogen | gemini-4-hydrogen | 3/3 | true | true | true | 2953 |
+| sonnet | claude-sonnet-5-5 | 3/3 | true | true | true | 5885 |
+| opus | — | 0/3 | — | — | — | 3088 |
+
+Separate [alias probes](aliases-2026-v1.json) used the short translation task. haiku → claude-haiku-5-5, opus → claude-opus-5-5, fable → unavailable. No effective Claude effort is reported.
+
+### Deployment measurement
+
+[PR 4 release](release-pr4.json) · 50a070c · Codex default, fast, one-off worker, seeded candidates and no media. 10/10 cards, 10 exact citations, 0 repeated lemmas. First checkpoint 37933 ms, elapsed 92703 ms, 8 calls including 6 repairs. The first run stopped after four calls. A new capped run recovered the ten-card case and exhausted the shared 16-call cap during the 25-card case. No completed live scaling curve. Earlier automatic timings use a different workload.
+
+## Historical defaults
+
 **2026-12-20 UTC · Exploratory** · Two four-item calls per configuration on the same eight development cases. Sorted by median request latency. Sense cues are lexical screening flags. Coverage counts published candidates. Errors count failed calls. A dash means unavailable. No exact model ID was requested or confirmed in these runs.
 
 | Harness | Reported model label | Mode | Sense cues | Covered | Errors | Median ms | Tokens |
@@ -43,11 +96,12 @@ ACP returned a display label including the selected level. The Codex effort fiel
 | --- | --- | --- |
 | Best Translation | 16 correct, 3 incorrect and 1 uncertain sentence rating across a partial blind sample. Two matched repair rounds below. | Open. Naturalness and fidelity require paired review. |
 | Best Contextual Understanding | Alternate senses in 4 inspected proposals. The selector changed cue matches from 1/3 to 3/3. | Open. Three dev cases and fixed order. |
+| Best Flashcard Generation | Replay measures exact citations and field coverage. | Open. No paired human acceptance labels. |
 | Best Vocabulary Selection | Both mining arms below located the annotated spans. | Open. Additional words have no utility labels. |
 | Best Deck Generation | 48 scripted runs, one live automatic flow published 7/8. | Open. No human-accepted scaling curve. |
 | Best Visual Grounding | 7/7 fixture checks, two images retrieved in the seven-card flow. | Open. Retrieval does not certify relevance. |
 | Best Efficiency | Incomplete token coverage and no independent denominator of useful cards. | Open. |
-| Best Latency | Two requests per configuration in the table above. | Open. Replicate under matched conditions. |
+| Best Latency | Four low-effort card requests per explicit configuration. | Open. Replicate under matched conditions. |
 
 [Blind review](review.json) covered 20/54 proposals. The 20 positive sense marks included valid alternate senses. [Separate inspection](../../engineering/review-findings.md) found a missing position in legacy requests. Contextual accuracy remains unknown.
 
@@ -102,12 +156,4 @@ Across the automatic deck, reader and follow-up operations at f6e2dfc, 17 Codex 
 
 ## Experimental budget
 
-24 archived calls + 17 application attempts = 41 observed. Six unresolved reservations remain counted. 47/52 accounted, 5 available. No automatic spending. The [catalogue snapshot](catalog.json) exposed gpt-6-luna, gpt-5.6-luna, gemini-helium, gemini-4-hydrogen. Each proposed cell pairs one ID with low, medium or high, subject to a fresh capability and allowance check. Claude requires personal sign-in and remains outside these totals.
-
-| Stage | Repeats | Base / repeat | Repairs | Retries | Max / cell | Max for 12 cells |
-| --- | --- | --- | --- | --- | --- | --- |
-| calibration | 2 | 2 | 1 | 1 | 8 | 96 |
-| language + mining | 3 | 18 | 2 | 2 | 66 | 792 |
-| seeded decks | 3 | 26 | 8 | 4 | 114 | 1368 |
-
-**Approval requested only for calibration** as an additional 96 attempts, increasing the ceiling to 148 and preserving the existing five. No paid fallback. The other stages are separate alternatives for planning. Unused allowances expire with their stage. [Controls, stop rules and pending work](../README.md)
+41 earlier attempts + 32 matched calls + 20 deployment probes + 8 reader calls + 5 literary probes + 3 alias probes = 109 observed. Six previous reservations remain counted. **115/148 accounted for, 33 unused.** Includes invalid results and repairs. No new billing enabled. The historical plan is a dry estimate only. [Controls, stop rules and pending work](../README.md)

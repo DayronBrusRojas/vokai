@@ -60,18 +60,23 @@ The operator provisions isolated Antigravity, Codex or opt-in Claude Code profil
 <!-- benchmark:start -->
 ## Vokai Language Benchmark — 2026 Edition
 
-**2026-12-20 UTC · Exploratory** · Two four-item calls per configuration on the same eight development cases. Sorted by median request latency. Sense cues are lexical screening flags. Coverage counts published candidates. Errors count failed calls. A dash means unavailable. No exact model ID was requested or confirmed in these runs.
+20 December 2026 UTC · Explicit selection · Four low-effort calls per row, 16 target slots across 12 distinct development cases. Each request contains four targets. The two calls on repeated words are replicates. Sonnet is the reported resolution of the sonnet alias. GPT is the CLI argument only. The two Gemini IDs were confirmed by ACP. Exact cards count published cards with matching evidence in offline replay. Cue hits screen Spanish glosses. Human usefulness is unknown.
 
-| Harness | Reported model label | Mode | Sense cues | Covered | Errors | Median ms | Tokens |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Antigravity ACP — | Gemini Helium · low | fast | 6/8 | 8/8 | 0 | 6888 | — |
-| Antigravity ACP — | Gemini Helium · medium | balanced | 8/8 | 8/8 | 0 | 9627 | — |
-| Codex exec JSONL 0.177.3 | — | balanced | 6/8 | 8/8 | 0 | 13771 | 18612 |
-| Codex exec JSONL 0.177.3 | — | fast | 5/8 | 8/8 | 0 | 14662.5 | 18631 |
-| Antigravity ACP 1.6.0 | Gemini Helium · high | advanced | 6/8 | 8/8 | 0 | 21129 | — |
-| Codex exec JSONL 0.177.3 | — | advanced | 6/8 | 8/8 | 0 | 21492.5 | 19487 |
+| Requested configuration | Harness | Calls | Cue hits | Exact cards | Median ms | Tokens / exact card |
+| --- | --- | --- | --- | --- | --- | --- |
+| gemini-4-hydrogen | antigravity-acp 1.6.0 | 4 | 16/16 | 16/16 | 7566 | — |
+| gemini-helium | antigravity-acp 1.6.0 | 4 | 16/16 | 16/16 | 7728.5 | — |
+| claude-sonnet-5-5 | claude-code 2.1.318 | 4 | 16/16 | 16/16 | 10724.5 | 1151 |
+| gpt-6.3-astra | codex-cli 0.177.3 | 4 | 14/16 | 16/16 | 19591 | 2403 |
 
-Two matched rounds of translation repair took a median **4795 ms** for two serial calls and **2463.5 ms** for one batch of two (−48.6%). This measures service time for a subtask. The [full leaderboard](docs/benchmark/2026/README.md) separates contextual fit, mining, cards, decks, media and efficiency. [Reproduce the evidence](docs/benchmark/README.md) with `npm run benchmark:check`. [Provider capabilities](docs/benchmark/providers.md) and [proposed budget](docs/benchmark/2026/README.md#experimental-budget) explain which comparisons remain open.
+```text
+gemini-4-hydrogen    ████████ 7566 ms
+gemini-helium        ████████ 7728.5 ms
+claude-sonnet-5-5    ███████████ 10724.5 ms
+gpt-6.3-astra        ████████████████████ 19591 ms
+```
+
+Two matched rounds of translation repair took a median **4795 ms** for two serial calls and **2463.5 ms** for one batch of two (−48.6%). This measures service time for a subtask. The [full leaderboard](docs/benchmark/2026/README.md) separates contextual fit, mining, cards, decks, media and efficiency. [Reproduce the evidence](docs/benchmark/README.md) with `npm run benchmark:check`. [Provider capabilities](docs/benchmark/providers.md) and [request accounting](docs/benchmark/2026/README.md#experimental-budget) explain which comparisons remain open.
 <!-- benchmark:end -->
 
 ## What we measured
@@ -79,7 +84,7 @@ Two matched rounds of translation repair took a median **4795 ms** for two seria
 | Evidence | Observation | Interpretation |
 | --- | --- | --- |
 | [Chapter run](docs/PERFORMANCE.md) | 96 of 100 requested cards published, 96 exact citations | Source alignment on one run |
-| [Three effort modes](docs/engineering/effort-comparison.md) | 12 live requests, 48 entries across Antigravity and Codex | Exploratory dev comparison. Claude has no signed-in result |
+| [Three effort modes](docs/engineering/effort-comparison.md) | 12 live requests, 48 entries across Antigravity and Codex | Exploratory dev comparison. Claude was absent from this earlier comparison |
 | [Repeated words](docs/engineering/occurrence-ablation.md) | Supplying the selected occurrence changed heuristic sense matches from 1/3 to 3/3 | A small fixed-order intervention. The targeted arm lacks human ratings |
 | [Blind review](docs/engineering/review-findings.md) | 20/54 proposals reviewed. Four alternate senses traced to ambiguous legacy inputs | Recorded choices cannot establish contextual accuracy |
 | [Mining experiment](docs/engineering/mining-comparison.md) | Both output contracts located 8/8 targets over four live calls | Same v2 prompt. No observed gain in span coverage |

@@ -1,3 +1,5 @@
+import { matchedTable } from "./matched-report.ts";
+import { studyReport, accounting } from "./study-report.ts";
 import review from "../../docs/benchmark/2026/review.json" with { type: "json" };
 const [correct, incorrect, uncertain] = review.original.ratings.sentence;
 import { readFile, writeFile } from "node:fs/promises";
@@ -129,14 +131,19 @@ const summary = table(
 const title = "Vokai Language Benchmark — 2026 Edition";
 const intro = `**${captures.date} UTC · Exploratory** · Two four-item calls per configuration on the same eight development cases. Sorted by median request latency. Sense cues are lexical screening flags. Coverage counts published candidates. Errors count failed calls. A dash means unavailable. No exact model ID was requested or confirmed in these runs.`;
 const batch = `Two matched rounds of translation repair took a median **${repair.a} ms** for two serial calls and **${repair.b} ms** for one batch of two (−${repair.reduction}%). This measures service time for a subtask.`;
+const live = matchedTable(table);
 const root = `<!-- benchmark:start -->
 ## ${title}
 
-${intro}
+${live.intro}
 
-${summary}
+${live.summary}
 
-${batch} The [full leaderboard](docs/benchmark/2026/README.md) separates contextual fit, mining, cards, decks, media and efficiency. [Reproduce the evidence](docs/benchmark/README.md) with \`npm run benchmark:check\`. [Provider capabilities](docs/benchmark/providers.md) and [proposed budget](docs/benchmark/2026/README.md#experimental-budget) explain which comparisons remain open.
+\`\`\`text
+${live.chart}
+\`\`\`
+
+${batch} The [full leaderboard](docs/benchmark/2026/README.md) separates contextual fit, mining, cards, decks, media and efficiency. [Reproduce the evidence](docs/benchmark/README.md) with \`npm run benchmark:check\`. [Provider capabilities](docs/benchmark/providers.md) and [request accounting](docs/benchmark/2026/README.md#experimental-budget) explain which comparisons remain open.
 <!-- benchmark:end -->`;
 const timed = application.filter((r) => r.totalTokens !== null);
 const detail = table(
@@ -195,6 +202,18 @@ const report = `# ${title}
 
 Generated with \`npm run benchmark:report\` from release ${captures.edition}. [Engineering report](../README.md) · [Per-call metadata](captures.json) · [Application](application.json) · [Catalogue](catalog.json)
 
+## Authenticated comparison
+
+${live.intro}
+
+${live.summary}
+
+${live.paired}
+
+${studyReport(table)}
+
+## Historical defaults
+
 ${intro}
 
 ${summary}
@@ -217,11 +236,12 @@ ACP returned a display label including the selected level. The Codex effort fiel
 | --- | --- | --- |
 | Best Translation | ${correct} correct, ${incorrect} incorrect and ${uncertain} uncertain sentence rating across a partial blind sample. Two matched repair rounds below. | Open. Naturalness and fidelity require paired review. |
 | Best Contextual Understanding | Alternate senses in ${review.derived.inspectedAlternateSenses} inspected proposals. The selector changed cue matches from ${selector[0].matches}/${selector[0].requested} to ${selector[1].matches}/${selector[1].requested}. | Open. Three dev cases and fixed order. |
+| Best Flashcard Generation | Replay measures exact citations and field coverage. | Open. No paired human acceptance labels. |
 | Best Vocabulary Selection | Both mining arms below located the annotated spans. | Open. Additional words have no utility labels. |
 | Best Deck Generation | ${decks.cases.flatMap((c) => c.runs).length} scripted runs, one live automatic flow published 7/8. | Open. No human-accepted scaling curve. |
 | Best Visual Grounding | ${visual.passed}/${visual.total} fixture checks, two images retrieved in the seven-card flow. | Open. Retrieval does not certify relevance. |
 | Best Efficiency | Incomplete token coverage and no independent denominator of useful cards. | Open. |
-| Best Latency | Two requests per configuration in the table above. | Open. Replicate under matched conditions. |
+| Best Latency | Four low-effort card requests per explicit configuration. | Open. Replicate under matched conditions. |
 
 [Blind review](review.json) covered ${review.original.reviewed}/${review.original.proposals} proposals. The ${review.original.ratings.sense[0]} positive sense marks included valid alternate senses. [Separate inspection](../../engineering/review-findings.md) found a missing position in legacy requests. Contextual accuracy remains unknown.
 
@@ -274,30 +294,7 @@ Across the automatic deck, reader and follow-up operations at f6e2dfc, ${applica
 
 ## Experimental budget
 
-${rows.length} archived calls + ${application.length} application attempts = ${observed} observed. Six unresolved reservations remain counted. ${observed + 6}/52 accounted, ${52 - observed - 6} available. No automatic spending. The [catalogue snapshot](catalog.json) exposed ${models.join(", ")}. Each proposed cell pairs one ID with low, medium or high, subject to a fresh capability and allowance check. Claude requires personal sign-in and remains outside these totals.
-
-${table(
-  [
-    "Stage",
-    "Repeats",
-    "Base / repeat",
-    "Repairs",
-    "Retries",
-    "Max / cell",
-    "Max for " + plan.cells.length + " cells",
-  ],
-  plan.stages.map((s) => [
-    s.name,
-    s.repeats,
-    s.base,
-    s.repairs,
-    s.retries,
-    s.perCell,
-    s.ceiling,
-  ]),
-)}
-
-**Approval requested only for calibration** as an additional ${plan.stages[0].ceiling} attempts, increasing the ceiling to ${52 + plan.stages[0].ceiling} and preserving the existing five. No paid fallback. The other stages are separate alternatives for planning. Unused allowances expire with their stage. [Controls, stop rules and pending work](../README.md)
+${accounting(observed)} [Controls, stop rules and pending work](../README.md)
 `;
 const normalize = (s: string) => s.replaceAll("\r\n", "\n").trimEnd() + "\n";
 async function publish(file: string, body: string) {

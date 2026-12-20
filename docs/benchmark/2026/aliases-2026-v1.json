@@ -1,0 +1,50 @@
+[
+  {
+    "commit": "443ad06",
+    "at": "2026-12-20T17:06:09.340Z",
+    "datasetHash": "85491e443882ed31acb3727548633e76923ac6fb62ead6e54217cfb40d2172d8",
+    "model": "haiku",
+    "flag": "low",
+    "transmitted": "haiku",
+    "reported": "claude-haiku-5-5",
+    "level": null,
+    "ms": 1773,
+    "tokens": 3536,
+    "ok": true,
+    "error": null,
+    "version": "2.1.318",
+    "assembledHash": "b7bd83d8a7da688735192293d5c900be94b8feed00cba198641d4d4f7d39cd28"
+  },
+  {
+    "commit": "443ad06",
+    "at": "2026-12-20T17:06:11.402Z",
+    "datasetHash": "85491e443882ed31acb3727548633e76923ac6fb62ead6e54217cfb40d2172d8",
+    "model": "opus",
+    "flag": "low",
+    "transmitted": "opus",
+    "reported": "claude-opus-5-5",
+    "level": null,
+    "ms": 2623,
+    "tokens": 2784,
+    "ok": true,
+    "error": null,
+    "version": "2.1.318",
+    "assembledHash": "b7bd83d8a7da688735192293d5c900be94b8feed00cba198641d4d4f7d39cd28"
+  },
+  {
+    "commit": "443ad06",
+    "at": "2026-12-20T17:06:14.318Z",
+    "datasetHash": "85491e443882ed31acb3727548633e76923ac6fb62ead6e54217cfb40d2172d8",
+    "model": "fable",
+    "flag": null,
+    "transmitted": null,
+    "reported": null,
+    "level": null,
+    "ms": 761,
+    "tokens": null,
+    "ok": false,
+    "error": "unavailable",
+    "version": null,
+    "assembledHash": null
+  }
+]

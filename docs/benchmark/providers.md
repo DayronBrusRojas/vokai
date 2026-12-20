@@ -2,7 +2,11 @@
 
 This guide distinguishes documented vendor behavior from what the Vokai adapters currently capture. Values are telemetry, not a bill or a quality score. Quota can be shared with other activity on the same account.
 
-## Read-only discovery on 20 December 2026 UTC
+## Authenticated inventory · 20 December 2026 UTC
+
+[Profile-specific inventory, effort and verification](authenticated.md). The earlier snapshot below records the initial state.
+
+### Before isolated sign-in
 
 [Public catalogue snapshot](2026/catalog.json) · [Metadata-only client](../../evals/benchmark/catalog.mjs)
 
@@ -14,7 +18,7 @@ This guide distinguishes documented vendor behavior from what the Vokai adapters
 
 The private command `node evals/benchmark/catalog-cli.mjs codex` or `antigravity` requires the matching authorized pilot environment and installed adapter modules. Use it only while that profile is idle. It initializes the protocol, reads list or session metadata and exits without submitting prompts. Save the raw result privately. Public exports must omit account, quota and session data. Both production profiles responded. The separate benchmark profiles had no active login.
 
-The original shared handler forwarded a model option but both downstream runners ignored it. This branch now passes an explicit [Codex CLI model argument](https://developers.openai.com/codex/cli/reference/) and sets the ACP model before choosing effort. An unsupported or unconfirmed explicit ACP choice stops before a prompt. Malformed aliases are rejected before dispatch. ACP now returns the selected ID separately from the display label. Default requests keep the existing policy. These changes have offline tests. Confirm them on an isolated logged-in profile before drawing comparisons. They cannot reconstruct past defaults or establish a hidden backend revision.
+The original shared handler forwarded a model option but both downstream runners ignored it. This branch now passes an explicit [Codex CLI model argument](https://developers.openai.com/codex/cli/reference/) and sets the ACP model before choosing effort. An unsupported or unconfirmed explicit ACP choice stops before a prompt. Malformed aliases are rejected before dispatch. ACP now returns the selected ID separately from the display label. Default requests keep the existing policy. The authenticated comparison verified explicit dispatch with isolated profiles. They cannot reconstruct past defaults or establish a hidden backend revision.
 
 ## Antigravity CLI over ACP
 

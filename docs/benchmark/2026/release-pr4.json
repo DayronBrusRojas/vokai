@@ -1,0 +1,220 @@
+{
+  "ten": {
+    "commit": "50a070c",
+    "at": "2026-12-20T16:57:38.310Z",
+    "provider": "codex",
+    "mode": "fast",
+    "size": 10,
+    "calls": [
+      {
+        "task": "combined",
+        "ok": false,
+        "ms": 14169
+      },
+      {
+        "task": "meanings",
+        "ok": true,
+        "ms": 17509
+      },
+      {
+        "task": "translations",
+        "ok": true,
+        "ms": 6197
+      },
+      {
+        "task": "combined",
+        "ok": true,
+        "ms": 18844
+      },
+      {
+        "task": "meanings",
+        "ok": true,
+        "ms": 16002
+      },
+      {
+        "task": "meanings",
+        "ok": true,
+        "ms": 9869
+      },
+      {
+        "task": "translations",
+        "ok": true,
+        "ms": 5944
+      },
+      {
+        "task": "translations",
+        "ok": true,
+        "ms": 4070
+      }
+    ],
+    "elapsedMs": 92703,
+    "firstMs": 37933,
+    "linguisticMs": 92691,
+    "repairs": 6,
+    "published": 10,
+    "duplicates": 0,
+    "exact": 10
+  },
+  "claims": [
+    {
+      "attemptNumber": 80,
+      "timestamp": "2026-12-20T16:53:24.212Z",
+      "label": "release-pr4-10-combined",
+      "outcome": "ok",
+      "errorKind": null,
+      "settledAt": "2026-12-20T16:53:38.708Z"
+    },
+    {
+      "attemptNumber": 81,
+      "timestamp": "2026-12-20T16:53:38.716Z",
+      "label": "release-pr4-10-meanings",
+      "outcome": "ok",
+      "errorKind": null,
+      "settledAt": "2026-12-20T16:53:56.240Z"
+    },
+    {
+      "attemptNumber": 82,
+      "timestamp": "2026-12-20T16:53:56.249Z",
+      "label": "release-pr4-10-translations",
+      "outcome": "ok",
+      "errorKind": null,
+      "settledAt": "2026-12-20T16:54:01.947Z"
+    },
+    {
+      "attemptNumber": 83,
+      "timestamp": "2026-12-20T16:54:01.977Z",
+      "label": "release-pr4-10-combined",
+      "outcome": "failed",
+      "errorKind": null,
+      "settledAt": "2026-12-20T16:54:21.344Z"
+    },
+    {
+      "attemptNumber": 84,
+      "timestamp": "2026-12-20T16:56:05.631Z",
+      "label": "release-pr4-10-combined",
+      "outcome": "failed",
+      "errorKind": "invalid",
+      "settledAt": "2026-12-20T16:56:19.801Z"
+    },
+    {
+      "attemptNumber": 85,
+      "timestamp": "2026-12-20T16:56:19.805Z",
+      "label": "release-pr4-10-meanings",
+      "outcome": "ok",
+      "errorKind": null,
+      "settledAt": "2026-12-20T16:56:37.314Z"
+    },
+    {
+      "attemptNumber": 86,
+      "timestamp": "2026-12-20T16:56:37.325Z",
+      "label": "release-pr4-10-translations",
+      "outcome": "ok",
+      "errorKind": null,
+      "settledAt": "2026-12-20T16:56:43.522Z"
+    },
+    {
+      "attemptNumber": 87,
+      "timestamp": "2026-12-20T16:56:43.551Z",
+      "label": "release-pr4-10-combined",
+      "outcome": "ok",
+      "errorKind": null,
+      "settledAt": "2026-12-20T16:57:02.394Z"
+    },
+    {
+      "attemptNumber": 88,
+      "timestamp": "2026-12-20T16:57:02.398Z",
+      "label": "release-pr4-10-meanings",
+      "outcome": "ok",
+      "errorKind": null,
+      "settledAt": "2026-12-20T16:57:18.401Z"
+    },
+    {
+      "attemptNumber": 89,
+      "timestamp": "2026-12-20T16:57:18.403Z",
+      "label": "release-pr4-10-meanings",
+      "outcome": "ok",
+      "errorKind": null,
+      "settledAt": "2026-12-20T16:57:28.271Z"
+    },
+    {
+      "attemptNumber": 90,
+      "timestamp": "2026-12-20T16:57:28.274Z",
+      "label": "release-pr4-10-translations",
+      "outcome": "ok",
+      "errorKind": null,
+      "settledAt": "2026-12-20T16:57:34.219Z"
+    },
+    {
+      "attemptNumber": 91,
+      "timestamp": "2026-12-20T16:57:34.220Z",
+      "label": "release-pr4-10-translations",
+      "outcome": "ok",
+      "errorKind": null,
+      "settledAt": "2026-12-20T16:57:38.292Z"
+    },
+    {
+      "attemptNumber": 92,
+      "timestamp": "2026-12-20T16:57:38.337Z",
+      "label": "release-pr4-25-combined",
+      "outcome": "ok",
+      "errorKind": null,
+      "settledAt": "2026-12-20T16:57:52.331Z"
+    },
+    {
+      "attemptNumber": 93,
+      "timestamp": "2026-12-20T16:57:52.340Z",
+      "label": "release-pr4-25-combined",
+      "outcome": "ok",
+      "errorKind": null,
+      "settledAt": "2026-12-20T16:58:16.984Z"
+    },
+    {
+      "attemptNumber": 94,
+      "timestamp": "2026-12-20T16:58:16.987Z",
+      "label": "release-pr4-25-meanings",
+      "outcome": "ok",
+      "errorKind": null,
+      "settledAt": "2026-12-20T16:58:34.126Z"
+    },
+    {
+      "attemptNumber": 95,
+      "timestamp": "2026-12-20T16:58:34.128Z",
+      "label": "release-pr4-25-meanings",
+      "outcome": "ok",
+      "errorKind": null,
+      "settledAt": "2026-12-20T16:58:50.833Z"
+    },
+    {
+      "attemptNumber": 96,
+      "timestamp": "2026-12-20T16:58:50.835Z",
+      "label": "release-pr4-25-translations",
+      "outcome": "ok",
+      "errorKind": null,
+      "settledAt": "2026-12-20T16:58:56.519Z"
+    },
+    {
+      "attemptNumber": 97,
+      "timestamp": "2026-12-20T16:58:56.520Z",
+      "label": "release-pr4-25-translations",
+      "outcome": "ok",
+      "errorKind": null,
+      "settledAt": "2026-12-20T16:59:02.598Z"
+    },
+    {
+      "attemptNumber": 98,
+      "timestamp": "2026-12-20T16:59:02.614Z",
+      "label": "release-pr4-25-combined",
+      "outcome": "failed",
+      "errorKind": "invalid",
+      "settledAt": "2026-12-20T16:59:26.819Z"
+    },
+    {
+      "attemptNumber": 99,
+      "timestamp": "2026-12-20T16:59:26.821Z",
+      "label": "release-pr4-25-meanings",
+      "outcome": "ok",
+      "errorKind": null,
+      "settledAt": "2026-12-20T16:59:44.444Z"
+    }
+  ]
+}
