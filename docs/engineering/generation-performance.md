@@ -25,3 +25,7 @@ This measures serial request overhead with synthetic responses. Real providers m
 - `cardPreparationMs` covers a batch from input preparation through linguistic work and phonetics to card assembly. `repairMs` overlaps `llmEnrichMs` and `translationMs`. `repairCalls` counts logical repair operations. For actual provider attempts use [execution records](../AGENT_USAGE.md), which include lower-level retries.
 - `validationMs` measures the final evidence check. First-card time marks readiness in memory. `publicationMs` includes snapshot and queue wait through the batch save callback. Its value appears in subsequent reports. It excludes the final job commit. Time from enqueue to worker claim is outside generation. Use the job timestamps and [lease test](../../scripts/test-postgres.ts) for that boundary.
 - Audio stage counters include queue, cache, model load, synthesis and writes. Image queries report rejects, timeouts and retrieval failures. Do not sum overlapping timers or infer a per-stage breakdown for older jobs without these counters.
+
+## 2026 evidence update
+
+This report preserves its original checkpoint. See the [versioned inventory](../benchmark/README.md), [per-call study metadata](../benchmark/2026/captures.json) and [later repair experiment and cumulative budget](../benchmark/2026/README.md#translation-repair). Missing model IDs and effort fields remain unknown.
