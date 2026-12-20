@@ -1,0 +1,5 @@
+# Translation repair experiment · 2026-12-20
+
+Pre-registration before dispatch. Hypothesis: a two-item translation repair takes fewer serial service milliseconds than two singletons with the same original inputs. Require unique candidate identity and a complete schema. Examine explicit mention of the sheath as a lexical detail probe, never a semantic grade. Keep one fast Antigravity profile and stable observed label, the same translations v2 schema and IDs. Order A1, A2, B12 then B12, A1, A2. Two matched rounds, six calls at most. No retries or replacement calls. Stop on busy pilot, session loss, uncertain outcome, validation failure or changed model label. The shared ledger must start at 41 of 52. No holdout, user data, tools or paid credits. This measures the translation subtask in isolation. No claim about whole job latency, model superiority or deployment speed.
+
+Run `node evals/benchmark/repair-cli.ts` for the dry plan. A single authorized execution uses the central ledger and existing pilot transport. The historical study must never be dispatched again.
