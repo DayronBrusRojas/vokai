@@ -4,6 +4,7 @@ import {
   checkMiningContracts,
   replayOccurrenceAblation,
 } from "../evals/runners/occurrence-ablation.ts";
+import { traceReviewCard } from "../evals/runners/review-trace.ts";
 import type { EvalCase } from "../evals/schemas/dataset.ts";
 import type { CapturedAttempt } from "../evals/runners/live-score.ts";
 
@@ -107,4 +108,62 @@ test("offline replay exercises bounded repair without changing the selected occu
     replayOccurrenceAblation([{ ...attempt, traceMatch: false }], [sample]),
     /Unverified/,
   );
+});
+
+test("review trace separates legacy input loss from a wrong highlight or swapped response", () => {
+  const card = {
+    blindId: "test",
+    before: "The wind made her ",
+    target: "wind",
+    after: " the clock.",
+    meaning: "viento",
+    gloss: "moving air",
+    ipa: "/ˈwɪnd/",
+    translation: "El viento le hizo dar cuerda al reloj.",
+    example: "The wind blew.",
+    translated: "Sopló el viento.",
+  };
+  const base = (attempt.rawData as { entries: object[] }).entries[0]!;
+  const noun = {
+    ...base,
+    candidate: 2,
+    partOfSpeech: "noun",
+    gloss: card.gloss,
+    example: card.example,
+    spanishMeaning: card.meaning,
+    spanishOriginal: card.translation,
+    spanishExample: card.translated,
+  };
+  const batch = [
+    { ...sample, id: "first", startOffset: 4, endOffset: 8 },
+    sample,
+  ];
+  const raw = { entries: [noun, base] };
+  const legacy = traceReviewCard(batch, undefined, sample.id, raw, card);
+  assert.equal(legacy.reconstructedCandidate.candidate, 2);
+  assert.equal("targetOffset" in legacy.reconstructedCandidate, false);
+  assert.deepEqual(legacy.source.span, [18, 22]);
+  assert.equal(legacy.capturedEntry.partOfSpeech, "noun");
+  assert.deepEqual(legacy.presentationDifferences, []);
+  const targeted = traceReviewCard(batch, "occurrence", sample.id, raw, {
+    ...card,
+    before: "The ",
+    after: " made her wind the clock.",
+    ipa: "/ˈwaɪnd/",
+  });
+  assert.equal(targeted.reconstructedCandidate.targetOffset, 18);
+  assert.deepEqual(targeted.reconstructedCandidate.targetOccurrence, {
+    number: 2,
+    of: 2,
+  });
+  assert.deepEqual(targeted.presentationDifferences, [
+    "before",
+    "after",
+    "ipa",
+  ]);
+  for (const entries of [[base], [noun, noun]])
+    assert.throws(
+      () => traceReviewCard(batch, "legacy", sample.id, { entries }, card),
+      /Missing or duplicate/,
+    );
 });
