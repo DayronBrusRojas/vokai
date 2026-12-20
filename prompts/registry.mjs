@@ -122,6 +122,17 @@ export const PROMPT_TASKS = Object.freeze({
   }),
 });
 
+// Isolated evaluation services opt in. The production catalog remains v2.
+export const MINING_EVAL_TASKS = Object.freeze({
+  ...PROMPT_TASKS,
+  vocabularyIndexed: Object.freeze({
+    version: "v3",
+    schemaKey: "candidates",
+    templateFiles: Object.freeze(["vocabulary"]),
+    systemLines: Object.freeze([]),
+  }),
+});
+
 const defaultPromptsDir = join(process.cwd(), "prompts");
 const templateCache = new Map();
 

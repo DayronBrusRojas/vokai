@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import {
   assembleAuthoritativePrompt,
   loadPromptTemplates,
+  MINING_EVAL_TASKS,
   PROMPT_TASKS,
 } from "../../prompts/registry.mjs";
 
@@ -50,7 +51,9 @@ async function readJson(req) {
 export function createAgentHandler({
   token,
   promptsDir = defaultPromptsDir,
-  tasks = PROMPT_TASKS,
+  tasks = process.env.VOKAI_EVAL_MINING_V3 === "1"
+    ? MINING_EVAL_TASKS
+    : PROMPT_TASKS,
   templates: providedTemplates,
   runTurn,
   checkSession = (signal) => runTurn(signal, undefined, undefined),

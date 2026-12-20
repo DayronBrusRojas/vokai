@@ -1,5 +1,6 @@
 import {
   assembleAuthoritativePrompt,
+  MINING_EVAL_TASKS,
   resolvePromptSpec,
 } from "../../prompts/registry.mjs";
 import type { Budget } from "./budget-ledger.ts";
@@ -157,10 +158,14 @@ export async function capturePilotLearnCall(input: {
   provider?: string;
   validate?: (data: unknown) => boolean;
 }): Promise<LiveCaptureRecord> {
+  const tasks =
+    input.taskId === "vocabularyIndexed" ? MINING_EVAL_TASKS : undefined;
   const spec = resolvePromptSpec(input.taskId, {
+    tasks,
     expectedVersion: input.expectedVersion,
   });
   const expected = assembleAuthoritativePrompt({
+    tasks,
     taskId: spec.taskId,
     requestedVersion: spec.version,
     requestedTemplateHash: spec.templateHash,

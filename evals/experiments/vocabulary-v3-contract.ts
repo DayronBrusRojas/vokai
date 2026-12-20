@@ -9,7 +9,13 @@ import { candidateSchema } from "../../src/domain/document.ts";
  * Kept strictly under evals/experiments/ until approved for production.
  */
 export const vocabularyV3CandidateSchema = candidateSchema.extend({
-  occurrenceIndex: z.number().int().nonnegative(),
+  occurrenceIndex: z
+    .number()
+    .int()
+    .nonnegative()
+    .describe(
+      "Zero-based index of this exact form among its word-boundary matches in this sentence, from left to right.",
+    ),
   startOffset: z.number().int().nonnegative().optional(),
   endOffset: z.number().int().positive().optional(),
 });
