@@ -110,11 +110,12 @@ export function readResult(stdout, preference = "fast") {
   return {
     data,
     ...(models.length ? { model: models.join(", ").slice(0, 120) } : {}),
-    effort: efforts[preference] ?? "low",
+    transmittedEffort: efforts[preference] ?? "low",
     usage: {
       inputTokens,
       outputTokens: output,
       cachedInputTokens: cached,
+      cacheWriteInputTokens: count(usage.cache_creation_input_tokens),
       totalTokens:
         inputTokens !== undefined && output !== undefined
           ? inputTokens + output
@@ -149,7 +150,10 @@ export async function runClaude(signal, prompt, preference = "fast", options) {
     const [code] = await once(child, "close");
     if (failure) throw new Error(failure);
     if (code !== 0 && !stdout.trim()) throw new Error(classifyFailure(stderr));
-    return readResult(stdout, preference);
+    return {
+      ...readResult(stdout, preference),
+      transmittedModel: options?.model,
+    };
   } catch (error) {
     throw new Error(
       ["session", "quota", "timeout", "invalid"].includes(error.message)

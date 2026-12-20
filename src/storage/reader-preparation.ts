@@ -9,6 +9,7 @@ type SavedTerm = {
   lookup_id: string;
   form: string;
   quote: string;
+  target_offset: number;
   meaning: string;
   resolution: ReaderResolution;
 };
@@ -49,7 +50,8 @@ export async function claimSavedTerms() {
        FROM picked p WHERE s.owner_id=p.owner_id AND s.reading_id=p.reading_id AND s.sense_key=p.sense_key
        RETURNING s.*
      )
-     SELECT s.owner_id,s.reading_id,s.lookup_id,s.meaning,l.form,l.quote,l.resolution
+     SELECT s.owner_id,s.reading_id,s.lookup_id,s.meaning,l.form,l.quote,l.resolution,
+            l.start_offset-l.quote_offset AS target_offset
      FROM leased s JOIN vokai_reader_lookup l ON l.owner_id=s.owner_id AND l.id=s.lookup_id
      ORDER BY s.created_at,s.lookup_id`,
     [token],
@@ -104,6 +106,8 @@ export async function claimReaderAudio() {
     id: string;
     form: string;
     quote: string;
+    start_offset: number;
+    quote_offset: number;
     resolution: ReaderResolution;
     audio_priority: boolean;
     audio_voice: VoiceId;

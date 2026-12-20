@@ -81,7 +81,8 @@ export function LearningHome({
               />
               <p className="muted">
                 {Math.round(reading.position.fraction * 100)} % leído ·{" "}
-                {reading.saved} selecciones
+                {reading.saved}{" "}
+                {reading.saved === 1 ? "selección" : "selecciones"}
               </p>
               <button className="secondary" onClick={() => onRead(reading.id)}>
                 Abrir lectura
@@ -102,8 +103,11 @@ export function LearningHome({
           )}
           {activity && (
             <p>
-              {activity.todayActivity?.reviews ?? 0} repasos hechos hoy ·{" "}
-              {activity.currentStreak}{" "}
+              {activity.todayActivity?.reviews ?? 0}{" "}
+              {activity.todayActivity?.reviews === 1
+                ? "repaso hecho"
+                : "repasos hechos"}{" "}
+              hoy · {activity.currentStreak}{" "}
               {activity.currentStreak === 1 ? "día" : "días"} de racha
             </p>
           )}
@@ -129,7 +133,9 @@ export function LearningHome({
             {decks.slice(0, 3).map((deck) => (
               <li key={deck.id}>
                 <button onClick={() => onDeck(deck.id)}>{deck.title}</button>
-                <span>{deck.total} tarjetas</span>
+                <span>
+                  {deck.total} {deck.total === 1 ? "tarjeta" : "tarjetas"}
+                </span>
               </li>
             ))}
           </ul>

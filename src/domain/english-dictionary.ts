@@ -203,6 +203,8 @@ export async function resolveWordInContext(
     partOfSpeech: resolution.partOfSpeech,
     gloss: resolution.gloss,
     evidenceText: input.sentence,
+    targetOffset: input.targetStart,
+    targetEnd: input.targetEnd,
     accent: "en-US",
   });
   const ipa =

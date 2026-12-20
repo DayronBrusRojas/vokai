@@ -8,6 +8,10 @@ Start with the [offline walkthrough, native database check and evidence matrix](
 
 ## Live results and release · 2026-12-20
 
+- [Functional validation](functional-validation.md) covers the deployed reading, deck, review, pause and resume paths, 17 app attempts and the conservative global ledger.
+- [Effort comparison](effort-comparison.md) includes all three modes, 12 real requests and 48 entries, including the eight earlier requests below.
+- [H03 occurrence ablation](occurrence-ablation.md) compares two new live batches on the same reported model, replays duplicate repair and tests the draft mining contract offline.
+
 - [Live provider comparison and reasoning-effort ablation](provider-comparison.md): 8 real requests on Antigravity and Codex, offline validator ablation, the heteronym contract limitation and the blind review sheet.
 - [Release and deployment](release-deployment.md): backup and isolated restore, migrations rehearsed on real data, ARM64 container checks and post-deploy verification.
 
@@ -15,7 +19,7 @@ Start with the [offline walkthrough, native database check and evidence matrix](
 
 - [Agent connections, routing and job snapshots](agent-connections.md): connection identity, single primary, per-task routes, pinned jobs, execution telemetry and the Agent Manager browser check.
 - [Claude Code adapter](claude-code-adapter.md): operator sign-in, subscription-only sessions, text-only turns and the pending real verification.
-- [Live evaluation guard and provider comparison](live-evaluation.md): exact trace checks, the shared request ledger, the three-provider plan and the experiment register. Live comparison not executed.
+- [Live evaluation guard and provider comparison](live-evaluation.md): exact trace checks, the shared request ledger, the three-provider plan and the experiment register. See the later results above for executed arms.
 
 ## Shared preferences · 2026-12-19
 
@@ -42,15 +46,26 @@ The [founder review and implementation matrix in Spanish](reader-audit/plan.md) 
 | [Native worker coordination](../../scripts/test-postgres.ts) | Competing claims with a locked row, lease expiry, stale-worker rejection, checkpoint recovery and delayed append publication | Isolated PostgreSQL 17.9 |
 | [Offline passage-to-review replay](release-replay.md) | Reference provider, grounded card, dictionary lookup and persisted review event | Scripted CLI with PGlite |
 | [Typed Error Propagation and Retry Policies (H06)](error-propagation-and-retries.md) | 11-category taxonomy, cause-preserving errors, HTML 502 vs invalid JSON, timeout vs cancel, provider vs Vokai session boundary, `db/025_error_kind.sql`, and API status mapping | Implemented & regression-tested (PGlite) |
-| [Experimental Pilot & Next Steps](experimental-pilot.md) | Budget-capped live capture runner (`12/52` cap, real `combinedOutputSchema`, persistent ledger), `vocabulary@v2` vs `v3` draft design, repair strategy analysis (A/B/C), and current live-pilot blocker | Superseded by [live evaluation guard](live-evaluation.md); live run blocked (`0/12` consumed) |
+| [Experimental Pilot & Next Steps](experimental-pilot.md) | Budget-capped live capture runner (`12/52` cap, real `combinedOutputSchema`, persistent ledger), `vocabulary@v2` vs `v3` draft design, repair strategy analysis (A/B/C), and current live-pilot blocker | Historical design, superseded by [live runs](live-evaluation.md#experiment-register) |
 
-## Open Items Tracked Outside These Reports
+## Release candidate · 2026-12-20
 
-The following baseline finding reproduced in [`tests/repro/baseline-h01-h06.test.ts`](../../tests/repro/baseline-h01-h06.test.ts) remains intentionally unfixed pending live pilot evidence:
+| Question | Inspect | Reproduce |
+| --- | --- | --- |
+| How does a word become a card? | [Architecture](../ARCHITECTURE.md) · [generator](../../src/workflow/generate.ts) · [reader paths](product-paths.md) | `npm run demo` |
+| Which agent wins a race? | [Provider contracts](provider-contracts.md) · [routing](../../src/modules/agent-connections/services/routing.service.ts) | `node --test tests/agent-connections.test.ts` |
+| Can valid output still be wrong? | [H03 ablation](occurrence-ablation.md) · [human rubric import](human-review.md) | `node --test tests/occurrence-ablation.test.ts tests/human-review.test.ts` |
+| Do indices recover missing spans? | [Mining comparison](mining-comparison.md) · [scorer](../../evals/runners/mining-comparison.ts) | `node evals/runners/mining-comparison-cli.ts` |
+| Why did the first card take a minute? | [Latency and grouped repairs](generation-performance.md) | `node scripts/benchmark-generation.ts` |
+| What survives an interrupted worker? | [Media recovery](partial-media-recovery.md) · [native upgrade and claims](../../scripts/test-postgres.ts) | `npm run test:postgres` |
 
-- **H03:** Semantically wrong translations passing structural checks (addressed first via Vokai Evals before adding any secondary LLM verifier).
+## Remaining semantic work
 
-The live provider comparison and the ablation study remain pending (`0/12` study and `0/52` global requests consumed).
+The [original H03 reproduction](../../tests/repro/baseline-h01-h06.test.ts) showed why a valid translation shape can still express the wrong sense.
+
+The [selector change](occurrence-ablation.md) closes one source of ambiguity. A [partial blind review](review-findings.md) traced four wrong-occurrence proposals to ambiguous legacy inputs. General contextual accuracy remains unknown. The full v3 instructions still need live evaluation.
+
+The [updated register](mining-comparison.md#cumulative-request-register) accounts for 41/52 slots including application reservations.
 
 ## Related Existing Docs
 

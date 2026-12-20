@@ -272,7 +272,12 @@ export function MazoDetail({
         <p className="mazo-description">{deck.description}</p>
       )}
       {imagePending > 0 && (
-        <p className="muted">{imagePending} ilustraciones pendientes</p>
+        <p className="muted">
+          {imagePending}{" "}
+          {imagePending === 1
+            ? "ilustración pendiente"
+            : "ilustraciones pendientes"}
+        </p>
       )}
       <dl className="mazo-detail-counts">
         <div>

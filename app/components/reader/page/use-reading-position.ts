@@ -68,6 +68,10 @@ export function useReadingPosition({
           : 0;
       lastSave = now;
       version = Math.max(now, version + 1);
+      const sentVersion = version;
+      const allowRetry = () => {
+        if (version === sentVersion) previous = "";
+      };
       void fetch(endpoint, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -80,9 +84,9 @@ export function useReadingPosition({
           activeMs,
         }),
         keepalive: true,
-      }).catch(() => {
-        previous = "";
-      });
+      }).then((response) => {
+        if (!response.ok) allowRetry();
+      }, allowRetry);
     }
 
     const start = root.querySelector<HTMLElement>(

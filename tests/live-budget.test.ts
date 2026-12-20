@@ -12,6 +12,8 @@ import {
 import {
   BudgetExhaustedError,
   capturePilotLearnCall,
+  checkPilotAvailability,
+  checkPilotSession,
   createRequestBudget,
   LedgerLockedError,
   UnreconciledAttemptError,
@@ -42,12 +44,55 @@ async function stub(
     let raw = "";
     for await (const chunk of req) raw += chunk;
     res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(JSON.stringify(answer(JSON.parse(raw))));
+    res.end(JSON.stringify(answer(raw ? JSON.parse(raw) : {})));
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 }
+
+test("availability and session require affirmative protocol fields", async (t) => {
+  let body: unknown = { connected: false };
+  const config = { pilotUrl: await stub(t, () => body), pilotToken: token };
+  assert.equal((await checkPilotSession(config)).connected, false);
+  assert.equal((await checkPilotAvailability(config)).reachable, false);
+  body = { busy: false, connected: true };
+  assert.equal((await checkPilotSession(config)).connected, true);
+  assert.equal((await checkPilotAvailability(config)).busy, false);
+});
+
+test("a released ledger cannot overwrite its successor or reclassify a claim", async (t) => {
+  const ledgerPath = await tempLedger(t);
+  const old = createRequestBudget(4, { ledgerPath });
+  const pending = old.claim("before");
+  assert.throws(() => old.reconcile(1, "too soon"), /in-flight/);
+  old.release();
+  const next = createRequestBudget(4, { ledgerPath });
+  assert.throws(() => old.settle(pending, { ok: true }), /released/);
+  assert.throws(() => old.claim("stale"), /released/);
+  assert.throws(() => old.reconcile(1, "stale"), /released/);
+  assert.throws(() => next.settle(pending, { ok: true }), /previous/);
+  next.reconcile(1, "counted");
+  const ticket = next.claim("second");
+  next.settle(ticket, { ok: false });
+  assert.throws(() => next.settle(ticket, { ok: true }), /completed/);
+  next.release();
+  const stored = JSON.parse(await readFile(ledgerPath, "utf8"));
+  assert.deepEqual(
+    stored.claims.map((x: { outcome: string }) => x.outcome),
+    ["reconciled", "failed"],
+  );
+  for (const broken of [
+    { ...stored, version: 3 },
+    {
+      ...stored,
+      claims: [stored.claims[0], { ...stored.claims[1], outcome: "guess" }],
+    },
+  ]) {
+    await writeFile(ledgerPath, JSON.stringify(broken));
+    assert.throws(() => createRequestBudget(4, { ledgerPath }), /Invalid/);
+  }
+});
 
 function trace() {
   const spec = resolvePromptSpec("combined");

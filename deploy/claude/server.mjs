@@ -19,6 +19,11 @@ export function createClaudeHandler({
   ...options
 }) {
   return createAgentHandler({
+    readModels: async () =>
+      (process.env.VOKAI_CLAUDE_MODELS ?? "")
+        .split(",")
+        .map((id) => id.trim())
+        .filter(Boolean),
     ...options,
     harness: { name: "claude-code", version },
     runTurn,

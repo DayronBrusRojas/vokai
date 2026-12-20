@@ -2,10 +2,16 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import { codexModelArgs } from "../deploy/codex/codex.mjs";
+import {
+  reportedThought,
+  verifyAcpSelection,
+} from "../deploy/antigravity/acp.mjs";
 import { lanternInput } from "../scripts/demo/lantern.ts";
 import { AgentFailure } from "../src/domain/agent-runtime.ts";
 import {
   chooseRoute,
+  PROVIDER_EFFORTS,
   taskForOperation,
   type ConnectionState,
 } from "../src/modules/agent-connections/policy.ts";
@@ -23,6 +29,29 @@ import { pilotProfiles } from "../src/agents/pilot-service.ts";
 import { enqueue } from "../src/storage/decks.ts";
 import { setEnv, TOKEN } from "./support/agent-services.ts";
 
+test("Antigravity distinguishes requested effort from model and confirmed ACP level", () => {
+  assert.equal(PROVIDER_EFFORTS.antigravity.fast, "low");
+  const model = { id: "model", currentValue: "Gemini Helium" };
+  const thought = { id: "thought_level", currentValue: "high" };
+  assert.equal(reportedThought([model, thought], thought), "high");
+  assert.equal(reportedThought([model], thought), undefined);
+  assert.equal(reportedThought([model], undefined), undefined);
+});
+
+test("explicit models reach Codex and require matching ACP selection before prompting", () => {
+  assert.deepEqual(codexModelArgs("gpt-test"), ["--model", "gpt-test"]);
+  assert.deepEqual(codexModelArgs(undefined), []);
+  assert.throws(() => codexModelArgs("--help"), /invalid/);
+  assert.throws(
+    () => verifyAcpSelection("a", "b", "low", "low"),
+    /unavailable/,
+  );
+  assert.throws(
+    () => verifyAcpSelection("a", "a", undefined, "low"),
+    /unavailable/,
+  );
+  verifyAcpSelection("a", "a", "low", "low");
+});
 async function migrated(t: test.TestContext, until?: string) {
   const db = new PGlite();
   const files = (await readdir("db")).filter((f) => f.endsWith(".sql")).sort();
@@ -201,6 +230,38 @@ test("routing follows task routes, primary and order, and pins jobs without swit
   const rerouted = await resolveRoute(owner, { jobId, operation });
   assert.deepEqual([rerouted.ref, rerouted.reason], ["claude", "primary"]);
   assert.ok(agy.id);
+});
+
+test("concurrent first resolutions return the job's winning persisted pin", async (t) => {
+  await migrated(t);
+  services(t);
+  const owner = crypto.randomUUID();
+  const antigravity = (await connect(owner, "antigravity", "antigravity"))!;
+  const codex = (await connect(owner, "codex", "codex"))!;
+  await saveTaskRoute(owner, "reader", codex.id, "advanced");
+  const jobId = (await enqueue(owner, lanternInput()))!;
+
+  const routes = await Promise.all([
+    resolveRoute(owner, { jobId, operation: "automatic_deck" }),
+    resolveRoute(owner, {
+      readingId: crypto.randomUUID(),
+      operation: "reader_lookup",
+      jobId,
+    }),
+  ]);
+  const pinned = await resolveRoute(owner, {
+    jobId,
+    operation: "automatic_deck",
+  });
+  assert.ok(
+    routes.every(
+      (route) =>
+        route.connectionId === pinned.connectionId &&
+        route.mode === pinned.mode &&
+        route.model === pinned.model,
+    ),
+  );
+  assert.ok([antigravity.id, codex.id].includes(pinned.connectionId));
 });
 
 test("policy maps operations to tasks and never picks an unready connection", () => {

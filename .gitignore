@@ -47,6 +47,7 @@ temp/
 /evals/results/local/
 
 # Private workspace state
+/.private/
 .vscode/
 .idea/
 *.suo

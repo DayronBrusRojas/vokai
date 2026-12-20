@@ -168,7 +168,8 @@ export function VocabularyPanel({
         </button>
       </div>
       <p className="reader-term-meta">
-        {saved.length} guardadas · {known.length} conocidas
+        {saved.length} {saved.length === 1 ? "guardada" : "guardadas"} ·{" "}
+        {known.length} {known.length === 1 ? "conocida" : "conocidas"}
       </p>
       <Destination
         reading={reading}

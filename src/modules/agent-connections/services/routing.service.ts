@@ -62,7 +62,29 @@ export async function resolveRoute(
       "session",
       new Error(`No usable agent connection (${decision.reason})`),
     );
-  if (jobId && !pin) await pinJob(owner, jobId, decision.route);
+  if (jobId && !pin) {
+    if (await pinJob(owner, jobId, decision.route)) return decision.route;
+    // Another worker may have won the first-pin race. Always return the
+    // persisted snapshot so this attempt cannot run on a route that the job
+    // will not retain on its next claim.
+    const persisted = await jobPin(owner, jobId);
+    if (persisted) {
+      const pinned = chooseRoute(
+        rows.map(connectionState),
+        [],
+        "generation",
+        persisted,
+      );
+      if (!pinned.ok)
+        throw new AgentFailure(
+          "session",
+          new Error(
+            `Pinned agent connection is unavailable (${pinned.reason})`,
+          ),
+        );
+      return pinned.route;
+    }
+  }
   return decision.route;
 }
 

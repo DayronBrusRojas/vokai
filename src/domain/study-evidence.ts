@@ -77,6 +77,22 @@ export function findTargetOffsets(
   return matches;
 }
 
+/** Only disambiguate repeated forms. Keep the quoted sentence unchanged. */
+export function occurrenceHint(
+  sentence: string,
+  form: string,
+  offset: number | undefined,
+) {
+  if (offset === undefined) return {};
+  const matches = findTargetOffsets(sentence, form);
+  const index = matches.findIndex((match) => match.start === offset);
+  if (index < 0 || matches.length < 2) return {};
+  return {
+    targetOffset: offset,
+    targetOccurrence: { number: index + 1, of: matches.length },
+  };
+}
+
 export function targetOffset(
   text: string,
   form: string,

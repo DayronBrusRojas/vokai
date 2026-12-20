@@ -1,4 +1,4 @@
-name: Production prompt packaging
+name: Vokai release checks
 
 on: pull_request
 
@@ -22,4 +22,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+      - run: npm run eval:validate
+      - run: npm run eval:offline
+      - run: npm run demo
       - run: npm run build

@@ -1,3 +1,4 @@
+import { readCatalog } from "../shared/catalog.mjs";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
@@ -141,6 +142,14 @@ export function createPilotHandler({
   ...options
 }) {
   return createAgentHandler({
+    readModels: async () => {
+      const catalog = await readCatalog("antigravity", spawnAgent([]));
+      return (
+        catalog.options
+          .find((o) => o.category === "model")
+          ?.options.map((m) => m.id) ?? []
+      );
+    },
     ...options,
     runTurn: runAcp,
     readQuota: readQuota ?? quotaReader(spawnAgent),

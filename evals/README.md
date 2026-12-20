@@ -48,6 +48,17 @@ Each provider service is addressed with `VOKAI_EVAL_ANTIGRAVITY_URL`, `VOKAI_EVA
 - **Exact trace.** Capture recomputes the assembled instruction hash for the schema it sent. A service reporting another hash, even well formed, is recorded as `prompt_trace_mismatch` with its data discarded. Transport, trace and schema validity are separate fields.
 - **Recoverable log.** `evals/results/local/<experiment>/attempts.jsonl` gains one line per attempt with provider, harness version, requested and reported model and effort, latency through body completion, error kind and provider-reported tokens or `null`.
 
+## Repeated targets
+
+Manifests without `candidateShape` reproduce the legacy input. The H03 comparison uses `legacy` and `occurrence`. The latter sends the target span's start and ordinal for repeated forms, matching deck generation. No expected meaning or pronunciation is sent. See the [live control and offline repair replay](../docs/engineering/occurrence-ablation.md) and [current ledger](../docs/engineering/functional-validation.md#ledger-reconciliation). The two H03 studies each have a one-request ceiling, already consumed.
+
+```sh
+node --test tests/occurrence-ablation.test.ts
+# With the respective private captures, offline only
+node evals/runners/occurrence-ablation-cli.ts evals/experiments/h03-legacy-v1.json
+node evals/runners/occurrence-ablation-cli.ts evals/experiments/h03-occurrence-v1.json
+```
+
 ## Important Distinctions
 
 - **Synthetic fixtures vs live runs:** synthetic offline outputs verify evaluator logic and rejection tracking. They do **not** measure real Antigravity or LLM quality.

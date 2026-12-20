@@ -1,5 +1,6 @@
 import {
   assembleAuthoritativePrompt,
+  MINING_EVAL_TASKS,
   resolvePromptSpec,
 } from "../../prompts/registry.mjs";
 import type { Budget } from "./budget-ledger.ts";
@@ -80,6 +81,8 @@ export async function checkPilotAvailability(config: PilotTransportConfig) {
       return { reachable: false, busy: null, status: response.status };
     }
     const json = (await response.json()) as { busy?: unknown };
+    if (typeof json?.busy !== "boolean")
+      return { reachable: false, busy: null, status: response.status };
     return {
       reachable: true,
       busy: Boolean(json.busy),
@@ -104,8 +107,11 @@ export async function checkPilotSession(config: PilotTransportConfig) {
       cache: "no-store",
       redirect: "error",
     });
-    await response.text();
-    return { connected: response.ok, status: response.status };
+    const body = await response.json().catch(() => null);
+    return {
+      connected: response.ok && body?.connected === true,
+      status: response.status,
+    };
   } catch {
     return { connected: false, status: null };
   }
@@ -152,10 +158,14 @@ export async function capturePilotLearnCall(input: {
   provider?: string;
   validate?: (data: unknown) => boolean;
 }): Promise<LiveCaptureRecord> {
+  const tasks =
+    input.taskId === "vocabularyIndexed" ? MINING_EVAL_TASKS : undefined;
   const spec = resolvePromptSpec(input.taskId, {
+    tasks,
     expectedVersion: input.expectedVersion,
   });
   const expected = assembleAuthoritativePrompt({
+    tasks,
     taskId: spec.taskId,
     requestedVersion: spec.version,
     requestedTemplateHash: spec.templateHash,

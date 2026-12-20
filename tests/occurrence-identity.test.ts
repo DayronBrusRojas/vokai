@@ -14,6 +14,7 @@ import {
   resolveCandidateOccurrence,
 } from "../src/domain/study-evidence.ts";
 import { generateDeck, mineVocabulary } from "../src/workflow/generate.ts";
+import { resolveReadingTerm } from "../src/workflow/reading-lookup.ts";
 
 function fakeProvider(
   respond: (input: {
@@ -196,12 +197,22 @@ test("H02: heteronym pairs preserve independent occurrence identities, citations
       }
       const requested = (
         data as {
-          candidates: Array<{ candidate: number; sentence: string }>;
+          candidates: Array<{
+            candidate: number;
+            sentence: string;
+            targetOffset: number;
+            targetOccurrence: { number: number; of: number };
+          }>;
         }
       ).candidates;
       return {
-        entries: requested.map((c, idx) => {
-          const sense = idx === 0 ? item.senses[1] : item.senses[0];
+        entries: requested.map((c) => {
+          const sense = item.senses[c.targetOccurrence.number - 1];
+          assert.equal(c.targetOccurrence.of, 2);
+          assert.equal(
+            c.targetOffset,
+            sense === item.senses[0] ? item.first.start : item.second.start,
+          );
           return baseMeaning({
             candidate: c.candidate,
             partOfSpeech: sense.pos,
@@ -248,6 +259,44 @@ test("H02: heteronym pairs preserve independent occurrence identities, citations
       );
     }
   }
+});
+
+test("reader scopes pronunciation and repeated phrases to the selection in the quote", async () => {
+  const provider = fakeProvider(() => ({
+    lookup: {
+      lemma: "wind",
+      partOfSpeech: "other",
+      meaning: "viento",
+      gloss: "a phenomenon",
+      translation: "Una ráfaga.",
+      otherMeanings: [],
+      expression: "the wind",
+    },
+  }));
+  const quote = "I felt the wind and the wind made her wind the clock.";
+  const offset = 37;
+  const resolveAt = (start: number) =>
+    resolveReadingTerm(
+      provider,
+      {
+        id: "test",
+        chapter: 0,
+        paragraph: 0,
+        start: start + offset,
+        end: start + offset + 4,
+        form: "wind",
+        offset,
+        quote,
+        status: "consulted",
+      },
+      new AbortController().signal,
+    );
+  const noun = await resolveAt(quote.indexOf("wind made"));
+  assert.equal(noun.lookup.expression, "the wind");
+  assert.equal(noun.ipa, "/ˈwɪnd/");
+  const verb = await resolveAt(quote.lastIndexOf("wind"));
+  assert.equal(verb.lookup.expression, undefined);
+  assert.equal(verb.ipa, "/ˈwaɪnd/");
 });
 
 test("H02: ambiguous ties without evidence are flagged ambiguous instead of using CMUdict order", () => {

@@ -25,44 +25,18 @@ export const PROVIDER_LABELS: Record<AgentProvider, string> = {
   claude: "Claude Code",
 };
 
-/**
- * Models a person can request per provider. Empty means the harness decides:
- * Antigravity picks by mode and reports a label, and `codex exec --json`
- * reports no model, so Vokai offers only the account default for both.
- * Claude Code accepts the aliases listed by its own `--help` (2.1.318).
- */
-export const PROVIDER_MODELS: Record<
-  AgentProvider,
-  readonly { id: string; label: string }[]
-> = {
-  antigravity: [],
-  codex: [],
-  claude: [
-    { id: "sonnet", label: "Sonnet" },
-    { id: "opus", label: "Opus" },
-    { id: "fable", label: "Fable" },
-  ],
-};
-
-/** Effort each harness receives for a Vokai mode. */
+/** Requested effort. A harness may not offer or confirm this level. */
 export const PROVIDER_EFFORTS: Record<
   AgentProvider,
   Record<ReasoningMode, string>
 > = {
-  antigravity: { fast: "Flash", balanced: "medio", advanced: "alto" },
+  antigravity: { fast: "low", balanced: "medium", advanced: "high" },
   codex: { fast: "low", balanced: "medium", advanced: "high" },
   claude: { fast: "low", balanced: "medium", advanced: "high" },
 };
 
 export function isAgentProvider(value: unknown): value is AgentProvider {
   return AGENT_PROVIDERS.includes(value as AgentProvider);
-}
-
-export function modelAllowed(provider: AgentProvider, model: string | null) {
-  return (
-    model === null ||
-    PROVIDER_MODELS[provider].some((item) => item.id === model)
-  );
 }
 
 /** Task family that decides which per-task route applies to an operation. */

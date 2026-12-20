@@ -1,4 +1,6 @@
 .next/
+.private/
+evals/results/local/
 data/local/
 generated-media/
 next-env.d.ts

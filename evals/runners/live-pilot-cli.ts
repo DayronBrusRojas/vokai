@@ -18,7 +18,7 @@ import {
   checkoutState,
   compareManifestSchema,
   planComparison,
-  productionCandidate,
+  comparisonCandidates,
   providerUrl,
 } from "./live-compare.ts";
 import {
@@ -139,6 +139,7 @@ const meta = {
   templateHash: spec.templateHash,
   assembledHash: assembled.trace.assembledHash,
   subsetHash,
+  candidateShape: manifest.candidateShape ?? "legacy",
   caseIds: manifest.caseIds,
   ceiling,
   globalCeiling: GLOBAL_REQUEST_CEILING,
@@ -196,7 +197,7 @@ try {
       expectedVersion: spec.version,
       data: {
         level: manifest.level,
-        candidates: batch.map(productionCandidate),
+        candidates: comparisonCandidates(batch, manifest.candidateShape),
       },
       outputSchema: combinedOutputSchema,
       validate: (data) => combinedSchema.safeParse(data).success,

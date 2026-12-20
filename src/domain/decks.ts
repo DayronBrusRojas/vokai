@@ -257,7 +257,13 @@ export interface DeckMetrics {
   sourceAnalysisMs?: number;
   miningMs?: number;
   llmEnrichMs?: number;
+  segmentationMs?: number;
+  validationMs?: number;
+  repairMs?: number;
+  repairCalls?: number;
   translationMs?: number;
+  cardPreparationMs?: number;
+  publicationMs?: number;
   phoneticsMs?: number;
   imageMs?: number;
   audioMs?: number;

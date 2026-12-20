@@ -22,17 +22,58 @@ export function agentProcess(args, acp = true) {
 
 let transport;
 
+/** Only persist a level reported by ACP, even if different from the request. */
+export function reportedThought(options, thought) {
+  if (!thought?.id) return undefined;
+  const current = options.find((item) => item.id === thought.id)?.currentValue;
+  return typeof current === "string" && current.length > 0
+    ? current
+    : undefined;
+}
+
+/** Keeps only ACP v1 session usage fields with valid wire types. */
+export function readAcpUsage(update) {
+  if (
+    update?.sessionUpdate !== "usage_update" ||
+    !Number.isInteger(update.used) ||
+    update.used < 0 ||
+    !Number.isInteger(update.size) ||
+    update.size < 0
+  )
+    return undefined;
+  const cost = update.cost;
+  return {
+    contextTokens: update.used,
+    contextWindowTokens: update.size,
+    ...(cost &&
+    typeof cost.amount === "number" &&
+    Number.isFinite(cost.amount) &&
+    typeof cost.currency === "string"
+      ? { cost: { amount: cost.amount, currency: cost.currency.slice(0, 12) } }
+      : {}),
+  };
+}
+
 export function closeAcp() {
   transport?.stop();
   transport = undefined;
 }
 
-export async function runAcp(signal, prompt, preference = "fast") {
+export function verifyAcpSelection(requested, selected, effort, wanted) {
+  if (requested && (selected !== requested || effort !== wanted))
+    throw Error("unavailable");
+}
+export async function runAcp(
+  signal,
+  prompt,
+  preference = "fast",
+  { model } = {},
+) {
   if (!transport?.available()) {
     closeAcp();
     transport = openAcp();
   }
-  return transport.run(signal, prompt, preference);
+  return transport.run(signal, prompt, preference, model);
 }
 
 function openAcp() {
@@ -43,6 +84,7 @@ function openAcp() {
   let nextId = 0;
   let sessionId;
   let output = "";
+  let acpUsage;
   let failure;
   let initialized;
   let runs = 0;
@@ -89,6 +131,7 @@ function openAcp() {
       message.params?.sessionId === sessionId
     ) {
       const update = message.params.update;
+      acpUsage = readAcpUsage(update) ?? acpUsage;
       if (update?.sessionUpdate === "tool_call")
         return terminate("unavailable");
       if (
@@ -114,11 +157,12 @@ function openAcp() {
         : "unavailable";
     call.reject(new Error(kind));
   });
-  async function run(signal, prompt, preference) {
+  async function run(signal, prompt, preference, model) {
     signal.throwIfAborted();
     clearTimeout(idle);
     runs++;
     output = "";
+    acpUsage = undefined;
     signal.addEventListener("abort", abort, { once: true });
     try {
       initialized ??= request("initialize", {
@@ -150,7 +194,11 @@ function openAcp() {
       const models =
         modelOption?.options?.flatMap((option) => option.options ?? [option]) ??
         [];
-      if (preference === "fast") {
+      if (model) {
+        if (!models.some((item) => item.value === model))
+          throw Error("unavailable");
+        await configure(modelOption, model);
+      } else if (preference === "fast") {
         const flash = models.find((option) =>
           /gemini.*flash/i.test(option.name ?? option.value),
         );
@@ -177,7 +225,8 @@ function openAcp() {
         .find((item) => item.value === wanted);
       if (level) await configure(thought, level.value);
       const chosenModel = options.find((item) => item.category === "model");
-      const chosenThought = options.find((item) => item.id === thought?.id);
+      const effort = reportedThought(options, thought);
+      verifyAcpSelection(model, chosenModel?.currentValue, effort, wanted);
       const chosenName = chosenModel?.options
         ?.flatMap((item) => item.options ?? [item])
         .find((item) => item.value === chosenModel.currentValue)?.name;
@@ -192,11 +241,12 @@ function openAcp() {
         );
         return {
           data,
-          model:
-            chosenName &&
-            [chosenName, chosenThought?.currentValue]
-              .filter(Boolean)
-              .join(" · "),
+          effort,
+          transmittedModel: model,
+          transmittedEffort: level?.value,
+          modelId: chosenModel?.currentValue,
+          model: chosenName && [chosenName, effort].filter(Boolean).join(" · "),
+          ...(acpUsage ? { acpUsage } : {}),
         };
       } catch {
         throw new Error("invalid");

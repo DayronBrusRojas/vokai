@@ -197,7 +197,7 @@ export async function jobPin(
 
 /** Writes the snapshot only once; a later claim cannot overwrite it. */
 export async function pinJob(owner: string, jobId: string, route: Route) {
-  await database().query(
+  const result = await database().query(
     `UPDATE vokai_deck SET agent_connection_id=$3, agent_reasoning_mode=$4, agent_model=$5, agent_route_reason=$6
       WHERE owner_id=$1 AND id=$2 AND agent_connection_id IS NULL`,
     [
@@ -209,6 +209,7 @@ export async function pinJob(owner: string, jobId: string, route: Route) {
       route.reason,
     ],
   );
+  return result.rowCount === 1;
 }
 
 /** Explicit owner action on a paused job whose pinned connection is gone. */

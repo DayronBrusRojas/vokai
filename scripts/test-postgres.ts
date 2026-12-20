@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp, readFile, readdir, writeFile, rm } from "node:fs/promises";
+import { once } from "node:events";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { Pool } from "pg";
@@ -22,10 +24,22 @@ import {
 import { generateDeck } from "../src/workflow/generate.ts";
 import { lanternInput, lanternReplay } from "./demo/lantern.ts";
 
+// Let the OS skip occupied ports and Windows excluded TCP ranges.
+async function loopbackPort() {
+  const probe = createServer().listen(0, "127.0.0.1");
+  await once(probe, "listening");
+  const address = probe.address();
+  await new Promise<void>((resolve, reject) =>
+    probe.close((error) => (error ? reject(error) : resolve())),
+  );
+  assert.ok(address && typeof address !== "string");
+  return address.port;
+}
+
+const port = await loopbackPort();
 const root = await mkdtemp(join(tmpdir(), "vokai-pg-"));
 const cluster = join(root, "cluster"),
   password = randomBytes(32).toString("hex");
-const port = 49152 + Math.floor(Math.random() * 16000);
 const pg = (name: string, ...args: string[]) =>
   execFileSync(
     process.env.PG_BIN ? join(process.env.PG_BIN, name) : name,
@@ -80,6 +94,33 @@ try {
   Object.assign(globalThis, { vokaiPool: pool });
   const files = (await readdir("db")).filter((f) => f.endsWith(".sql")).sort();
   assert.equal(files.length, 28);
+  // Exercise both a clean installation and a populated upgrade on native PostgreSQL.
+  const legacyOwner = randomUUID();
+  const upgrade = await pool.connect();
+  try {
+    await upgrade.query("CREATE SCHEMA upgrade_fixture");
+    await upgrade.query("SET search_path TO upgrade_fixture,public");
+    for (const file of files) {
+      if (file.startsWith("027_")) {
+        await upgrade.query(
+          `INSERT INTO vokai_agent_pilot (provider,owner_id,name,attached,verified,primary_agent,reasoning_mode)
+          VALUES ('codex',$1,'Upgrade fixture',true,true,true,'balanced')`,
+          [legacyOwner],
+        );
+      }
+      await upgrade.query(await readFile(join("db", file), "utf8"));
+    }
+    const upgraded = await upgrade.query(
+      "SELECT profile_ref,verified,reasoning_mode FROM vokai_agent_pilot WHERE owner_id=$1",
+      [legacyOwner],
+    );
+    assert.deepEqual(upgraded.rows, [
+      { profile_ref: "codex", verified: true, reasoning_mode: "balanced" },
+    ]);
+  } finally {
+    await upgrade.query("RESET search_path");
+    upgrade.release();
+  }
   for (const file of files)
     await pool.query(await readFile(join("db", file), "utf8"));
   const owner = randomUUID(),

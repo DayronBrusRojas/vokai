@@ -235,6 +235,8 @@ export async function POST(request: Request, { params }: Context) {
             partOfSpeech: alignment.partOfSpeech,
             gloss: alignment.gloss,
             evidenceText: term.quote,
+            targetOffset: term.start - term.offset,
+            targetEnd: term.end - term.offset,
             accent: "en-US",
           });
           const ready = await finishReadingLookup(
@@ -320,6 +322,8 @@ export async function POST(request: Request, { params }: Context) {
               partOfSpeech: fallbackAlignment.partOfSpeech,
               gloss: fallbackAlignment.gloss,
               evidenceText: term.quote,
+              targetOffset: term.start - term.offset,
+              targetEnd: term.end - term.offset,
               accent: "en-US",
             })
           : undefined;
