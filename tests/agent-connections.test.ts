@@ -214,6 +214,38 @@ test("routing follows task routes, primary and order, and pins jobs without swit
   assert.ok(agy.id);
 });
 
+test("concurrent first resolutions return the job's winning persisted pin", async (t) => {
+  await migrated(t);
+  services(t);
+  const owner = crypto.randomUUID();
+  const antigravity = (await connect(owner, "antigravity", "antigravity"))!;
+  const codex = (await connect(owner, "codex", "codex"))!;
+  await saveTaskRoute(owner, "reader", codex.id, "advanced");
+  const jobId = (await enqueue(owner, lanternInput()))!;
+
+  const routes = await Promise.all([
+    resolveRoute(owner, { jobId, operation: "automatic_deck" }),
+    resolveRoute(owner, {
+      readingId: crypto.randomUUID(),
+      operation: "reader_lookup",
+      jobId,
+    }),
+  ]);
+  const pinned = await resolveRoute(owner, {
+    jobId,
+    operation: "automatic_deck",
+  });
+  assert.ok(
+    routes.every(
+      (route) =>
+        route.connectionId === pinned.connectionId &&
+        route.mode === pinned.mode &&
+        route.model === pinned.model,
+    ),
+  );
+  assert.ok([antigravity.id, codex.id].includes(pinned.connectionId));
+});
+
 test("policy maps operations to tasks and never picks an unready connection", () => {
   assert.equal(taskForOperation("reader_chapter"), "translation");
   assert.equal(taskForOperation("reader_paragraph"), "translation");
