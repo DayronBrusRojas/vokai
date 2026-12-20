@@ -343,3 +343,13 @@ export function createRequestBudget(
   };
   return budget;
 }
+
+/** Floor for serialized live dispatch only. Reconciliation must still work. */
+export function requireBenchmarkCheckpoint(parent: Budget) {
+  if (parent.snapshot().consumed < 47 || parent.pending().length) {
+    parent.release();
+    throw Error(
+      "Stale or unreconciled global ledger. Use the central 2026 checkpoint.",
+    );
+  }
+}

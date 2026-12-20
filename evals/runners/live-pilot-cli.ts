@@ -1,3 +1,4 @@
+import { requireBenchmarkCheckpoint } from "./budget-ledger.ts";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import {
@@ -168,6 +169,7 @@ await mkdir(outDir, { recursive: true });
 const parent = createRequestBudget(GLOBAL_REQUEST_CEILING, {
   ledgerPath: globalLedger,
 });
+requireBenchmarkCheckpoint(parent);
 const budget = createRequestBudget(ceiling, {
   ledgerPath: studyLedger,
   parent,
