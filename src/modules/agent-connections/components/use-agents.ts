@@ -6,6 +6,7 @@ import type { AgentsView, LoginAttempt } from "../types/connection.types.ts";
 export interface ActionResult extends Partial<AgentsView> {
   attempt?: LoginAttempt;
   quota?: unknown;
+  models?: string[];
   error?: string;
 }
 

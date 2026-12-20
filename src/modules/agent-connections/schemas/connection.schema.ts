@@ -13,6 +13,7 @@ export const agentActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("check"), ...target }),
   z.object({ action: z.literal("attach"), ...target }),
   z.object({ action: z.literal("primary"), ...target }),
+  z.object({ action: z.literal("models"), ...target }),
   z.object({ action: z.literal("quota"), ...target }),
   z.object({
     action: z.literal("preference"),
@@ -21,7 +22,10 @@ export const agentActionSchema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("model"),
-    model: z.string().max(64).nullable(),
+    model: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9.:-]{0,63}$/)
+      .nullable(),
     ...target,
   }),
   z.object({

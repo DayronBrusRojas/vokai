@@ -10,7 +10,7 @@ RUN apt-get update \
     && npm cache clean --force \
     && install -d -m 0700 -o node -g node /home/node/.codex /workspace
 COPY --chown=node:node deploy/codex/codex.mjs deploy/codex/server.mjs /pilot/deploy/codex/
-COPY --chown=node:node deploy/shared/pilot-handler.mjs /pilot/deploy/shared/
+COPY --chown=node:node deploy/shared/pilot-handler.mjs deploy/shared/catalog.mjs /pilot/deploy/shared/
 COPY --chown=node:node prompts /pilot/prompts
 
 WORKDIR /workspace

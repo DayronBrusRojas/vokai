@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
-import { reportedThought } from "../deploy/antigravity/acp.mjs";
+import { codexModelArgs } from "../deploy/codex/codex.mjs";
+import {
+  reportedThought,
+  verifyAcpSelection,
+} from "../deploy/antigravity/acp.mjs";
 import { lanternInput } from "../scripts/demo/lantern.ts";
 import { AgentFailure } from "../src/domain/agent-runtime.ts";
 import {
@@ -34,6 +38,20 @@ test("Antigravity distinguishes requested effort from model and confirmed ACP le
   assert.equal(reportedThought([model], undefined), undefined);
 });
 
+test("explicit models reach Codex and require matching ACP selection before prompting", () => {
+  assert.deepEqual(codexModelArgs("gpt-test"), ["--model", "gpt-test"]);
+  assert.deepEqual(codexModelArgs(undefined), []);
+  assert.throws(() => codexModelArgs("--help"), /invalid/);
+  assert.throws(
+    () => verifyAcpSelection("a", "b", "low", "low"),
+    /unavailable/,
+  );
+  assert.throws(
+    () => verifyAcpSelection("a", "a", undefined, "low"),
+    /unavailable/,
+  );
+  verifyAcpSelection("a", "a", "low", "low");
+});
 async function migrated(t: test.TestContext, until?: string) {
   const db = new PGlite();
   const files = (await readdir("db")).filter((f) => f.endsWith(".sql")).sort();

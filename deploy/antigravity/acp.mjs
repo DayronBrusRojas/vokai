@@ -242,6 +242,8 @@ function openAcp() {
         return {
           data,
           effort,
+          transmittedModel: model,
+          transmittedEffort: level?.value,
           modelId: chosenModel?.currentValue,
           model: chosenName && [chosenName, effort].filter(Boolean).join(" · "),
           ...(acpUsage ? { acpUsage } : {}),

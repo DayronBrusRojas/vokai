@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { ArrowDown, ArrowUp, RefreshCw, Star, Unplug } from "lucide-react";
 import { formatDateTime } from "../../../../app/components/ui/format-date";
 import { LearningSwitch } from "../../../../app/components/ui/learning-controls";
@@ -10,7 +11,6 @@ import {
 import {
   PROVIDER_EFFORTS,
   PROVIDER_LABELS,
-  PROVIDER_MODELS,
   type ReasoningMode,
 } from "../policy.ts";
 import type { ConnectionView } from "../types/connection.types.ts";
@@ -53,7 +53,7 @@ export function ConnectionCard({
   reconnect,
 }: CardProps) {
   const ref = { ref: connection.ref };
-  const models = PROVIDER_MODELS[connection.provider];
+  const [models, setModels] = useState<string[]>();
   const ready =
     connection.verified && connection.enabled && connection.serviceEnabled;
   return (
@@ -101,11 +101,7 @@ export function ConnectionCard({
           esfuerzo solicitado{" "}
           {PROVIDER_EFFORTS[connection.provider][connection.mode]}
         </span>
-        <span>
-          Modelo{" "}
-          {models.find((m) => m.id === connection.model)?.label ??
-            "predeterminado de la cuenta"}
-        </span>
+        <span>Modelo {connection.model ?? "predeterminado de la cuenta"}</span>
         <span>
           Última comprobación ·{" "}
           {connection.lastChecked
@@ -145,14 +141,37 @@ export function ConnectionCard({
             options={MODE_OPTIONS}
             onChange={(mode) => void perform("preference", { ...ref, mode })}
           />
-          {models.length > 0 && (
+          <button
+            type="button"
+            className="secondary"
+            disabled={saving || connection.busy || !ready}
+            onClick={async () => {
+              setModels(undefined);
+              const result = await perform("models", ref);
+              setModels(result?.models);
+            }}
+          >
+            {models ? "Actualizar modelos" : "Consultar modelos"}
+          </button>
+          {models?.length === 0 && (
+            <span className="muted">Sin modelos expl?citos habilitados.</span>
+          )}
+          {(!!models?.length || connection.model) && (
             <SelectMenu
               label="Modelo"
               value={connection.model ?? "default"}
               disabled={saving}
               options={[
                 { value: "default", label: "Predeterminado de la cuenta" },
-                ...models.map((m) => ({ value: m.id, label: m.label })),
+                ...(connection.model && !models?.includes(connection.model)
+                  ? [
+                      {
+                        value: connection.model,
+                        label: connection.model + " (guardado)",
+                      },
+                    ]
+                  : []),
+                ...(models ?? []).map((id) => ({ value: id, label: id })),
               ]}
               onChange={(model) =>
                 void perform("model", {

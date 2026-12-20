@@ -18,7 +18,7 @@ import {
   setPrimary,
   updateConnection,
 } from "../data-access/connections.repository.ts";
-import { modelAllowed, type AgentProvider } from "../policy.ts";
+import type { AgentProvider } from "../policy.ts";
 import type { AgentAction } from "../schemas/connection.schema.ts";
 import type {
   ActiveRoute,
@@ -207,6 +207,24 @@ export async function runAgentAction(owner: string, action: AgentAction) {
     return connected;
   };
 
+  const models = async () => {
+    if (!row.attached || !row.verified)
+      throw new ConnectionError(
+        "Comprueba la conexi?n antes de elegir un modelo.",
+      );
+    const result = await call<{ models?: unknown }>("/models");
+    const list: unknown[] = Array.isArray(result?.models) ? result.models : [];
+    return [
+      ...new Set(
+        list.filter(
+          (id): id is string =>
+            typeof id === "string" &&
+            id !== "default" &&
+            /^[a-z0-9][a-z0-9.:-]{0,63}$/.test(id),
+        ),
+      ),
+    ].slice(0, 200);
+  };
   switch (action.action) {
     case "connect":
       if (await check(true)) return {};
@@ -251,8 +269,10 @@ export async function runAgentAction(owner: string, action: AgentAction) {
     case "enabled":
       await updateConnection(owner, ref, { enabled: action.enabled });
       return {};
+    case "models":
+      return { models: await models() };
     case "model":
-      if (!modelAllowed(profile.provider, action.model))
+      if (action.model !== null && !(await models()).includes(action.model))
         throw new ConnectionError(
           "Ese modelo no está disponible para este agente.",
           400,

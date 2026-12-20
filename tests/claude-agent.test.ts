@@ -75,7 +75,8 @@ test("Claude Code results report only measured telemetry and reject tool use", (
   const ok = readResult(envelope(), "balanced");
   assert.deepEqual(ok.data, { entries: [] });
   assert.equal(ok.model, "claude-sonnet-test");
-  assert.equal(ok.effort, "medium");
+  assert.equal(ok.transmittedEffort, "medium");
+  assert.equal("effort" in ok, false);
   assert.deepEqual(ok.usage, {
     inputTokens: 1012,
     outputTokens: 40,

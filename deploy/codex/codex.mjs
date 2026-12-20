@@ -208,7 +208,8 @@ export async function runCodex(
     const usage = reader.usage();
     return {
       data: reader.result(),
-      effort,
+      transmittedModel: model,
+      transmittedEffort: effort,
       ...(usage ? { usage } : {}),
     };
   } catch (error) {
