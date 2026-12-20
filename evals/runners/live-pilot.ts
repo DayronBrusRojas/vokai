@@ -36,6 +36,8 @@ export interface LiveCaptureRecord {
   assembledHash: string | null;
   requestedPreference: "fast" | "balanced" | "advanced";
   requestedModel: string | null;
+  transmittedModel?: string | null;
+  transmittedEffort?: string | null;
   effectiveModel: string | null;
   effectiveModelId?: string | null;
   reportedEffort: string | null;
@@ -148,6 +150,8 @@ const text = (value: unknown, max = 120) =>
 interface LearnBody {
   data?: unknown;
   model?: unknown;
+  transmittedModel?: unknown;
+  transmittedEffort?: unknown;
   modelId?: unknown;
   effort?: unknown;
   error?: unknown;
@@ -280,6 +284,8 @@ export async function capturePilotLearnCall(input: {
     harness: text(body?.harness?.name),
     harnessVersion: text(body?.harness?.version),
     assembledHash: text(body?.prompt?.assembledHash, 64),
+    transmittedModel: text(body?.transmittedModel),
+    transmittedEffort: text(body?.transmittedEffort, 20),
     effectiveModel: text(body?.model),
     effectiveModelId: text(body?.modelId),
     reportedEffort: text(body?.effort, 20),
