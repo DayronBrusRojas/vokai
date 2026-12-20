@@ -52,11 +52,48 @@ test("imports partial exports, reports unmatched expected cards, and keeps human
   assert.equal(summary.groups.length, 2);
   assert.equal(summary.groups[0]!.criteria.sense.correct, 1);
   assert.equal(
-    summary.groups[0]!.criteria.translation.accuracyAmongDecisive,
+    summary.groups[0]!.criteria.translation.shareMarkedCorrectAmongDecisive,
     0,
   );
   assert.equal(summary.groups[1]!.criteria.translation.unrated, 1);
   assert.match(summary.heuristicResults, /not included/);
+});
+
+test("a valid alternate sense can be marked correct without adjudicating context", () => {
+  const exported = {
+    format: "vokai-blind-review-v2",
+    reviews: [
+      {
+        blindId: "A001",
+        complete: true,
+        ratings: { ...ratings, note: "Valid noun, selected verb" },
+      },
+      { blindId: "B002", complete: false, ratings: { sense: "", note: " " } },
+    ],
+  };
+  const original = structuredClone(exported);
+  const summary = summarizeHumanReview(importHumanReview(exported, key));
+  assert.deepEqual(exported, original);
+  assert.equal(
+    summary.groups[0]!.criteria.sense.shareMarkedCorrectAmongDecisive,
+    1,
+  );
+  assert.equal(summary.contextualAccuracy, null);
+  assert.deepEqual(summary.coverage, {
+    expected: 2,
+    complete: 1,
+    partial: 0,
+    untouched: 1,
+    absent: 0,
+  });
+  assert.equal(summary.groups[1]!.partialReviews, 0);
+  assert.equal(summary.groups[1]!.untouchedReviews, 1);
+  assert.equal(
+    summary.groups[1]!.criteria.sense.shareMarkedCorrectAmongDecisive,
+    null,
+  );
+  exported.reviews[1]!.ratings.note = "Only a comment";
+  assert.equal(importHumanReview(exported, key).partialReviews, 1);
 });
 
 test("allows omitted optional IPA ratings on completed reviews", () => {

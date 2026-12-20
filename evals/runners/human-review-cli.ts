@@ -31,6 +31,8 @@ console.log(
     receivedReviews: imported.receivedReviews,
     unmatchedReviews: imported.unmatchedReviews,
     partialReviews: imported.partialReviews,
+    untouchedReviews: imported.untouchedReviews,
+    completeReviews: result.summary.coverage.complete,
     groups: result.summary.groups.length,
   }),
 );

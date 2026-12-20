@@ -28,11 +28,12 @@ export interface HumanReviewKey {
 }
 
 export interface HumanReviewImport {
-  format: "vokai-human-review-import-v1";
+  format: "vokai-human-review-import-v2";
   sourceFormat: typeof HUMAN_REVIEW_FORMAT;
   expectedReviews: number;
   receivedReviews: number;
   unmatchedReviews: number;
+  untouchedReviews: number;
   partialReviews: number;
   noteCount: number;
   reviews: {
@@ -40,13 +41,23 @@ export interface HumanReviewImport {
     experiment: string;
     provider: string;
     complete: boolean;
+    untouched: boolean;
     ratings: Partial<Record<HumanReviewCriterion, HumanRating>>;
   }[];
 }
 
 export interface HumanReviewSummary {
-  format: "vokai-human-review-summary-v1";
+  format: "vokai-human-review-summary-v2";
   sourceKind: "human_blind_review";
+  interpretation: "recorded_choices_only";
+  contextualAccuracy: null;
+  coverage: {
+    expected: number;
+    complete: number;
+    partial: number;
+    untouched: number;
+    absent: number;
+  };
   groups: {
     experiment: string;
     provider: string;
@@ -57,11 +68,12 @@ export interface HumanReviewSummary {
         incorrect: number;
         uncertain: number;
         unrated: number;
-        accuracyAmongDecisive: number | null;
+        shareMarkedCorrectAmongDecisive: number | null;
       }
     >;
     completeReviews: number;
     partialReviews: number;
+    untouchedReviews: number;
   }[];
   heuristicResults: "not included; human ratings are reported separately";
 }
@@ -109,6 +121,7 @@ export function importHumanReview(
 
   const seen = new Set<string>();
   let partialReviews = 0;
+  let untouchedReviews = 0;
   let noteCount = 0;
   const reviews = rawExport.reviews.map((review) => {
     if (
@@ -148,21 +161,27 @@ export function importHumanReview(
     ].every((criterion) => criterion in ratings);
     if (review.complete && !computedComplete)
       fail("review is marked complete without all four required ratings");
-    if (!review.complete) partialReviews++;
+    const untouched =
+      Object.keys(ratings).length === 0 &&
+      !(typeof review.ratings.note === "string" && review.ratings.note.trim());
+    if (untouched) untouchedReviews++;
+    else if (!review.complete) partialReviews++;
     return {
       blindId: review.blindId,
       ...identity,
       complete: review.complete,
+      untouched,
       ratings,
     };
   });
 
   return {
-    format: "vokai-human-review-import-v1",
+    format: "vokai-human-review-import-v2",
     sourceFormat: HUMAN_REVIEW_FORMAT,
     expectedReviews: expected.size,
     receivedReviews: reviews.length,
     unmatchedReviews: expected.size - seen.size,
+    untouchedReviews,
     partialReviews,
     noteCount,
     reviews,
@@ -195,7 +214,7 @@ export function summarizeHumanReview(
             incorrect,
             uncertain,
             unrated: reviews.length - rated,
-            accuracyAmongDecisive:
+            shareMarkedCorrectAmongDecisive:
               correct + incorrect ? correct / (correct + incorrect) : null,
           },
         ];
@@ -206,12 +225,24 @@ export function summarizeHumanReview(
       provider: first.provider,
       criteria,
       completeReviews: reviews.filter((review) => review.complete).length,
-      partialReviews: reviews.filter((review) => !review.complete).length,
+      partialReviews: reviews.filter(
+        (review) => !review.complete && !review.untouched,
+      ).length,
+      untouchedReviews: reviews.filter((review) => review.untouched).length,
     };
   });
   return {
-    format: "vokai-human-review-summary-v1",
+    format: "vokai-human-review-summary-v2",
     sourceKind: "human_blind_review",
+    interpretation: "recorded_choices_only",
+    contextualAccuracy: null,
+    coverage: {
+      expected: input.expectedReviews,
+      complete: input.reviews.filter((review) => review.complete).length,
+      partial: input.partialReviews,
+      untouched: input.untouchedReviews,
+      absent: input.unmatchedReviews,
+    },
     groups,
     heuristicResults: "not included; human ratings are reported separately",
   };
