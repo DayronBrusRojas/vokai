@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { studyCount } from "./study-count";
 import {
   activityDate,
   establishedReviewDays,
@@ -95,8 +96,8 @@ export function ActivityCalendar({
     const day = days.get(activityDate(date, "UTC"));
     return [
       dateLabel.format(date),
-      `${day?.reviews ?? 0} repasos`,
-      `${day?.newCards ?? 0} tarjetas nuevas estudiadas`,
+      studyCount(day?.reviews ?? 0, "review"),
+      studyCount(day?.newCards ?? 0, "studied"),
       ...(day?.activeMs != null ? [elapsed(day.activeMs)] : []),
     ].join(" · ");
   };
@@ -108,7 +109,7 @@ export function ActivityCalendar({
           <h2 id="activity-title">Actividad de estudio</h2>
           {report && (
             <p className="muted">
-              {total} repasos en {year}
+              {studyCount(total, "review")} en {year}
             </p>
           )}
         </div>
@@ -248,14 +249,14 @@ export function ActivityCalendar({
             </div>
             <div>
               <dt>Racha actual</dt>
-              <dd>{report.currentStreak} días</dd>
+              <dd>{studyCount(report.currentStreak, "day")}</dd>
               {!report.todayActivity && report.currentStreak > 0 && (
                 <small>Falta el repaso de hoy</small>
               )}
             </div>
             <div>
               <dt>Mejor racha</dt>
-              <dd>{report.bestStreak} días</dd>
+              <dd>{studyCount(report.bestStreak, "day")}</dd>
             </div>
             <div>
               <dt>Tarjetas estudiadas hoy</dt>

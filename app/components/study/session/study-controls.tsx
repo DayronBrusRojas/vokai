@@ -2,6 +2,7 @@
 
 import type { DeckDetail, Rating } from "../../../../src/domain/decks";
 import { nextReview } from "../../../../src/domain/review";
+import { studyCount } from "../study-count";
 
 export const RATINGS: { rating: Rating; label: string; key: string }[] = [
   { rating: "again", label: "Otra vez", key: "1" },
@@ -16,7 +17,7 @@ function intervalHint(rating: Rating, interval: number) {
   const now = new Date();
   const next = nextReview(now, rating, interval);
   if (next.intervalDays) {
-    return `${next.intervalDays} ${next.intervalDays === 1 ? "día" : "días"}`;
+    return studyCount(next.intervalDays, "day");
   }
   return `${Math.round((next.dueAt.getTime() - now.getTime()) / 60000)} min`;
 }
@@ -94,7 +95,7 @@ export function StudyControls({
         {!practice && (
           <span className="study-counts">
             <span className={remaining.new ? "count-new" : ""}>
-              {remaining.new} nuevas
+              {studyCount(remaining.new, "new")}
             </span>
             <span className={remaining.learning ? "count-learning" : ""}>
               {remaining.learning} aprendiendo
