@@ -1,4 +1,5 @@
 import { AgentFailure } from "../domain/agent-runtime.ts";
+import { occurrenceHint } from "../domain/study-evidence.ts";
 import { pilotLanguageModel } from "../agents/pilot.ts";
 import {
   lookupCmuVariants,
@@ -36,6 +37,7 @@ export async function prepareSavedTerms(signal: AbortSignal) {
         lemma: term.resolution.lemma,
         form: term.form,
         sentence: term.quote,
+        ...occurrenceHint(term.quote, term.form, term.target_offset),
         resolvedMeaning: term.meaning,
         resolvedGloss: term.resolution.gloss,
         resolvedTranslation: term.resolution.translation,
@@ -81,6 +83,7 @@ export async function prepareReaderAudio(signal: AbortSignal) {
       partOfSpeech: term.resolution.partOfSpeech,
       gloss: term.resolution.gloss,
       evidenceText: term.quote,
+      targetOffset: term.start_offset - term.quote_offset,
       accent: speechLocale(term.audio_voice),
     });
     let cacheHit: boolean | undefined;

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AgentFailure } from "../domain/agent-runtime.ts";
+import { occurrenceHint } from "../domain/study-evidence.ts";
 import type { LanguageModelProvider } from "../domain/providers.ts";
 import type { StudyCard } from "../domain/decks.ts";
 import {
@@ -237,6 +238,7 @@ export async function regenerateCardField(
       partOfSpeech: card.partOfSpeech,
       gloss: card.gloss,
       evidenceText: card.evidence.text,
+      targetOffset: card.evidence.targetOffset,
       accent,
       ukEstimateIpa: est,
     });
@@ -268,6 +270,11 @@ export async function regenerateCardField(
 
   if (!provider) throw new AgentFailure("session");
 
+  const occurrence = occurrenceHint(
+    card.evidence.text,
+    card.originalForm,
+    card.evidence.targetOffset,
+  );
   if (field === "example") {
     const [examplePrompt, transPrompt] = await loadPromptsV2([
       "examples",
@@ -286,6 +293,7 @@ export async function regenerateCardField(
         partOfSpeech: card.partOfSpeech,
         gloss: card.gloss,
         sourceSentence: card.evidence.text,
+        ...occurrence,
         avoidExamples: card.examples.map((e) => e.text),
       },
       signal,
@@ -340,6 +348,7 @@ export async function regenerateCardField(
         dictionaryWord: card.lemma,
         englishMeaning: card.gloss,
         englishOriginal: card.evidence.text,
+        ...occurrence,
         englishExample: card.examples[0]?.text ?? "",
       },
       signal,
@@ -385,6 +394,7 @@ export async function regenerateCardField(
       lemma: card.lemma,
       form: card.originalForm,
       sentence: card.evidence.text,
+      ...occurrence,
       phoneticOptions:
         cmu.length > 1
           ? cmu.map((entry, idx) => ({
@@ -405,6 +415,7 @@ export async function regenerateCardField(
       dictionaryWord: card.lemma,
       englishMeaning: ctxRes.gloss,
       englishOriginal: card.evidence.text,
+      ...occurrence,
     },
     signal,
     undefined,
@@ -416,6 +427,7 @@ export async function regenerateCardField(
     partOfSpeech: ctxRes.partOfSpeech,
     gloss: ctxRes.gloss,
     evidenceText: card.evidence.text,
+    targetOffset: card.evidence.targetOffset,
     accent,
     preferredVariantIndex:
       cmu.length > 1 ? ctxRes.pronunciationVariant - 1 : undefined,

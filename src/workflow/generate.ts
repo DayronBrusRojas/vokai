@@ -28,6 +28,7 @@ import {
 } from "../domain/reading.ts";
 import {
   citeStudyExcerpt,
+  occurrenceHint,
   resolveCandidateOccurrence,
 } from "../domain/study-evidence.ts";
 import { classifyVisualStrategy } from "../domain/visuals.ts";
@@ -571,6 +572,11 @@ export async function generateDeck(
           lemma: item.lemma,
           form: item.form,
           sentence: item.excerpt.text,
+          ...occurrenceHint(
+            item.excerpt.text,
+            item.form,
+            item.excerpt.targetOffset,
+          ),
           ...(item.readingEntry
             ? {
                 resolvedMeaning: item.readingEntry.resolution.meaning,
@@ -767,6 +773,11 @@ export async function generateDeck(
           dictionaryWord: batch[number - 1].lemma,
           englishMeaning: entry.gloss,
           englishOriginal: batch[number - 1].excerpt.text,
+          ...occurrenceHint(
+            batch[number - 1].excerpt.text,
+            batch[number - 1].form,
+            batch[number - 1].excerpt.targetOffset,
+          ),
           englishExample: entry.example,
         }),
       );
