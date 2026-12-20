@@ -93,3 +93,9 @@ Deska does not type into password or one-time-code fields. The session cookie ca
 - Extra profiles require operator work: an additional container, volume and `VOKAI_AGENT_PROFILES` entry. The bundled Compose file declares one profile per provider.
 - Codex and Claude Code expose no remaining-quota interface through their CLIs. The manager shows «No disponible» instead of inferring one.
 - Analyses, lookups and prefetch are not pinned; they are short and routed per call. Deck jobs, including those created from a reading, are pinned.
+
+## Explicit model selection (20 December 2026)
+
+In Settings, use **Consultar modelos** on a verified connection. This performs an authenticated metadata lookup only on demand. Saving an explicit choice rechecks the same owner-bound profile. Empty, stale or malformed selections cannot become new overrides. Clearing a saved override remains possible during an outage.
+
+Codex uses app-server model/list, omits hidden models and limits the picker to models advertising all three Vokai efforts. The runner passes --model to exec. The JSONL result does not independently confirm the backend model or effort. Antigravity uses the ACP model option on a new session, sets the model before effort and requires both current values to match an explicit choice before sending text. Claude Code has an interactive /model picker. Set VOKAI_CLAUDE_MODELS in the private pilot.env to a comma-separated subset verified with that profile, for example opus,sonnet after checking access. An empty list leaves the account default. Refresh this operator list on account changes. The CLI reports modelUsage, not effective effort. Older CLI effort fields reflected requested flags. Previously saved overrides and deck pins remain intact.

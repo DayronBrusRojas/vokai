@@ -31,6 +31,7 @@ async function setup(t: test.TestContext) {
   const claude = await serve(
     t,
     make.claude({
+      readModels: async () => ["opus"],
       runTurn: async () => ({ data: { entries: [] } }),
       checkSession: async () => {
         if (!state.claudeSession) throw new Error("session");
@@ -40,6 +41,7 @@ async function setup(t: test.TestContext) {
   const codex = await serve(
     t,
     make.codex({
+      readModels: async () => ["gpt-test", "--help", "gpt-test", null],
       runTurn: async () => ({ data: { entries: [] } }),
       checkSession: async () => {},
     }),
@@ -122,6 +124,15 @@ test("manager actions change routing settings and report unknown quota honestly"
   await act(owner, { action: "connect", ref: "codex" });
   await act(owner, { action: "connect", ref: "claude" });
 
+  assert.deepEqual(await act(owner, { action: "models", ref: "codex" }), {
+    models: ["gpt-test"],
+  });
+  await act(owner, { action: "model", ref: "codex", model: "gpt-test" });
+  assert.equal(
+    (await agentsView(owner)).connections.find((c) => c.ref === "codex")?.model,
+    "gpt-test",
+  );
+  await act(owner, { action: "model", ref: "codex", model: null });
   await act(owner, { action: "model", ref: "claude", model: "opus" });
   await assert.rejects(
     act(owner, { action: "model", ref: "codex", model: "gpt-x" }),

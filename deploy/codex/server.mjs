@@ -1,3 +1,4 @@
+import { readCatalog } from "../shared/catalog.mjs";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { createInterface } from "node:readline";
@@ -74,6 +75,14 @@ export function createCodexHandler({
   ...options
 }) {
   return createAgentHandler({
+    readModels: async () => {
+      const catalog = await readCatalog("codex", spawn(["app-server"]));
+      return catalog.models
+        .filter((m) =>
+          ["low", "medium", "high"].every((level) => m.efforts.includes(level)),
+        )
+        .map((m) => m.model ?? m.id);
+    },
     harness: {
       name: "codex-cli",
       version: process.env.CODEX_VERSION || undefined,

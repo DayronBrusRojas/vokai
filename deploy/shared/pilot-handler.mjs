@@ -60,6 +60,7 @@ export function createAgentHandler({
   startLogin,
   confirmLogin,
   readQuota,
+  readModels = undefined,
   closeTransport = () => {},
   harness,
 }) {
@@ -153,6 +154,8 @@ export function createAgentHandler({
       /^[a-z0-9][a-z0-9.:-]{0,63}$/.test(body.model)
         ? body.model
         : undefined;
+    if (body?.model != null && !model)
+      return { error: { error: "invalid", reason: "invalid_model" } };
     return {
       prompt: assembled.prompt,
       trace: assembled.trace,
@@ -186,9 +189,10 @@ export function createAgentHandler({
         return reply(res, 200, { ok: true });
       }
       if (req.url?.startsWith("/login/")) return await login(req, res);
-      if (req.url !== "/check" && req.url !== "/learn")
+      const catalog = req.url === "/models" && readModels;
+      if (!catalog && req.url !== "/check" && req.url !== "/learn")
         return reply(res, 404, { error: "invalid" });
-      const isCheck = req.url === "/check";
+      const isCheck = req.url === "/check" || catalog;
       const body = isCheck ? undefined : await readJson(req);
       const speculative =
         body?.speculative === true &&
@@ -215,6 +219,8 @@ export function createAgentHandler({
           AbortSignal.timeout(isCheck ? 15_000 : 165_000),
         ]);
         if (isCheck) {
+          if (catalog)
+            return reply(res, 200, { models: await readModels(signal) });
           await checkSession(signal);
           return reply(res, 200, { connected: true });
         }
