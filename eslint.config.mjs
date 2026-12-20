@@ -7,6 +7,8 @@ export default defineConfig([
   ...nextTypescript,
   globalIgnores([
     ".next/**",
+    ".private/**",
+    "evals/results/local/**",
     "data/local/**",
     "next-env.d.ts",
     "generated-media/**",

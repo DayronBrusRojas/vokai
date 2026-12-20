@@ -2,6 +2,14 @@
 .next
 node_modules
 data/local
+.private
+evals/results/local
+generated-media
+uploads
+exports
+secrets
+*.pem
+*.key
 public/vokai/story/audio
 .env
 .env.*
