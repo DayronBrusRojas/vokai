@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp, readFile, readdir, writeFile, rm } from "node:fs/promises";
+import { once } from "node:events";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { Pool } from "pg";
@@ -22,10 +24,22 @@ import {
 import { generateDeck } from "../src/workflow/generate.ts";
 import { lanternInput, lanternReplay } from "./demo/lantern.ts";
 
+// Let the OS skip occupied ports and Windows excluded TCP ranges.
+async function loopbackPort() {
+  const probe = createServer().listen(0, "127.0.0.1");
+  await once(probe, "listening");
+  const address = probe.address();
+  await new Promise<void>((resolve, reject) =>
+    probe.close((error) => (error ? reject(error) : resolve())),
+  );
+  assert.ok(address && typeof address !== "string");
+  return address.port;
+}
+
+const port = await loopbackPort();
 const root = await mkdtemp(join(tmpdir(), "vokai-pg-"));
 const cluster = join(root, "cluster"),
   password = randomBytes(32).toString("hex");
-const port = 49152 + Math.floor(Math.random() * 16000);
 const pg = (name: string, ...args: string[]) =>
   execFileSync(
     process.env.PG_BIN ? join(process.env.PG_BIN, name) : name,
