@@ -210,7 +210,7 @@ export async function runAgentAction(owner: string, action: AgentAction) {
   const models = async () => {
     if (!row.attached || !row.verified)
       throw new ConnectionError(
-        "Comprueba la conexi?n antes de elegir un modelo.",
+        "Comprueba la conexión antes de elegir un modelo.",
       );
     const result = await call<{ models?: unknown }>("/models");
     const list: unknown[] = Array.isArray(result?.models) ? result.models : [];

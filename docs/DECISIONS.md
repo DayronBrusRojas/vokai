@@ -89,6 +89,6 @@ Run `npm run landing:audio` once in a clean checkout before previewing the landi
 | D67 · 2026-12-20 | Accepted | Group missing meanings and translations in batches of at most four. Isolate remaining failures once, preserve source IDs and measure checkpoint waits separately. Keep indexed mining behind an evaluation-only switch and hold the production prompt constant for the first comparison. [Performance](engineering/generation-performance.md) · [Mining](engineering/mining-comparison.md) |
 | D68 · 2026-12-20 | Accepted | Version Vokai Language Benchmark as an extension of Evals. Separate private evidence from aggregate replay, available model IDs from observed selections, lexical validity from contextual fit, and scripted reliability from pedagogical quality. Keep the original ratings unchanged. Fail closed on stale ledgers and malformed model overrides. Publish no winners without independently reviewed comparable samples. [Engineering report](benchmark/README.md) |
 
-### Explicit model selection ? 2026-12-20
+### Explicit model selection · 2026-12-20
 
 Keep connection-scoped catalogues out of polling. Recheck explicit choices on save and require ACP confirmation before dispatch. Separate CLI arguments from observed runtime metadata. [Adapter behavior](engineering/agent-connections.md#explicit-model-selection-20-december-2026).

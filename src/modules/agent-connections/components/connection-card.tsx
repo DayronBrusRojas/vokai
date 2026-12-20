@@ -154,7 +154,7 @@ export function ConnectionCard({
             {models ? "Actualizar modelos" : "Consultar modelos"}
           </button>
           {models?.length === 0 && (
-            <span className="muted">Sin modelos expl?citos habilitados.</span>
+            <span className="muted">Sin modelos explícitos habilitados.</span>
           )}
           {(!!models?.length || connection.model) && (
             <SelectMenu
