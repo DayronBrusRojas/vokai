@@ -6,6 +6,11 @@ Every report separates **verified behavior**, **synthetic offline validation**, 
 
 Start with the [offline walkthrough, native database check and evidence matrix](release-replay.md).
 
+## Live results and release · 2026-12-20
+
+- [Live provider comparison and reasoning-effort ablation](provider-comparison.md): 8 real requests on Antigravity and Codex, offline validator ablation, the heteronym contract limitation and the blind review sheet.
+- [Release and deployment](release-deployment.md): backup and isolated restore, migrations rehearsed on real data, ARM64 container checks and post-deploy verification.
+
 ## Multi-provider agents · 2026-12-19
 
 - [Agent connections, routing and job snapshots](agent-connections.md): connection identity, single primary, per-task routes, pinned jobs, execution telemetry and the Agent Manager browser check.

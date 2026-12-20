@@ -77,9 +77,9 @@ docker compose --profile claude up -d claude
 docker compose exec -it claude claude auth login
 ```
 
-Después, configura `VOKAI_CLAUDE_PILOT_URL=http://claude:3814` en la web y el worker y pulsa **Comprobar sesión** en **Ajustes → Tus agentes → Claude Code**. Vokai solo lee `claude auth status --json` y acepta únicamente una suscripción de claude.ai. Una sesión de Console o una clave de API se tratan como sesión ausente para evitar facturación por uso. Revisa en tu cuenta de Claude que el uso adicional esté desactivado; Vokai no puede leer ese ajuste. Los turnos se ejecutan sin herramientas, sin servidores MCP, sin comandos y sin sesiones guardadas. [Detalles técnicos](engineering/claude-code-adapter.md)
+Después, añade `VOKAI_CLAUDE_PILOT_URL=http://claude:3814` a `pilot.env` (junto al origen y el token del piloto que ya usan la web y el worker), vuelve a desplegar y pulsa **Comprobar sesión** en **Ajustes → Tus agentes → Claude Code**. Vokai solo lee `claude auth status --json` y acepta únicamente una suscripción de claude.ai. Una sesión de Console o una clave de API se tratan como sesión ausente para evitar facturación por uso. Revisa en tu cuenta de Claude que el uso adicional esté desactivado; Vokai no puede leer ese ajuste. Los turnos se ejecutan sin herramientas, sin servidores MCP, sin comandos y sin sesiones guardadas. [Detalles técnicos](engineering/claude-code-adapter.md)
 
-**Estado.** Implementado y probado con respuestas simuladas. Falta verificarlo con una sesión real autorizada.
+**Estado.** Implementado, probado con respuestas simuladas y con la CLI real sin sesión en la imagen ARM64. Desactivado por defecto. Falta verificarlo con una sesión real autorizada.
 
 ## Other agents and Deska
 
