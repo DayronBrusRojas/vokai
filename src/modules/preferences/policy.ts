@@ -1,13 +1,13 @@
 import type { z } from "zod";
 import {
-  fields,
   playback,
+  type Settings,
   type deckFields,
   type rowSchema,
   type changeSchema,
   type scopeSchema,
 } from "./schemas/preferences.schema.ts";
-export { spanishVoice } from "./schemas/preferences.schema.ts";
+export { spanishVoice, type Settings } from "./schemas/preferences.schema.ts";
 
 export {
   englishVoices,
@@ -19,9 +19,6 @@ export { legacySettings } from "./services/legacy.ts";
 export type PreferenceRow = z.infer<typeof rowSchema>;
 export type Scope = z.infer<typeof scopeSchema>;
 export type Change = z.infer<typeof changeSchema>;
-export type Settings = {
-  [K in keyof typeof fields]: z.infer<(typeof fields)[K]>;
-};
 export type DeckPreferences = Pick<Settings, keyof typeof deckFields>;
 export type Patch = { [K in keyof Settings]?: Settings[K] | null };
 export const playbackKeys = Object.keys(playback) as (keyof typeof playback)[];

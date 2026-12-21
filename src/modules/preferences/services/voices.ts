@@ -1,4 +1,4 @@
-import type { Settings } from "../policy.ts";
+import type { Settings } from "../schemas/preferences.schema.ts";
 
 export const englishVoices = [
   {

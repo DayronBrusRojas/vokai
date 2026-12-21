@@ -17,7 +17,7 @@ import {
 import {
   extractWebNavigation,
   type WebSeriesNavigation,
-} from "./web-series.ts";
+} from "./web-navigation.ts";
 
 const normalized = (value: string) => value.replace(/\s+/gu, " ").trim();
 const prose = "p,blockquote,pre,h1,h2,h3,h4";

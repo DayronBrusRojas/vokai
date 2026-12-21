@@ -40,6 +40,9 @@ export const deckFields = {
   reviewLimit: limit,
 };
 export const fields = { ...globalFields, ...deckFields };
+export type Settings = {
+  [K in keyof typeof fields]: z.infer<(typeof fields)[K]>;
+};
 export const settingsSchema = z.strictObject(fields).partial();
 export const scopeSchema = z.union([
   z.literal("global"),
