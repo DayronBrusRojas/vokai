@@ -1,5 +1,8 @@
-import { deckFields, fields } from "../schemas/preferences.schema.ts";
-import type { Settings } from "../policy.ts";
+import {
+  deckFields,
+  fields,
+  type Settings,
+} from "../schemas/preferences.schema.ts";
 
 function object(raw: string | null) {
   try {

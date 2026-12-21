@@ -6,6 +6,10 @@ Every report separates **verified behavior**, **synthetic offline validation**, 
 
 Start with the [offline walkthrough, native database check and evidence matrix](release-replay.md).
 
+## Maintainability and modularization · 2026-12-20
+
+- [Maintainability audit and modularization (D69)](maintainability-refactoring.md): before/after metrics, cohesive decomposition of `src/workflow/generate.ts`, `src/storage/decks.ts`, `src/domain/visuals.ts`, `src/domain/phonetics.ts`, elimination of all three backend circular dependencies, thinned vocabulary route handler, native PostgreSQL 17.9 verification, and characterization tests (`208/208` passing on `main`).
+
 ## Live results and release · 2026-12-20
 
 - [Functional validation](functional-validation.md) covers the deployed reading, deck, review, pause and resume paths, 17 app attempts and the conservative global ledger.

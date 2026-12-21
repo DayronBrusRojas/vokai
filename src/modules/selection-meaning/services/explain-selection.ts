@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { pilotLanguageModel } from "../../../agents/pilot.ts";
 import { resolvePromptSpec } from "../../../../prompts/registry.mjs";
-import { runStructured } from "../../../workflow/generate.ts";
+import { runStructured } from "../../../workflow/generation/model-requests.ts";
 import { translateEnglishToSpanish } from "../../../providers/local-translator.ts";
 import { cachedTranslation } from "../../../workflow/contextual-lookup.ts";
 import {
