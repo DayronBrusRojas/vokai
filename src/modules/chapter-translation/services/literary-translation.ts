@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { pilotLanguageModel } from "../../../agents/pilot.ts";
 import { resolvePromptSpec } from "../../../../prompts/registry.mjs";
-import { runStructured } from "../../../workflow/generate.ts";
+import { runStructured } from "../../../workflow/generation/model-requests.ts";
 import { AgentFailure } from "../../../domain/agent-runtime.ts";
 
 // `paragraphs` selects the readerChapter task, which loads the literary guide

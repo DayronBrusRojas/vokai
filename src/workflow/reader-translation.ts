@@ -8,7 +8,10 @@ import {
   type ReaderSentence,
 } from "../domain/reader-translation.ts";
 import { resolvePromptSpec } from "../../prompts/registry.mjs";
-import { COMMON_SYSTEM_PROMPT, runStructured } from "./generate.ts";
+import {
+  COMMON_SYSTEM_PROMPT,
+  runStructured,
+} from "./generation/model-requests.ts";
 
 export async function translateReaderSentences(
   provider: LanguageModelProvider,

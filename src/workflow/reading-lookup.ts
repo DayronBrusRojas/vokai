@@ -5,7 +5,10 @@ import { preliminaryGloss } from "../domain/reader-lexicon.ts";
 import { findTargetOffsets } from "../domain/study-evidence.ts";
 import type { LanguageModelProvider } from "../domain/providers.ts";
 import { resolvePromptSpec } from "../../prompts/registry.mjs";
-import { COMMON_SYSTEM_PROMPT, runStructured } from "./generate.ts";
+import {
+  COMMON_SYSTEM_PROMPT,
+  runStructured,
+} from "./generation/model-requests.ts";
 
 const lookupOutput = z.object({ lookup: resolutionSchema });
 
