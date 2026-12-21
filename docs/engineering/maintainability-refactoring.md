@@ -8,7 +8,7 @@ Rather than splitting files mechanically by line count, this refactoring audited
 
 ## Structural Diagnosis (Before Refactoring)
 
-Baseline measurements were taken on branch `feat/language-benchmark-2026` (`1140425`, plus formatted benchmark additions `19f6421`):
+Baseline measurements were taken against `origin/main` (`50a070c`, deployed PR #4). Open PR #5 (`feat/language-benchmark-2026`, `D68`) touches no files in `src/` or `app/`, so this refactoring branch is based directly on `origin/main` to avoid duplicating or mixing benchmark work:
 
 | Module | Lines | Max Function | Coupling / Structural Finding |
 | --- | ---: | ---: | --- |
@@ -68,8 +68,9 @@ Following the existing `src/storage/readings.ts` facade convention, `src/storage
 | Largest function in phonetics (`resolveWordPhonetics`) | 246 lines | 163 lines | -33.7% |
 | `app/api/readings/[id]/vocabulary/route.ts` lines (`POST`) | 455 (338) | 189 (91) | -58.5% (-73.1%) |
 | Backend (`src/`) circular dependencies | 3 | 0 | -100% |
-| Automated unit/integration tests | 226 passing | 229 passing (+3 characterization suites) | +3 tests, 0 regressions |
-| Controlled 100-card synthetic pipeline timing | 2,137 ms | 1,730 ms | No regression |
+| Automated unit/integration tests (on `origin/main`) | 205 passing | 208 passing (+3 characterization suites) | +3 tests, 0 regressions |
+| Controlled 100-card synthetic offline run | 2,137 ms (single run) | 1,997 ms (single run) | Offline sanity check only; not a statistically confirmed speedup |
+| Native PostgreSQL 17.9 integration (`npm run test:postgres`) | Passing | Passing (disposable UTF-8 cluster) | 28 migrations, SKIP LOCKED, lease/fencing, edits verified |
 
 ## Concrete Maintainability Wins
 
@@ -84,13 +85,14 @@ Following the existing `src/storage/readings.ts` facade convention, `src/storage
 - **Characterization tests**: `tests/refactoring-characterization.test.ts` locks public facade exports, worker lease fencing, append deduplication, optimistic card-edit audio invalidation, review idempotency, cross-deck `moveCard`, legacy candidate-key resume deduplication, and `safeGenerationMessage`.
 - **TypeScript**: `npx tsc --noEmit` — passed with 0 errors.
 - **Formatting & Linting**: `npm run format:check` and `npm run lint` — passed with 0 errors and 0 warnings.
-- **Automated suite**: `npm test` — **229/229 passed** (PGlite + domain + workflow + evals + benchmark).
-- **Evals & Benchmark integrity**: `npm run eval:validate`, `npm run eval:offline`, `npm run benchmark:check`, and `npm run benchmark:inventory` — all passed with identical corpus hash (`f0b58ad3...`) and unchanged benchmark tables.
+- **Automated suite**: `npm test` — **208/208 passed** (PGlite + domain + workflow + evals; 205 baseline on `origin/main` + 3 new characterization suites).
+- **Evals integrity**: `npm run eval:validate` and `npm run eval:offline` — passed with identical corpus hash (`f0b58ad3...`) and unchanged offline rejection counts.
 - **Offline demo**: `npm run demo` — passed.
-- **Production build**: `npm run build` — passed cleanly.
-- **Native PostgreSQL (`npm run test:postgres`)**: not executed in this local run because Docker CLI/daemon was not available on this host session (the existing PGlite suite exercised all SQL schemas and transactions across 229 tests; native PostgreSQL concurrency tests remain verifiable whenever Docker is running locally or in CI).
+- **Production build**: `npm run build` — passed cleanly (all 17 routes compiled and generated).
+- **Native PostgreSQL 17.9 (`npm run test:postgres`)**: **passed** against an isolated disposable PostgreSQL 17.9 UTF-8 cluster (`PG_BIN`), verifying all 28 migrations (clean install + populated upgrade), concurrent preference patches across multiple TCP connections, competing `claimJob()` with `FOR UPDATE SKIP LOCKED`, expired lease recovery, fencing-token rejection (`lease_token`), resumed `generation_plan`, preserved user edits (`'edición'`), and delayed append publication.
 
 ## Remaining Scope and Limitations
 
-- Five client-side circular import chains remain inside `app/components/reader/lookup/` (UI hooks/panel mutual type and callback references). They were intentionally left outside this backend refactoring pass to avoid mixing UI refactors with persistence/workflow modularization.
+- **Pending UI technical debt**: Five client-side circular import chains remain inside `app/components/reader/lookup/` (UI hooks/panel mutual type and callback references). They cause no demonstrable runtime failure and are documented here as tracked technical debt rather than folded into this backend modularization PR.
 - `src/providers/kokoro-spanish.ts` (659 lines) and `app/components/landing/vokai-story.tsx` (740 lines) remain single-responsibility modules (Spanish phonemization/WAV encoding and landing scroll choreography) and were intentionally left intact rather than fragmented artificially.
+- Single offline synthetic timing runs are reported strictly as non-regression sanity checks, not as statistically confirmed performance gains.
