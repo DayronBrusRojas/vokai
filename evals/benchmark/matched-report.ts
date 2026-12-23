@@ -32,7 +32,22 @@ export function matchedRows(rows: Row[] = combined) {
       const g = group!,
         r = g[0];
       const paired = g.filter((a) => a.batch === 0);
-      if (paired.length !== 2 || g.length !== (r.flag === "low" ? 4 : 2))
+      if (
+        paired.length !== 2 ||
+        g
+          .map((a) => a.batch)
+          .sort()
+          .join() !== (r.flag === "low" ? "0,0,1,2" : "0,0") ||
+        !["low", "medium"].includes(r.flag ?? "") ||
+        g.some(
+          (a) =>
+            a.harness !== r.harness ||
+            a.version !== r.version ||
+            a.reported !== r.reported ||
+            a.level !== r.level ||
+            a.provider !== r.provider,
+        )
+      )
         throw Error("Unbalanced comparison");
       const grades = g.map((a) => a.grades!).flat();
       const repeated = grades.filter((c) => c.id.startsWith("dev-het-"));

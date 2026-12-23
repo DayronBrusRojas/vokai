@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 392" width="880" height="392" role="img" aria-label="Grouped vs individual translation repair (service latency)">
+  <title>Grouped vs individual translation repair (service latency)</title>
+  <desc>Antigravity ACP 1.6.0 (Gemini Helium · low), translations@v2, 6 live calls, 0 retries. 4/4 IDs &amp; sheath kept.</desc>
+  <rect x="0.5" y="0.5" width="879" height="391" rx="10" fill="#FFFFFF" stroke="#CBD5E1" />
+  <rect x="28" y="22" width="4" height="14" rx="1" fill="#0D9488" />
+  <text x="40" y="33" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" letter-spacing="0.08em" fill="#0D9488">LIVE COUNTERBALANCED CROSSOVER · COMMIT 2A9FA8E</text>
+  <text x="28" y="59" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#0F172A">Grouped vs individual translation repair (service latency)</text>
+  <text x="28" y="79" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">Antigravity ACP 1.6.0 (Gemini Helium · low), translations@v2, 6 live calls, 0 retries. 4/4 IDs &amp; sheath kept.</text>
+  <line x1="28" y1="92" x2="852" y2="92" stroke="#E2E8F0" stroke-width="1" />
+  <rect x="28" y="109" width="12" height="10" rx="2" fill="#D97706" />
+  <text x="46" y="118" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500" fill="#334155">Two serial individual calls (A1 + A2)</text>
+  <rect x="328" y="109" width="12" height="10" rx="2" fill="#0D9488" />
+  <text x="346" y="118" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500" fill="#334155">One grouped 2-item batch (B12)</text>
+  <line x1="205.0" y1="140" x2="205.0" y2="320" stroke="#E2E8F0" stroke-width="1" />
+  <text x="205.0" y="336" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#64748B">0 ms</text>
+  <line x1="298.6" y1="140" x2="298.6" y2="320" stroke="#E2E8F0" stroke-width="1" />
+  <text x="298.6" y="336" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#64748B">1,000 ms</text>
+  <line x1="392.3" y1="140" x2="392.3" y2="320" stroke="#E2E8F0" stroke-width="1" />
+  <text x="392.3" y="336" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#64748B">2,000 ms</text>
+  <line x1="485.9" y1="140" x2="485.9" y2="320" stroke="#E2E8F0" stroke-width="1" />
+  <text x="485.9" y="336" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#64748B">3,000 ms</text>
+  <line x1="579.5" y1="140" x2="579.5" y2="320" stroke="#E2E8F0" stroke-width="1" />
+  <text x="579.5" y="336" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#64748B">4,000 ms</text>
+  <line x1="673.2" y1="140" x2="673.2" y2="320" stroke="#E2E8F0" stroke-width="1" />
+  <text x="673.2" y="336" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#64748B">5,000 ms</text>
+  <text x="193" y="171" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0F172A">Round 1 (A1+A2 vs B12)</text>
+  <rect x="205" y="148" width="439.1" height="18" rx="3" fill="#D97706" />
+  <text x="652.1" y="161" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#0F172A">4,689 ms</text>
+  <rect x="205" y="170" width="225.9" height="18" rx="3" fill="#0D9488" />
+  <text x="438.9" y="183" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#0D9488">2,412 ms</text>
+  <text x="193" y="233" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#0F172A">Round 2 (B12 vs A1+A2)</text>
+  <rect x="205" y="210" width="458.9" height="18" rx="3" fill="#D97706" />
+  <text x="671.9" y="223" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#0F172A">4,901 ms</text>
+  <rect x="205" y="232" width="235.5" height="18" rx="3" fill="#0D9488" />
+  <text x="448.5" y="245" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#0D9488">2,515 ms</text>
+  <text x="193" y="295" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#0F172A">Median (−48.6%)</text>
+  <rect x="205" y="272" width="449.0" height="18" rx="3" fill="#D97706" />
+  <text x="662.0" y="285" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700" fill="#0F172A">4,795 ms</text>
+  <rect x="205" y="294" width="230.7" height="18" rx="3" fill="#0D9488" />
+  <text x="443.7" y="307" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700" fill="#0D9488">2,463.5 ms</text>
+  <line x1="28" y1="358" x2="852" y2="358" stroke="#E2E8F0" stroke-width="1" />
+  <text x="28" y="378" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#64748B">Source: docs/benchmark/2026/captures.json (translation-batch-2026-v1) · Measures subtask latency, not whole-deck speedup.</text>
+</svg>

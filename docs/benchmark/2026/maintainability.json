@@ -1,0 +1,59 @@
+{
+  "decision": "D69",
+  "date": "2026-12-20",
+  "pullRequest": 6,
+  "baselineCommit": "50a070c",
+  "mergedCommit": "21528f4",
+  "source": "docs/engineering/maintainability-refactoring.md",
+  "lineMetrics": [
+    {
+      "label": "generate.ts (file)",
+      "before": 1311,
+      "after": 540,
+      "note": "Coordinator + 4 stage modules"
+    },
+    {
+      "label": "generateDeck (max fn)",
+      "before": 1215,
+      "after": 287,
+      "note": "-76.4% function length"
+    },
+    {
+      "label": "decks.ts (max file)",
+      "before": 1077,
+      "after": 239,
+      "note": "40-line facade + 8 subdomains"
+    },
+    {
+      "label": "vocabulary route.ts",
+      "before": 455,
+      "after": 189,
+      "note": "POST handler 338 -> 91 lines"
+    },
+    {
+      "label": "resolveVisual (max fn)",
+      "before": 348,
+      "after": 159,
+      "note": "Pure scoring separated from I/O"
+    },
+    {
+      "label": "resolveWordPhonetics",
+      "before": 246,
+      "after": 163,
+      "note": "Static tables separated"
+    }
+  ],
+  "couplingMetrics": [
+    {
+      "label": "generate.ts src/ fan-in",
+      "before": 7,
+      "after": 0
+    },
+    {
+      "label": "Backend circular chains",
+      "before": 3,
+      "after": 0
+    }
+  ],
+  "remainingClientCircularChains": 5
+}

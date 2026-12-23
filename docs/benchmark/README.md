@@ -1,52 +1,59 @@
-# Vokai Language Benchmark · Engineering report
+# Vokai Language Benchmark · Engineering Report
 
-[2026 Edition leaderboard](2026/README.md) · [Provider inventory](providers.md) · [Language](language.md) · [Deck scaling](decks.md) · [Media](media.md) · [Repair study](repair.md)
+[2026 Edition Leaderboard & Charts](2026/README.md) · [Authenticated Comparison](authenticated.md) · [Provider Telemetry](providers.md) · [Language Suite](language.md) · [Deck Scaling](decks.md) · [Media](media.md) · [Repair Study](repair.md)
 
-## Authenticated follow-up
+## Overview & Versioning
 
-[Release, exact model discovery, reader evaluation and limitations](authenticated.md) · [Current standings](2026/README.md#authenticated-comparison). The previous observations below are frozen for reproducibility.
+Vokai Language Benchmark extends Vokai Evals (`evals/benchmark/`) into a versioned, reproducible evaluation suite. Edition **2026.1** (merged via PR #5 at `919c574` and consolidated with recovered post-hoc occurrence screens and token counters) shares Vokai's production prompt registry (`prompts/registry.mjs`), UTF-16 source offset resolver, candidate-association validators, single-owner request ledger, and offline replay harness.
 
-## What changed
+All public tables and all **11 SVG charts** under `docs/benchmark/2026/charts/` are generated deterministically from frozen, privacy-sanitized JSON artifacts in `docs/benchmark/2026/` via `npm run benchmark:report` and verified for drift in CI via `npm run benchmark:check`.
 
-The benchmark extends Vokai Evals. It uses the same prompt registry, source offsets, candidate IDs, workflow, adapter boundary, single-owner request ledger and offline scoring. No product schema or deployment change is needed to reproduce the public report. The product release remains in [PR 4](https://github.com/DayronBrusRojas/vokai/pull/4). The benchmark is [PR 5](https://github.com/DayronBrusRojas/vokai/pull/5).
+## Complete Experimental Evidence Matrix (2026.1)
 
-Two actionable findings emerged. The historical enrichment request dropped the position needed to disambiguate repeated words. The release preserves that position. Separately, Codex and Antigravity accepted model overrides at the HTTP boundary but ignored them at dispatch. This branch applies the requested selection and records the ACP ID when exposed. A malformed explicit model now fails before inference. Historical studies used defaults, so these fixes leave their observations unchanged.
+Every study separates **live inference**, **controlled offline replay**, **heuristic screening**, and **human blind review**. Effective models are reported **only** when confirmed by the provider protocol; CLI arguments are labeled as requested-only.
 
-The strongest new timing evidence is a [two-round service comparison](repair.md). Serial time for the same two translation repairs fell 48.6% when grouped. This justifies a matched whole-job test. The controlled deck failures also show why card count alone is misleading. At size 100 a recoverable omission tripled scripted calls even with full publication.
+| Study / Comparison | Date (UTC) | Commit | Requested → Effective Model | Provider & Harness | Effort | Sample Size | Dataset | Methodology & Evidence Kind | Key Verified Result | Main Limitations |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **Matched explicit cards** | 2026-12-20 | `808eb85`, `18725cb` | `gemini-4-hydrogen` → confirmed; `gemini-helium` → confirmed; `sonnet` → `claude-sonnet-5-5`; `gpt-6.3-astra` → unconfirmed (CLI arg) | Antigravity ACP 1.6.0, Claude Code 2.1.318, Codex CLI 0.177.3 | `low` (4 calls), `medium` (2 paired calls) | 24 calls (96 target slots across 12 dev cases) | `pilot-v1` dev subset (`921fc56e`) | **Live inference** + deterministic offline card replay + heuristic cue/post-hoc screen | Low medians: Hydrogen 7,566 ms (16/16 cues), Helium 7,728.5 ms (16/16), Sonnet 10,724.5 ms (16/16, 1,151 tok/card), GPT 19,591 ms (14/16, 2,403 tok/card). Post-hoc: 0/45 alternate visual conflicts, 45/45 compatible IPA. | Small dev sample; Sonnet medium failed slot 25 on schema; ACP omits token totals; heuristic cues ≠ human accuracy. |
+| **Reader sentence translation** | 2026-12-20 | `72235fb`, `6a13ece` | Same 4 explicit configs | Same 3 harnesses | `low` (plain mode) | 8 calls (2 batches × 8 cases / config) | `language-2026.1.jsonl` (16 dev cases) | **Live inference** + literal cue screen | Valid calls: GPT, Helium, Hydrogen 2/2 (16/16 covered); Sonnet 1/2 (8/16). Medians: Sonnet 3,675.5 ms (incl. failure), Helium 3,743 ms, Hydrogen 3,843 ms, GPT 7,016 ms. Literal cues: Hydrogen 13/16, Helium 12/16, GPT 11/16, Sonnet 7/16. | Synonym-sensitive literal cues (e.g. *ferri* vs *transbordador*); Sonnet call 2 adapter error; ungraded fluency. |
+| **100-sentence literary probe** | 2026-12-20 | `9ed7fff` | `gemini-helium`, `gemini-4-hydrogen`, `gpt-6.3-astra`, `sonnet`, `opus` | Same 3 harnesses | `low` | 5 calls (1/config) | Original 100-sentence context + 3 paragraphs (`2ba2b06a`) | **Live inference** + string checks (dialogue, thought, brass/third/blue) | 4/5 valid (`opus` returned invalid at 3,088 ms). All 4 valid configs covered 3/3 paragraphs and passed dialogue, thought & detail checks (2,953–5,985 ms). | Single scene; string checks cannot grade literary style. |
+| **Claude alias probes** | 2026-12-20 | `443ad06` | `haiku` → `claude-haiku-5-5`, `opus` → `claude-opus-5-5`, `fable` → unavailable | Claude Code 2.1.318 | `low` | 3 calls | Short translation check (`85491e44`) | **Live inference** alias resolution | Confirmed `haiku` (1,773 ms, 3,536 tok) & `opus` (2,623 ms, 2,784 tok); `fable` unavailable (761 ms). | Alias confirmation only; no effective effort field reported. |
+| **Grouped vs serial translation repair** | 2026-12-20 | `2a9fa8e` | Default → `Gemini Helium · low` | Antigravity ACP 1.6.0 | `fast` (`low`) | 6 calls (2 counterbalanced rounds: A1, A2 vs B12) | 2-item `translations@v2` repair pair | **Live inference** preregistered crossover | Median serial 4,795 ms → grouped 2,463.5 ms (**−48.6%**); 0 retries; 4/4 IDs & sheath detail preserved. | Subtask service time only; 2 rounds on 1 profile; no token totals. |
+| **Historical effort defaults** | 2026-12-20 | `354f55a`, `f6e2dfc` | Default → `Gemini Helium · low/med/high`; Codex → unconfirmed | Antigravity ACP, Codex CLI 0.177.3 | `fast`, `balanced`, `advanced` | 12 calls (2 × 4-item batches / arm) | 8 `pilot-v1` dev cases (`024b9b4b`) | **Live inference** + heuristic triage | AG balanced matched 8/8 cues (9,627 ms); higher effort (`advanced`, ~21.1–21.5 s) did not monotonically improve cue hits (6/8). | Tiny n=2 batches; no confirmed Codex model; legacy payload lacked occurrence offset. |
+| **H03 repeated-word ablation** | 2026-12-20 | `0e985f8` | Default → `Gemini Helium · low` | Antigravity ACP 1.6.0 | `fast` (`low`) | 2 live calls + offline duplicate replay | `dev-het-01..03` (*record, wind, lead*) (`dc146176`) | **Live inference** intervention + offline replay | Passing UTF-16 offset + 1-based ordinal shifted heuristic sense cues **1/3 → 3/3** and model IPA **0/3 → 2/3** (and 0/45 alternate cues in matched follow-up). | Fixed order, n=3 repeated words; targeted arm lacks blind human ratings. |
+| **Mining schema comparison** | 2026-12-20 | `4835529` | Default → `Gemini Helium · low` | Antigravity ACP 1.6.0 | `fast` (`low`) | 4 calls (2/arm) | `pilot-b-v1` (2 passages, 8 annotated spans) | **Live inference** (`v2` vs `indexed-schema`, same v2 prompt) | Both located **8/8** target spans (0 retries; median 4,757 ms v2 vs 3,871 ms indexed). | Same v2 instructions; extra candidates ungraded; full `vocabulary@v3` prompt untested live. |
+| **Partial blind human review** | 2026-12-20 | `6578598`, `36b9cbf` | Blinded historical `combined@v2` proposals | — | — | 20 / 54 proposals (13 with notes) | `pilot-v1` dev subset | **Human review** + offline trace audit | Sentence translations: 16 correct, 3 incorrect, 1 uncertain. Audit traced 4 alternate-sense answers to missing offsets in legacy inputs. | Partial export (34 unrated), single reviewer; cannot estimate contextual accuracy or rank providers. |
+| **Deployed PR #4 seeded worker** | 2026-12-20 | `50a070c` | Default Codex (`fast`) | Codex CLI 0.177.3 (one-off Compose worker) | `fast` | 20 claims (10-card completed; 25-card hit cap) | Seeded common nouns, no media | **Live inference** on production worker code | 10/10 exact cards published in 92,703 ms (first card 37,933 ms, 8 calls incl. 6 repairs, 0 duplicates). | 25-card run exhausted 16-call sub-study cap; no live scaling curve. |
+| **Controlled deck scaling** | 2026-12-20 | `46a7dce` | Scripted deterministic provider | Offline `generateDeck` | — | 48 runs (4 sizes × 4 fault modes × 3 reps) | Synthetic 100-sentence passage | **Controlled offline simulation** (1 ms delay, no media) | Full recovery on `valid`, `missing`, `failed` up to 100 cards (0 duplicates, 100% exact evidence). Omissions triple calls (13 → 39 at 100 cards). | Simulated latency; measures pipeline correctness & repair scaling, not live model quality. |
+| **Offline bounded repair replay** | 2026-12-20 | `4b9d6d1` vs `3727fd5` | Scripted provider (25 ms delay) | `scripts/benchmark-generation.ts` | — | 7 runs after warmup | 4 synthetic words (valid vs 4 missing) | **Controlled offline simulation** | 4 missing pairs: **9 → 3 calls**, first card **277 → 91 ms**, end **278 → 92 ms**. | Synthetic serial overhead only; real provider latency varies with batch size. |
+| **Offline visual & TTS fixtures** | 2026-12-20 | `46a7dce` | Local CMUdict + Kokoro `af_heart` (q8 ONNX) | `evals/benchmark/media.ts` | — | 7 visual + 6 IPA fixtures + 2 real WAV renders | Synthetic visual metadata + 2 real sentences | **Deterministic fixtures** + **real offline CPU TTS** | 7/7 visual routing/license checks, 6/6 IPA/recovery checks, 2 real WAVs in 4,672 ms. | No live image search ranking or human listening panel. |
+| **Maintainability refactoring (D69)** | 2026-12-20 | `21528f4` (PR #6) | — | Static codebase analysis + 208 tests + PG 17.9 | — | Backend hubs under `src/` & `app/api/` | Vokai codebase (`50a070c` → `21528f4`) | **Static audit** + characterization & PG 17.9 verification | `generate.ts` 1,311 → 540 lines (`generateDeck` 1,215 → 287), `decks.ts` max file 1,077 → 239, fan-in 7 → 0, backend circular chains 3 → 0. | 5 client-side circular chains in `app/components/reader/lookup/` remain documented debt. |
 
-## Evidence and provenance
+## Reproducible Charts & Data Artifacts
 
-[Public study rows](2026/captures.json) contain UTC timestamps, commit prefixes, protocols, recorded versions, requested and reported settings, task, prompt version, template and assembly digests, dataset digests, response counters, latency and derived checks. The release pins seven private attempt-file digests. The prompt assembly hash covers instructions and schema, excluding the actual input. It cannot establish which occurrence was sent. The private trace reconstructs the request from the archived runner and manifest. Raw vendor streams were never assumed to exist.
+All 11 charts in `docs/benchmark/2026/charts/` are generated by `evals/benchmark/charts.ts` using pure, gradient-free SVG primitives:
 
-| 20 December 2026 UTC | Commit | Calls | Evidence |
-| --- | --- | ---: | --- |
-| Fast and balanced, combined v2 | 354f55a | 8 | [Initial study](../engineering/provider-comparison.md), two harnesses, eight shared cases |
-| Advanced | f6e2dfc | 4 | [Effort study](../engineering/effort-comparison.md) reuses those first eight attempts |
-| Interactive application | f6e2dfc | 17 | [Sanitized worker rows](2026/application.json) from the scoped Codex exec JSONL exercise. Two invalid responses and one retry included |
-| H03 | 0e985f8 | 2 | [Legacy and position-aware requests](../engineering/occurrence-ablation.md) |
-| Mining | 4835529 | 4 | [Counterbalanced schema comparison](../engineering/mining-comparison.md). Both arms kept v2 instructions |
-| Translation repair | 2a9fa8e | 6 | [Registered plan and measured outcome](repair.md). Execution is closed |
+| Chart | Source JSON | Evidence Regime |
+| --- | --- | --- |
+| `latency-by-model.svg` | `matched-2026-v1.json`, `reader-2026-v1.json`, `literary-2026-v1.json` | Live authenticated inference |
+| `semantic-cues-by-config.svg` | `matched-2026-v1.json` | Live inference · Heuristic screening |
+| `quality-vs-speed.svg` | `matched-2026-v1.json` | Live inference · Heuristic vs latency |
+| `tokens-per-exact-card.svg` | `matched-2026-v1.json`, `counters.json` | Live inference · Structural denominator |
+| `reasoning-effort-effect.svg` | `matched-2026-v1.json`, `captures.json` | Live inference (2 separate panels) |
+| `grouped-vs-individual-translation.svg` | `captures.json` | Live counterbalanced crossover |
+| `deck-scaling-controlled.svg` | `decks.json` | Controlled offline simulation |
+| `repair-burden.svg` | `decks.json`, `release-pr4.json` | Controlled offline vs Live PR #4 (separated) |
+| `repeated-occurrence-ablation.svg` | `captures.json`, `matched-2026-v1.json` | Live inference · H03 ablation & D66 |
+| `optimizations-before-after.svg` | `optimizations.json` | Live subtask / Controlled / Local CPU (tagged) |
+| `maintainability-evolution.svg` | `maintainability.json` | Static codebase audit (PR #6 / D69) |
 
-Version numbers missing from a response stay null even when a container inventory describes an installed CLI. The early ACP image was documented as 1.6.0. A configured label, an account default and a confirmed per-call choice are different levels of evidence. The [20 December catalogues](2026/catalog.json) came from metadata calls with no inference. They cannot fill historical gaps. New optional counters are retained privately and do not mutate the application table.
+## Earlier Evidence Outside the 2026 Request Ledger
 
-### Earlier evidence outside this request ledger
+[Performance history](../PERFORMANCE.md) remains the source of truth for earlier Phase 4–6 end-to-end runs (including the Phase 4.4 96/100 chapter run, Phase 5 100/100 saved-senses run, and Phase 5.1 Kokoro ONNX threading benchmark). Those workloads used different inputs and checkpoints and are never pooled with the 2026.1 matched comparison.
 
-[Performance history](../PERFORMANCE.md) is the authority for older product runs. Those reports contain summaries, with no equivalent complete per-attempt packet in this release. Keep their original settings, including the recorded Gemini 4 Hydrogen label when available. Do not infer IDs, dates, hashes or token totals from later profiles. No chapter text or generated assets are redistributed.
+## Reproduce Everything Offline
 
-| Historical probe | Recorded result |
-| --- | --- |
-| Phases 4.1 and 4.2, Antigravity | A checkpoint resumed to 10 cards. A separate 10-card run completed in 317.3 s with 30 audio clips and four retrieved images |
-| Phase 4.3, Hydrogen low | Five cards with reused analysis in 30.8 s |
-| Phase 4.4, Hydrogen low | 96 of 100, all 96 citations exact. First at 9.083 s, linguistic completion 398.174 s, media queues ended 891.723 s. 15 generation attempts included two targeted repairs and an uncertain completion |
-| Phase 5, Hydrogen low | 100 saved senses published, first at 7.304 s, linguistic completion 1,384.718 s, queues ended 3,213.733 s. 299 valid WAV headers |
-| Phase 5.1, Hydrogen low | Ten sentences with and without alignments. 10.50 versus 7.79 s and 4 versus 0 exact hits on 20 taps |
-| [Synthetic evaluation](../engineering/semantic-evaluation.md) | Evaluator controls, separate from live inference and review |
-
-These workloads used different inputs, checkpoints and pipelines. An earlier ten-card job and a later hundred-card job cannot estimate a size effect. A valid media header cannot certify pronunciation.
-
-## Reproduce
-
-Use Node 24, npm ci and the repository root. Public checks do not need an agent, user passage, credentials or the review key.
+Requires Node.js 24 and `npm ci`. No API keys, provider profiles, private passages, or review keys are required:
 
 ```sh
 npm run eval:validate
@@ -55,60 +62,9 @@ npm run benchmark:language
 npm run benchmark:decks
 npm run benchmark:media
 npm run benchmark:plan
-npm run benchmark:report
-npm run benchmark:check
+npm run benchmark:report        # regenerates README benchmark block, 2026/README.md & all 11 SVGs
+npm run benchmark:check         # CI drift check across tables and all 11 SVGs
 npm test
 ```
 
-The three benchmark runners print fresh JSON to stdout. Neither fresh timings nor fixture results replace the frozen release. Media synthesis skips if local weights are absent and can write WAVs to ignored local storage. The report generator reads only reviewed public files, regenerates both the README block and full tables and draws the latency chart. CI checks drift without writing. For 2027 create a new edition directory and generator inputs. Preserve this snapshot, the historical report and its checksums. Do not combine results across changed labels, prompts or scoring methods.
-
-Maintainers with the original private data can additionally run `npm run benchmark:inventory`. This validates and scores all 24 archived study calls against their digests and prompt traces. The worker export contains allowlisted execution metadata only. Its original scope is documented in [functional validation](../engineering/functional-validation.md). The independent [review trace](../engineering/review-findings.md) requires the original local bundle and key. Neither private replay is a prerequisite for public regeneration.
-
-## Measurement design
-
-| Dimension | Primary comparison | What remains unverified |
-| --- | --- | --- |
-| Translation | Detail preservation, invention alerts, answered and rejected cases over scheduled cases | Human fidelity, fluency and acceptable paraphrase |
-| Context | Position integrity and cue agreement on the selected span, reported separately | Sense adjudication, ambiguity and coherent examples |
-| Mining | Unique grounded targets recovered over annotated spans, extra and duplicate candidates separately | Utility of extras and level alignment |
-| Cards | Candidate ID, publication, exact evidence, supplied gloss, translation and example | Blind acceptability and semantic duplication |
-| Decks | Requested, published, first publication, language completion, terminal media state, repair and retry burden | Human utility and causal size effect |
-| Visual | Description and query presence, search attempts, selection threshold, license and provenance checks | Blind image relevance and live search latency by source |
-| Pronunciation and TTS | IPA on annotated cases, contextual variant, synthesis, WAV checks and recovery | Listener judgement of intended sense and intelligibility |
-| Efficiency | Request latency and failures, observed usage, calls and repair operations per candidate | Attributable quota and cost per accepted card |
-
-Use the [40-case pilot](../../evals/datasets/) as 20 development and 20 reserved cases. The 16 supplemental development cases include five exact pilot references. Do not count these as independent new cases. Long controlled inputs use up to 100 sentences, with historical chapter results separate. Distinguish AI-proposed cues, dictionary-checked forms and original human choices. The latter cover only 20 proposals, including 13 notes. No holdout tuning or review replacement occurred.
-
-The [repeated occurrence metric](language.md#repeated-occurrence-metric) counts omitted plus mislocated targets over expected targets. A sense alert requires a correct span and a missing or mismatched cue. Inspect the intended span, serialized request, raw adapter result, candidate join and displayed form in that order. Preserve the first supported defect and classify an unobserved cause as indeterminate. The [review summary](2026/review.json) keeps ratings and findings separate. Four internally consistent alternate senses do not imply a corrected score of 16/20.
-
-### Prospective blind rubric
-
-Use `node evals/benchmark/rubric-cli.ts path/to/private-file.json` for new reviews only. Input has version "2026.1" and rows containing a unique blindId and a ratings object. The [schema](../../evals/benchmark/rubric.ts) accepts yes, no, uncertain or null. Keep keys, comments and source material private. Example for an internally coherent alternate sense follows.
-
-```json
-{"version":"2026.1","rows":[{"blindId":"sample","ratings":{"lexical":"yes","context":"no","coherence":"yes","presentation":"yes"}}]}
-```
-
-A study card passes only with positive lexical, context, coherence, presentation, fidelity, naturalness, details, example, usefulVocabulary and pronunciation marks and an explicit negative semanticDuplicate mark. Missing or uncertain evidence stays undetermined unless a disqualifying result is known. Ambiguity, visual description, query, image and audio are scored independently. A visual review holds the returned pool fixed to test selection, then holds the query fixed to test retrieval. Record elapsed search time, resolved assets over eligible requests, provenance and refusal reason. For audio separate incorrect phoneme plans from synthesis failure and listening results.
-
-### Budget and analysis plan
-
-[Dry matrix](2026/README.md#experimental-budget) · [Protocol capabilities](providers.md)
-
-1. The original 52-request cap was raised to 148. Keep all 47 previous claims, including the six reservations. See [current accounting](2026/README.md#experimental-budget).
-2. The 96-call dry matrix is historical. The live follow-up prioritized profile verification, matched card batches, reader fidelity, deck timing and long-context translation.
-3. Compare fast, balanced and advanced within the same confirmed model, harness build and profile. Do not infer model size from a name. Recheck capabilities before dispatch. Skip unsupported cells. Counterbalance order within paired case blocks. Keep instructions, schema, item order, batch size, tool access, timeout and cache policy fixed. Compare only complete harness configurations if the effective selection cannot be established. Capture both attempts and first-pass performance.
-4. The later language and mining stage assumes 16 individual dev tasks plus two mining passages per repeat. The deck stage assumes preselected plans with 2, 4, 7 and 13 initial calls for 10, 25, 50 and 100 cards. These are estimates, separate from the executed subset. Stop with partial results at any cap. Stop on session loss, busy profile, unconfirmed requested ACP selection, changed trace, uncertain accounting, quota warning or possible paid fallback. The parent ledger must be current, single-owner and reconciled. The 47-request floor rejects earlier copies but cannot coordinate divergent replicas. Suspend other jobs on the test profile.
-5. Hypotheses include lower grouped latency with intact details, fewer sense errors with position, improved target recall with indexed instructions, and increasing repair burden with deck size. For confirmation, freeze code and labels before reserved evaluation. Determine independent passage count from pilot variance, a prespecified meaningful effect and power analysis. Repetitions measure variation, not new passages. Compare paired differences with passage-clustered intervals and multiplicity control. Publish the median, and nearest-rank p95 only with at least 20 independent timings per cell, always with sample counts. Use a quality, latency and consumption frontier, leaving a category open when evidence overlaps or the primary outcome is missing.
-
-Usage is reported only when supplied. Count input including cached tokens once and output including reported reasoning once. For an adjudicated cohort divide total measured tokens and elapsed time by accepted cards, and accepted cards by all attempts, including repairs and failures. Missing counts or a missing denominator leave the ratio unknown. No extra billing was enabled. Actual incremental spend and per-call quota deltas were not measured. A single account snapshot cannot attribute consumption. No dollar simulation is published without an exact billable model, matching dated tariff and compatible counters. Any future API simulation must separate uncached, cache-read, cache-write and output rates from actual subscription spending.
-
-## Release checklist
-
-| State | Work |
-| --- | --- |
-| Verified | Frozen study replay, app export, human audit, model menus, translation repair timing, offline deck and media checks, public report generation |
-| Verified | [Linux amd64 application build and network-isolated HTTP 200](https://github.com/DayronBrusRojas/vokai/actions/runs/50647907748) at the proposed release base 42b773c |
-| Verified | Signed-in Claude, Codex and Antigravity. Profile-dependent model catalogues and matched calls |
-| Released | PR 4 merged as 50a070c after a verified backup. Health checks, 28 migrations and retained data checked. PR 5 stays separate |
-| Partial | Timing for ten seeded cards completed. The larger live job exhausted its study limit. Human utility, listening, live image grading and reserved-set evaluation remain open |
+Maintainers holding the original private attempt packets can also run `npm run benchmark:inventory` to verify all 24 frozen study attempts against their SHA-256 digests and prompt traces. For future editions (e.g. 2027), create a new versioned directory rather than overwriting `docs/benchmark/2026/`.

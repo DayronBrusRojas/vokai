@@ -1,0 +1,338 @@
+[
+  {
+    "study": "matched",
+    "slot": 1,
+    "at": "2026-12-20T16:45:40.821Z",
+    "counts": [3161, 1814, 0, 3159, null, 4975],
+    "quotaSnapshotPresent": false
+  },
+  {
+    "study": "matched",
+    "slot": 2,
+    "at": "2026-12-20T16:45:54.090Z",
+    "counts": [8872, 951, 6912, 0, 0, 9823],
+    "quotaSnapshotPresent": false
+  },
+  {
+    "study": "matched",
+    "slot": 3,
+    "at": "2026-12-20T16:46:18.178Z",
+    "counts": [null, null, null, null, null, null],
+    "quotaSnapshotPresent": true
+  },
+  {
+    "study": "matched",
+    "slot": 4,
+    "at": "2026-12-20T16:46:31.551Z",
+    "counts": [null, null, null, null, null, null],
+    "quotaSnapshotPresent": true
+  },
+  {
+    "study": "matched",
+    "slot": 5,
+    "at": "2026-12-20T16:47:00.770Z",
+    "counts": [null, null, null, null, null, null],
+    "quotaSnapshotPresent": true
+  },
+  {
+    "study": "matched",
+    "slot": 6,
+    "at": "2026-12-20T16:47:13.578Z",
+    "counts": [null, null, null, null, null, null],
+    "quotaSnapshotPresent": true
+  },
+  {
+    "study": "matched",
+    "slot": 7,
+    "at": "2026-12-20T16:47:26.082Z",
+    "counts": [8872, 691, 6912, 0, 0, 9563],
+    "quotaSnapshotPresent": false
+  },
+  {
+    "study": "matched",
+    "slot": 8,
+    "at": "2026-12-20T16:47:43.116Z",
+    "counts": [3161, 1830, 2859, 300, null, 4991],
+    "quotaSnapshotPresent": false
+  },
+  {
+    "study": "matched",
+    "slot": 9,
+    "at": "2026-12-20T16:48:00.219Z",
+    "counts": [2929, 1146, 1109, 1818, null, 4075],
+    "quotaSnapshotPresent": false
+  },
+  {
+    "study": "matched",
+    "slot": 10,
+    "at": "2026-12-20T16:48:08.154Z",
+    "counts": [8739, 921, 6912, 0, 0, 9660],
+    "quotaSnapshotPresent": false
+  },
+  {
+    "study": "matched",
+    "slot": 11,
+    "at": "2026-12-20T16:48:31.245Z",
+    "counts": [null, null, null, null, null, null],
+    "quotaSnapshotPresent": true
+  },
+  {
+    "study": "matched",
+    "slot": 12,
+    "at": "2026-12-20T16:48:38.580Z",
+    "counts": [null, null, null, null, null, null],
+    "quotaSnapshotPresent": true
+  },
+  {
+    "study": "matched",
+    "slot": 13,
+    "at": "2026-12-20T16:48:53.057Z",
+    "counts": [null, null, null, null, null, null],
+    "quotaSnapshotPresent": true
+  },
+  {
+    "study": "matched",
+    "slot": 14,
+    "at": "2026-12-20T16:48:55.614Z",
+    "counts": [null, null, null, null, null, null],
+    "quotaSnapshotPresent": true
+  },
+  {
+    "study": "matched",
+    "slot": 15,
+    "at": "2026-12-20T16:48:58.921Z",
+    "counts": [8462, 106, 6912, 0, 0, 8568],
+    "quotaSnapshotPresent": false
+  },
+  {
+    "study": "matched",
+    "slot": 16,
+    "at": "2026-12-20T16:49:05.255Z",
+    "counts": [2537, 174, 1109, 1426, null, 2711],
+    "quotaSnapshotPresent": false
+  },
+  {
+    "study": "matched",
+    "slot": 17,
+    "at": "2026-12-20T16:49:15.112Z",
+    "counts": [2875, 1214, 1109, 1764, null, 4089],
+    "quotaSnapshotPresent": false
+  },
+  {
+    "study": "matched",
+    "slot": 18,
+    "at": "2026-12-20T16:49:23.452Z",
+    "counts": [8703, 703, 6912, 0, 0, 9406],
+    "quotaSnapshotPresent": false
+  },
+  {
+    "study": "matched",
+    "slot": 19,
+    "at": "2026-12-20T16:49:41.078Z",
+    "counts": [null, null, null, null, null, null],
+    "quotaSnapshotPresent": true
+  },
+  {
+    "study": "matched",
+    "slot": 20,
+    "at": "2026-12-20T16:49:48.706Z",
+    "counts": [null, null, null, null, null, null],
+    "quotaSnapshotPresent": true
+  },
+  {
+    "study": "matched",
+    "slot": 21,
+    "at": "2026-12-20T16:50:02.064Z",
+    "counts": [null, null, null, null, null, null],
+    "quotaSnapshotPresent": true
+  },
+  {
+    "study": "matched",
+    "slot": 22,
+    "at": "2026-12-20T16:50:04.921Z",
+    "counts": [null, null, null, null, null, null],
+    "quotaSnapshotPresent": true
+  },
+  {
+    "study": "matched",
+    "slot": 23,
+    "at": "2026-12-20T16:50:07.774Z",
+    "counts": [8462, 107, 6912, 0, 0, 8569],
+    "quotaSnapshotPresent": false
+  },
+  {
+    "study": "matched",
+    "slot": 24,
+    "at": "2026-12-20T16:50:13.190Z",
+    "counts": [2537, 171, 2535, 0, null, 2708],
+    "quotaSnapshotPresent": false
+  },
+  {
+    "study": "matched",
+    "slot": 25,
+    "at": "2026-12-20T16:50:20.004Z",
+    "counts": [3161, 2242, 3159, 0, null, 5403],
+    "quotaSnapshotPresent": false
+  },
+  {
+    "study": "matched",
+    "slot": 26,
+    "at": "2026-12-20T16:51:36.017Z",
+    "counts": [8872, 688, 6912, 0, 18, 9560],
+    "quotaSnapshotPresent": false
+  },
+  {
+    "study": "matched",
+    "slot": 27,
+    "at": "2026-12-20T16:51:54.445Z",
+    "counts": [null, null, null, null, null, null],
+    "quotaSnapshotPresent": true
+  },
+  {
+    "study": "matched",
+    "slot": 28,
+    "at": "2026-12-20T16:52:09.999Z",
+    "counts": [null, null, null, null, null, null],
+    "quotaSnapshotPresent": true
+  },
+  {
+    "study": "matched",
+    "slot": 29,
+    "at": "2026-12-20T16:52:23.071Z",
+    "counts": [null, null, null, null, null, null],
+    "quotaSnapshotPresent": true
+  },
+  {
+    "study": "matched",
+    "slot": 30,
+    "at": "2026-12-20T16:52:30.664Z",
+    "counts": [null, null, null, null, null, null],
+    "quotaSnapshotPresent": true
+  },
+  {
+    "study": "matched",
+    "slot": 31,
+    "at": "2026-12-20T16:52:38.295Z",
+    "counts": [8872, 689, 6912, 0, 0, 9561],
+    "quotaSnapshotPresent": false
+  },
+  {
+    "study": "matched",
+    "slot": 32,
+    "at": "2026-12-20T16:53:07.911Z",
+    "counts": [3161, 2108, 3159, 0, null, 5269],
+    "quotaSnapshotPresent": false
+  },
+  {
+    "study": "reader",
+    "slot": 1,
+    "at": "2026-12-20T16:59:53.828Z",
+    "counts": [8378, 186, 6912, 0, 0, 8564],
+    "quotaSnapshotPresent": false
+  },
+  {
+    "study": "reader",
+    "slot": 2,
+    "at": "2026-12-20T17:00:02.049Z",
+    "counts": [null, null, null, null, null, null],
+    "quotaSnapshotPresent": true
+  },
+  {
+    "study": "reader",
+    "slot": 3,
+    "at": "2026-12-20T17:00:08.703Z",
+    "counts": [null, null, null, null, null, null],
+    "quotaSnapshotPresent": true
+  },
+  {
+    "study": "reader",
+    "slot": 4,
+    "at": "2026-12-20T17:00:12.913Z",
+    "counts": [2316, 300, 1109, 1205, null, 2616],
+    "quotaSnapshotPresent": false
+  },
+  {
+    "study": "reader",
+    "slot": 5,
+    "at": "2026-12-20T17:00:16.104Z",
+    "counts": [null, null, null, null, null, null],
+    "quotaSnapshotPresent": false
+  },
+  {
+    "study": "reader",
+    "slot": 6,
+    "at": "2026-12-20T17:01:58.086Z",
+    "counts": [null, null, null, null, null, null],
+    "quotaSnapshotPresent": true
+  },
+  {
+    "study": "reader",
+    "slot": 7,
+    "at": "2026-12-20T17:02:01.901Z",
+    "counts": [null, null, null, null, null, null],
+    "quotaSnapshotPresent": true
+  },
+  {
+    "study": "reader",
+    "slot": 8,
+    "at": "2026-12-20T17:02:05.268Z",
+    "counts": [8369, 179, 6912, 0, 0, 8548],
+    "quotaSnapshotPresent": false
+  },
+  {
+    "study": "literary",
+    "slot": 1,
+    "at": "2026-12-20T17:04:00.781Z",
+    "counts": [null, null, null, null, null, null],
+    "quotaSnapshotPresent": true
+  },
+  {
+    "study": "literary",
+    "slot": 2,
+    "at": "2026-12-20T17:04:04.783Z",
+    "counts": [10970, 109, 6912, 0, 0, 11079],
+    "quotaSnapshotPresent": false
+  },
+  {
+    "study": "literary",
+    "slot": 3,
+    "at": "2026-12-20T17:04:10.813Z",
+    "counts": [null, null, null, null, null, null],
+    "quotaSnapshotPresent": true
+  },
+  {
+    "study": "literary",
+    "slot": 4,
+    "at": "2026-12-20T17:04:14.061Z",
+    "counts": [6132, 602, 1109, 5021, null, 6734],
+    "quotaSnapshotPresent": false
+  },
+  {
+    "study": "literary",
+    "slot": 5,
+    "at": "2026-12-20T17:04:20.228Z",
+    "counts": [null, null, null, null, null, null],
+    "quotaSnapshotPresent": false
+  },
+  {
+    "study": "aliases",
+    "slot": 1,
+    "at": "2026-12-20T17:06:09.340Z",
+    "counts": [3361, 175, 0, 3359, null, 3536],
+    "quotaSnapshotPresent": false
+  },
+  {
+    "study": "aliases",
+    "slot": 2,
+    "at": "2026-12-20T17:06:11.402Z",
+    "counts": [2609, 175, 1185, 1422, null, 2784],
+    "quotaSnapshotPresent": false
+  },
+  {
+    "study": "aliases",
+    "slot": 3,
+    "at": "2026-12-20T17:06:14.318Z",
+    "counts": [null, null, null, null, null, null],
+    "quotaSnapshotPresent": false
+  }
+]

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 422" width="880" height="422" role="img" aria-label="Repeated-word disambiguation before and after occurrence selector">
+  <title>Repeated-word disambiguation before and after occurrence selector</title>
+  <desc>Passing verified UTF-16 offset + 1-based ordinal fixed alternate-sense errors on repeated heteronyms (wind, lead, record).</desc>
+  <rect x="0.5" y="0.5" width="879" height="421" rx="10" fill="#FFFFFF" stroke="#CBD5E1" />
+  <rect x="28" y="22" width="4" height="14" rx="1" fill="#1E3A8A" />
+  <text x="40" y="33" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" letter-spacing="0.08em" fill="#1E3A8A">LIVE INFERENCE · H03 ABLATION &amp; D66 FOLLOW-UP</text>
+  <text x="28" y="59" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#0F172A">Repeated-word disambiguation before and after occurrence selector</text>
+  <text x="28" y="79" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">Passing verified UTF-16 offset + 1-based ordinal fixed alternate-sense errors on repeated heteronyms (wind, lead, record).</text>
+  <line x1="28" y1="92" x2="852" y2="92" stroke="#E2E8F0" stroke-width="1" />
+  <line x1="285.0" y1="122" x2="285.0" y2="358" stroke="#E2E8F0" stroke-width="1" />
+  <text x="285.0" y="374" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#64748B">0%</text>
+  <line x1="385.0" y1="122" x2="385.0" y2="358" stroke="#E2E8F0" stroke-width="1" />
+  <text x="385.0" y="374" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#64748B">25%</text>
+  <line x1="485.0" y1="122" x2="485.0" y2="358" stroke="#E2E8F0" stroke-width="1" />
+  <text x="485.0" y="374" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#64748B">50%</text>
+  <line x1="585.0" y1="122" x2="585.0" y2="358" stroke="#E2E8F0" stroke-width="1" />
+  <text x="585.0" y="374" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#64748B">75%</text>
+  <line x1="685.0" y1="122" x2="685.0" y2="358" stroke="#E2E8F0" stroke-width="1" />
+  <text x="685.0" y="374" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#64748B">100%</text>
+  <text x="273" y="139" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#0F172A">H03 Legacy (no offset, n=3)</text>
+  <text x="273" y="152" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#64748B">Heuristic sense cues</text>
+  <rect x="285" y="132" width="133.3" height="20" rx="3" fill="#D97706" />
+  <text x="426.3" y="146" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#0F172A">1/3</text>
+  <text x="273" y="179" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#0F172A">H03 Legacy (no offset, n=3)</text>
+  <text x="273" y="192" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#64748B">Model IPA choice</text>
+  <rect x="285" y="172" width="4.0" height="20" rx="3" fill="#B91C1C" />
+  <text x="297.0" y="186" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#0F172A">0/3</text>
+  <text x="273" y="219" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#0F172A">H03 With selector (D66, n=3)</text>
+  <text x="273" y="232" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#64748B">Heuristic sense cues</text>
+  <rect x="285" y="212" width="400.0" height="20" rx="3" fill="#0D9488" />
+  <text x="693.0" y="226" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#0F172A">3/3</text>
+  <text x="273" y="259" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#0F172A">H03 With selector (D66, n=3)</text>
+  <text x="273" y="272" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#64748B">Model IPA choice</text>
+  <rect x="285" y="252" width="266.7" height="20" rx="3" fill="#2563EB" />
+  <text x="559.7" y="266" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#0F172A">2/3</text>
+  <text x="273" y="299" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#0F172A">Matched 2026 (4 models, n=45)</text>
+  <text x="273" y="312" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#64748B">No alternate-sense cue</text>
+  <rect x="285" y="292" width="400.0" height="20" rx="3" fill="#1E3A8A" />
+  <text x="693.0" y="306" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#0F172A">45/45</text>
+  <text x="273" y="339" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#0F172A">Matched 2026 (4 models, n=45)</text>
+  <text x="273" y="352" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#64748B">Compatible IPA &amp; visual check</text>
+  <rect x="285" y="332" width="400.0" height="20" rx="3" fill="#0D9488" />
+  <text x="693.0" y="346" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#0F172A">45/45 IPA · 45/45 vis</text>
+  <line x1="28" y1="388" x2="852" y2="388" stroke="#E2E8F0" stroke-width="1" />
+  <text x="28" y="408" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#64748B">Source: docs/benchmark/2026/captures.json (0e985f8) &amp; matched-2026-v1.json · 3 recurring dev words; not unseen-text accuracy.</text>
+</svg>

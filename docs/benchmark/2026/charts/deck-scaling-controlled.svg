@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 432" width="880" height="432" role="img" aria-label="Deck generation scaling across sizes 10, 25, 50, and 100">
+  <title>Deck generation scaling across sizes 10, 25, 50, and 100</title>
+  <desc>48 runs (3/cell, 1 ms scripted delay, no audio/image search). Omissions triple calls at 100 cards (13 → 39).</desc>
+  <rect x="0.5" y="0.5" width="879" height="431" rx="10" fill="#FFFFFF" stroke="#CBD5E1" />
+  <rect x="28" y="22" width="4" height="14" rx="1" fill="#475569" />
+  <text x="40" y="33" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" letter-spacing="0.08em" fill="#475569">CONTROLLED OFFLINE REPLAY · SCRIPTED PROVIDER (NOT LIVE)</text>
+  <text x="28" y="59" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#0F172A">Deck generation scaling across sizes 10, 25, 50, and 100</text>
+  <text x="28" y="79" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">48 runs (3/cell, 1 ms scripted delay, no audio/image search). Omissions triple calls at 100 cards (13 → 39).</text>
+  <line x1="28" y1="92" x2="852" y2="92" stroke="#E2E8F0" stroke-width="1" />
+  <rect x="28" y="109" width="12" height="10" rx="2" fill="#1E3A8A" />
+  <text x="46" y="118" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500" fill="#334155">Valid (0 faults)</text>
+  <rect x="218" y="109" width="12" height="10" rx="2" fill="#2563EB" />
+  <text x="236" y="118" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500" fill="#334155">First batch failed</text>
+  <rect x="408" y="109" width="12" height="10" rx="2" fill="#D97706" />
+  <text x="426" y="118" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500" fill="#334155">Omission + repair</text>
+  <rect x="598" y="109" width="12" height="10" rx="2" fill="#B91C1C" />
+  <text x="616" y="118" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500" fill="#334155">Exhausted repairs</text>
+  <text x="28" y="146" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">A. Total model calls (median)</text>
+  <text x="436" y="146" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">B. Linguistic completion (ms, median)</text>
+  <line x1="76" y1="362.0" x2="396" y2="362.0" stroke="#E2E8F0" stroke-width="1" />
+  <text x="66" y="366.0" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#64748B">0</text>
+  <line x1="76" y1="313.0" x2="396" y2="313.0" stroke="#E2E8F0" stroke-width="1" />
+  <text x="66" y="317.0" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#64748B">15</text>
+  <line x1="76" y1="264.0" x2="396" y2="264.0" stroke="#E2E8F0" stroke-width="1" />
+  <text x="66" y="268.0" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#64748B">30</text>
+  <line x1="76" y1="215.0" x2="396" y2="215.0" stroke="#E2E8F0" stroke-width="1" />
+  <text x="66" y="219.0" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#64748B">45</text>
+  <line x1="76" y1="166.0" x2="396" y2="166.0" stroke="#E2E8F0" stroke-width="1" />
+  <text x="66" y="170.0" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#64748B">60</text>
+  <rect x="86.0" y="355.5" width="13" height="6.5" rx="2" fill="#1E3A8A" />
+  <rect x="101.0" y="348.9" width="13" height="13.1" rx="2" fill="#2563EB" />
+  <rect x="116.0" y="342.4" width="13" height="19.6" rx="2" fill="#D97706" />
+  <rect x="131.0" y="335.9" width="13" height="26.1" rx="2" fill="#B91C1C" />
+  <text x="114.0" y="380" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#0F172A">10 cards</text>
+  <rect x="166.0" y="348.9" width="13" height="13.1" rx="2" fill="#1E3A8A" />
+  <rect x="181.0" y="342.4" width="13" height="19.6" rx="2" fill="#2563EB" />
+  <rect x="196.0" y="322.8" width="13" height="39.2" rx="2" fill="#D97706" />
+  <rect x="211.0" y="309.7" width="13" height="52.3" rx="2" fill="#B91C1C" />
+  <text x="194.0" y="380" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#0F172A">25 cards</text>
+  <rect x="246.0" y="339.1" width="13" height="22.9" rx="2" fill="#1E3A8A" />
+  <rect x="261.0" y="332.6" width="13" height="29.4" rx="2" fill="#2563EB" />
+  <rect x="276.0" y="293.4" width="13" height="68.6" rx="2" fill="#D97706" />
+  <rect x="291.0" y="270.5" width="13" height="91.5" rx="2" fill="#B91C1C" />
+  <text x="274.0" y="380" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#0F172A">50 cards</text>
+  <rect x="326.0" y="319.5" width="13" height="42.5" rx="2" fill="#1E3A8A" />
+  <rect x="341.0" y="313.0" width="13" height="49.0" rx="2" fill="#2563EB" />
+  <rect x="356.0" y="234.6" width="13" height="127.4" rx="2" fill="#D97706" />
+  <rect x="371.0" y="192.1" width="13" height="169.9" rx="2" fill="#B91C1C" />
+  <text x="354.0" y="380" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#0F172A">100 cards</text>
+  <line x1="472" y1="362.0" x2="788" y2="362.0" stroke="#E2E8F0" stroke-width="1" />
+  <text x="462" y="366.0" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#64748B">0</text>
+  <line x1="472" y1="296.7" x2="788" y2="296.7" stroke="#E2E8F0" stroke-width="1" />
+  <text x="462" y="300.7" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#64748B">1,500</text>
+  <line x1="472" y1="231.3" x2="788" y2="231.3" stroke="#E2E8F0" stroke-width="1" />
+  <text x="462" y="235.3" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#64748B">3,000</text>
+  <line x1="472" y1="166.0" x2="788" y2="166.0" stroke="#E2E8F0" stroke-width="1" />
+  <text x="462" y="170.0" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#64748B">4,500</text>
+  <rect x="482.0" y="359.3" width="13" height="2.7" rx="2" fill="#1E3A8A" />
+  <rect x="497.0" y="359.3" width="13" height="2.7" rx="2" fill="#2563EB" />
+  <rect x="512.0" y="357.9" width="13" height="4.1" rx="2" fill="#D97706" />
+  <rect x="527.0" y="334.6" width="13" height="27.4" rx="2" fill="#B91C1C" />
+  <text x="510.0" y="380" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#0F172A">10 cards</text>
+  <rect x="561.0" y="359.1" width="13" height="2.9" rx="2" fill="#1E3A8A" />
+  <rect x="576.0" y="358.4" width="13" height="3.6" rx="2" fill="#2563EB" />
+  <rect x="591.0" y="355.1" width="13" height="6.9" rx="2" fill="#D97706" />
+  <rect x="606.0" y="308.1" width="13" height="53.9" rx="2" fill="#B91C1C" />
+  <text x="589.0" y="380" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#0F172A">25 cards</text>
+  <rect x="640.0" y="356.6" width="13" height="5.4" rx="2" fill="#1E3A8A" />
+  <rect x="655.0" y="355.1" width="13" height="6.9" rx="2" fill="#2563EB" />
+  <rect x="670.0" y="349.2" width="13" height="12.8" rx="2" fill="#D97706" />
+  <rect x="685.0" y="269.4" width="13" height="92.6" rx="2" fill="#B91C1C" />
+  <text x="668.0" y="380" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#0F172A">50 cards</text>
+  <rect x="719.0" y="351.6" width="13" height="10.4" rx="2" fill="#1E3A8A" />
+  <rect x="734.0" y="350.9" width="13" height="11.1" rx="2" fill="#2563EB" />
+  <rect x="749.0" y="338.7" width="13" height="23.3" rx="2" fill="#D97706" />
+  <rect x="764.0" y="186.8" width="13" height="175.2" rx="2" fill="#B91C1C" />
+  <text x="747.0" y="380" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#0F172A">100 cards</text>
+  <line x1="28" y1="398" x2="852" y2="398" stroke="#E2E8F0" stroke-width="1" />
+  <text x="28" y="418" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#64748B">Source: docs/benchmark/2026/decks.json · Repro: npm run benchmark:decks · Exhausted leaves 8/21/43/87 cards by design.</text>
+</svg>

@@ -30,10 +30,26 @@
       "cached": 0,
       "reasoning": null,
       "subsetHash": "921fc56e098b31f6cdc6f9191a79e68dc3415c728a68a6840b39c4b8d52f3165",
+      "association": {
+        "pairs": 4,
+        "invalid": [],
+        "unknown": [],
+        "duplicates": [],
+        "missing": []
+      },
       "grades": [
         {
           "id": "dev-het-01",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "record(3)",
+            "selected": "/rɪ.ˈkɔrd/",
+            "rendered": "/rə.ˈkɔrd/",
+            "compatible": true
+          },
           "ipa": "wrong",
           "example": null,
           "identity": true,
@@ -47,6 +63,15 @@
         {
           "id": "dev-het-02",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "wind",
+            "selected": "/ˈwaɪnd/",
+            "rendered": "/ˈwaɪnd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -60,6 +85,15 @@
         {
           "id": "dev-het-03",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "lead",
+            "selected": "/ˈlɛd/",
+            "rendered": "/ˈlɛd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -73,6 +107,7 @@
         {
           "id": "dev-poly-03",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -113,10 +148,26 @@
       "cached": 6912,
       "reasoning": 0,
       "subsetHash": "921fc56e098b31f6cdc6f9191a79e68dc3415c728a68a6840b39c4b8d52f3165",
+      "association": {
+        "pairs": 4,
+        "invalid": [],
+        "unknown": [],
+        "duplicates": [],
+        "missing": []
+      },
       "grades": [
         {
           "id": "dev-het-01",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "record(3)",
+            "selected": "/rɪ.ˈkɔrd/",
+            "rendered": "/rə.ˈkɔrd/",
+            "compatible": true
+          },
           "ipa": "wrong",
           "example": null,
           "identity": true,
@@ -130,6 +181,15 @@
         {
           "id": "dev-het-02",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "wind",
+            "selected": "/ˈwaɪnd/",
+            "rendered": "/ˈwaɪnd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -143,6 +203,15 @@
         {
           "id": "dev-het-03",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "lead",
+            "selected": "/ˈlɛd/",
+            "rendered": "/ˈlɛd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -156,6 +225,7 @@
         {
           "id": "dev-poly-03",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -196,10 +266,26 @@
       "cached": null,
       "reasoning": null,
       "subsetHash": "921fc56e098b31f6cdc6f9191a79e68dc3415c728a68a6840b39c4b8d52f3165",
+      "association": {
+        "pairs": 4,
+        "invalid": [],
+        "unknown": [],
+        "duplicates": [],
+        "missing": []
+      },
       "grades": [
         {
           "id": "dev-het-01",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "record",
+            "selected": "/rə.ˈkɔrd/",
+            "rendered": "/rə.ˈkɔrd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -213,6 +299,15 @@
         {
           "id": "dev-het-02",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "wind",
+            "selected": "/ˈwaɪnd/",
+            "rendered": "/ˈwaɪnd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -226,6 +321,15 @@
         {
           "id": "dev-het-03",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "lead",
+            "selected": "/ˈlɛd/",
+            "rendered": "/ˈlɛd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -239,6 +343,7 @@
         {
           "id": "dev-poly-03",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -279,10 +384,26 @@
       "cached": null,
       "reasoning": null,
       "subsetHash": "921fc56e098b31f6cdc6f9191a79e68dc3415c728a68a6840b39c4b8d52f3165",
+      "association": {
+        "pairs": 4,
+        "invalid": [],
+        "unknown": [],
+        "duplicates": [],
+        "missing": []
+      },
       "grades": [
         {
           "id": "dev-het-01",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "record",
+            "selected": "/rə.ˈkɔrd/",
+            "rendered": "/rə.ˈkɔrd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -296,6 +417,15 @@
         {
           "id": "dev-het-02",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "wind",
+            "selected": "/ˈwaɪnd/",
+            "rendered": "/ˈwaɪnd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -309,6 +439,15 @@
         {
           "id": "dev-het-03",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "lead",
+            "selected": "/ˈlɛd/",
+            "rendered": "/ˈlɛd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -322,6 +461,7 @@
         {
           "id": "dev-poly-03",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -362,10 +502,26 @@
       "cached": null,
       "reasoning": null,
       "subsetHash": "921fc56e098b31f6cdc6f9191a79e68dc3415c728a68a6840b39c4b8d52f3165",
+      "association": {
+        "pairs": 4,
+        "invalid": [],
+        "unknown": [],
+        "duplicates": [],
+        "missing": []
+      },
       "grades": [
         {
           "id": "dev-het-01",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "record(3)",
+            "selected": "/rɪ.ˈkɔrd/",
+            "rendered": "/rə.ˈkɔrd/",
+            "compatible": true
+          },
           "ipa": "wrong",
           "example": null,
           "identity": true,
@@ -379,6 +535,15 @@
         {
           "id": "dev-het-02",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "wind",
+            "selected": "/ˈwaɪnd/",
+            "rendered": "/ˈwaɪnd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -392,6 +557,15 @@
         {
           "id": "dev-het-03",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "lead",
+            "selected": "/ˈlɛd/",
+            "rendered": "/ˈlɛd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -405,6 +579,7 @@
         {
           "id": "dev-poly-03",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -445,10 +620,26 @@
       "cached": null,
       "reasoning": null,
       "subsetHash": "921fc56e098b31f6cdc6f9191a79e68dc3415c728a68a6840b39c4b8d52f3165",
+      "association": {
+        "pairs": 4,
+        "invalid": [],
+        "unknown": [],
+        "duplicates": [],
+        "missing": []
+      },
       "grades": [
         {
           "id": "dev-het-01",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "record",
+            "selected": "/rə.ˈkɔrd/",
+            "rendered": "/rə.ˈkɔrd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -462,6 +653,15 @@
         {
           "id": "dev-het-02",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "wind",
+            "selected": "/ˈwaɪnd/",
+            "rendered": "/ˈwaɪnd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -475,6 +675,15 @@
         {
           "id": "dev-het-03",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "lead",
+            "selected": "/ˈlɛd/",
+            "rendered": "/ˈlɛd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -488,6 +697,7 @@
         {
           "id": "dev-poly-03",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -528,10 +738,26 @@
       "cached": 6912,
       "reasoning": 0,
       "subsetHash": "921fc56e098b31f6cdc6f9191a79e68dc3415c728a68a6840b39c4b8d52f3165",
+      "association": {
+        "pairs": 4,
+        "invalid": [],
+        "unknown": [],
+        "duplicates": [],
+        "missing": []
+      },
       "grades": [
         {
           "id": "dev-het-01",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "record(3)",
+            "selected": "/rɪ.ˈkɔrd/",
+            "rendered": "/rə.ˈkɔrd/",
+            "compatible": true
+          },
           "ipa": "wrong",
           "example": null,
           "identity": true,
@@ -545,6 +771,15 @@
         {
           "id": "dev-het-02",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "wind",
+            "selected": "/ˈwaɪnd/",
+            "rendered": "/ˈwaɪnd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -558,6 +793,15 @@
         {
           "id": "dev-het-03",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "lead",
+            "selected": "/ˈlɛd/",
+            "rendered": "/ˈlɛd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -571,6 +815,7 @@
         {
           "id": "dev-poly-03",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -611,10 +856,26 @@
       "cached": 2859,
       "reasoning": null,
       "subsetHash": "921fc56e098b31f6cdc6f9191a79e68dc3415c728a68a6840b39c4b8d52f3165",
+      "association": {
+        "pairs": 4,
+        "invalid": [],
+        "unknown": [],
+        "duplicates": [],
+        "missing": []
+      },
       "grades": [
         {
           "id": "dev-het-01",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "record(3)",
+            "selected": "/rɪ.ˈkɔrd/",
+            "rendered": "/rə.ˈkɔrd/",
+            "compatible": true
+          },
           "ipa": "wrong",
           "example": null,
           "identity": true,
@@ -628,6 +889,15 @@
         {
           "id": "dev-het-02",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "wind",
+            "selected": "/ˈwaɪnd/",
+            "rendered": "/ˈwaɪnd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -641,6 +911,15 @@
         {
           "id": "dev-het-03",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "lead",
+            "selected": "/ˈlɛd/",
+            "rendered": "/ˈlɛd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -654,6 +933,7 @@
         {
           "id": "dev-poly-03",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -694,10 +974,18 @@
       "cached": 1109,
       "reasoning": null,
       "subsetHash": "15f6dcfbb099ae9e7233639fdd7f98fd0b23aa05e0808ec3552bbe2eb215aca0",
+      "association": {
+        "pairs": 4,
+        "invalid": [],
+        "unknown": [],
+        "duplicates": [],
+        "missing": []
+      },
       "grades": [
         {
           "id": "dev-phr-01",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": true,
           "identity": true,
@@ -711,6 +999,7 @@
         {
           "id": "dev-idm-02",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -724,6 +1013,7 @@
         {
           "id": "dev-amb-02",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -737,6 +1027,7 @@
         {
           "id": "dev-ctrl-01",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -777,10 +1068,18 @@
       "cached": 6912,
       "reasoning": 0,
       "subsetHash": "15f6dcfbb099ae9e7233639fdd7f98fd0b23aa05e0808ec3552bbe2eb215aca0",
+      "association": {
+        "pairs": 4,
+        "invalid": [],
+        "unknown": [],
+        "duplicates": [],
+        "missing": []
+      },
       "grades": [
         {
           "id": "dev-phr-01",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": true,
           "identity": true,
@@ -794,6 +1093,7 @@
         {
           "id": "dev-idm-02",
           "sense": "needs_human_review",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -807,6 +1107,7 @@
         {
           "id": "dev-amb-02",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -820,6 +1121,7 @@
         {
           "id": "dev-ctrl-01",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -860,10 +1162,18 @@
       "cached": null,
       "reasoning": null,
       "subsetHash": "15f6dcfbb099ae9e7233639fdd7f98fd0b23aa05e0808ec3552bbe2eb215aca0",
+      "association": {
+        "pairs": 4,
+        "invalid": [],
+        "unknown": [],
+        "duplicates": [],
+        "missing": []
+      },
       "grades": [
         {
           "id": "dev-phr-01",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": true,
           "identity": true,
@@ -877,6 +1187,7 @@
         {
           "id": "dev-idm-02",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -890,6 +1201,7 @@
         {
           "id": "dev-amb-02",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -903,6 +1215,7 @@
         {
           "id": "dev-ctrl-01",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -943,10 +1256,18 @@
       "cached": null,
       "reasoning": null,
       "subsetHash": "15f6dcfbb099ae9e7233639fdd7f98fd0b23aa05e0808ec3552bbe2eb215aca0",
+      "association": {
+        "pairs": 4,
+        "invalid": [],
+        "unknown": [],
+        "duplicates": [],
+        "missing": []
+      },
       "grades": [
         {
           "id": "dev-phr-01",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": true,
           "identity": true,
@@ -960,6 +1281,7 @@
         {
           "id": "dev-idm-02",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -973,6 +1295,7 @@
         {
           "id": "dev-amb-02",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -986,6 +1309,7 @@
         {
           "id": "dev-ctrl-01",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -1142,10 +1466,18 @@
       "cached": 1109,
       "reasoning": null,
       "subsetHash": "1498875fd3475952d062b44e64eadedc42ea382cda7417b4471ba943e4c9a9cf",
+      "association": {
+        "pairs": 4,
+        "invalid": [],
+        "unknown": [],
+        "duplicates": [],
+        "missing": []
+      },
       "grades": [
         {
           "id": "dev-ctx-01",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -1159,6 +1491,7 @@
         {
           "id": "dev-nar-02",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -1172,6 +1505,7 @@
         {
           "id": "dev-poly-02",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -1185,6 +1519,7 @@
         {
           "id": "dev-phr-02",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": true,
           "identity": true,
@@ -1225,10 +1560,18 @@
       "cached": 6912,
       "reasoning": 0,
       "subsetHash": "1498875fd3475952d062b44e64eadedc42ea382cda7417b4471ba943e4c9a9cf",
+      "association": {
+        "pairs": 4,
+        "invalid": [],
+        "unknown": [],
+        "duplicates": [],
+        "missing": []
+      },
       "grades": [
         {
           "id": "dev-ctx-01",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -1242,6 +1585,7 @@
         {
           "id": "dev-nar-02",
           "sense": "known_bad",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -1255,6 +1599,7 @@
         {
           "id": "dev-poly-02",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -1268,6 +1613,7 @@
         {
           "id": "dev-phr-02",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": true,
           "identity": true,
@@ -1308,10 +1654,18 @@
       "cached": null,
       "reasoning": null,
       "subsetHash": "1498875fd3475952d062b44e64eadedc42ea382cda7417b4471ba943e4c9a9cf",
+      "association": {
+        "pairs": 4,
+        "invalid": [],
+        "unknown": [],
+        "duplicates": [],
+        "missing": []
+      },
       "grades": [
         {
           "id": "dev-ctx-01",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -1325,6 +1679,7 @@
         {
           "id": "dev-nar-02",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -1338,6 +1693,7 @@
         {
           "id": "dev-poly-02",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -1351,6 +1707,7 @@
         {
           "id": "dev-phr-02",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": true,
           "identity": true,
@@ -1391,10 +1748,18 @@
       "cached": null,
       "reasoning": null,
       "subsetHash": "1498875fd3475952d062b44e64eadedc42ea382cda7417b4471ba943e4c9a9cf",
+      "association": {
+        "pairs": 4,
+        "invalid": [],
+        "unknown": [],
+        "duplicates": [],
+        "missing": []
+      },
       "grades": [
         {
           "id": "dev-ctx-01",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -1408,6 +1773,7 @@
         {
           "id": "dev-nar-02",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -1421,6 +1787,7 @@
         {
           "id": "dev-poly-02",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -1434,6 +1801,7 @@
         {
           "id": "dev-phr-02",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": true,
           "identity": true,
@@ -1590,10 +1958,18 @@
       "cached": 3159,
       "reasoning": null,
       "subsetHash": "921fc56e098b31f6cdc6f9191a79e68dc3415c728a68a6840b39c4b8d52f3165",
+      "association": {
+        "pairs": 3,
+        "invalid": [3],
+        "unknown": [],
+        "duplicates": [],
+        "missing": [3]
+      },
       "grades": [
         {
           "id": "dev-het-01",
           "sense": "missing",
+          "check": null,
           "ipa": "missing",
           "example": null,
           "identity": null,
@@ -1607,6 +1983,7 @@
         {
           "id": "dev-het-02",
           "sense": "missing",
+          "check": null,
           "ipa": "missing",
           "example": null,
           "identity": null,
@@ -1620,6 +1997,7 @@
         {
           "id": "dev-het-03",
           "sense": "missing",
+          "check": null,
           "ipa": "missing",
           "example": null,
           "identity": null,
@@ -1633,6 +2011,7 @@
         {
           "id": "dev-poly-03",
           "sense": "missing",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": null,
@@ -1673,10 +2052,26 @@
       "cached": 6912,
       "reasoning": 18,
       "subsetHash": "921fc56e098b31f6cdc6f9191a79e68dc3415c728a68a6840b39c4b8d52f3165",
+      "association": {
+        "pairs": 4,
+        "invalid": [],
+        "unknown": [],
+        "duplicates": [],
+        "missing": []
+      },
       "grades": [
         {
           "id": "dev-het-01",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "record(3)",
+            "selected": "/rɪ.ˈkɔrd/",
+            "rendered": "/rə.ˈkɔrd/",
+            "compatible": true
+          },
           "ipa": "wrong",
           "example": null,
           "identity": true,
@@ -1690,6 +2085,15 @@
         {
           "id": "dev-het-02",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "wind",
+            "selected": "/ˈwaɪnd/",
+            "rendered": "/ˈwaɪnd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -1703,6 +2107,15 @@
         {
           "id": "dev-het-03",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "lead",
+            "selected": "/ˈlɛd/",
+            "rendered": "/ˈlɛd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -1716,6 +2129,7 @@
         {
           "id": "dev-poly-03",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -1756,10 +2170,26 @@
       "cached": null,
       "reasoning": null,
       "subsetHash": "921fc56e098b31f6cdc6f9191a79e68dc3415c728a68a6840b39c4b8d52f3165",
+      "association": {
+        "pairs": 4,
+        "invalid": [],
+        "unknown": [],
+        "duplicates": [],
+        "missing": []
+      },
       "grades": [
         {
           "id": "dev-het-01",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "record",
+            "selected": "/rə.ˈkɔrd/",
+            "rendered": "/rə.ˈkɔrd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -1773,6 +2203,15 @@
         {
           "id": "dev-het-02",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "wind",
+            "selected": "/ˈwaɪnd/",
+            "rendered": "/ˈwaɪnd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -1786,6 +2225,15 @@
         {
           "id": "dev-het-03",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "lead",
+            "selected": "/ˈlɛd/",
+            "rendered": "/ˈlɛd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -1799,6 +2247,7 @@
         {
           "id": "dev-poly-03",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -1839,10 +2288,26 @@
       "cached": null,
       "reasoning": null,
       "subsetHash": "921fc56e098b31f6cdc6f9191a79e68dc3415c728a68a6840b39c4b8d52f3165",
+      "association": {
+        "pairs": 4,
+        "invalid": [],
+        "unknown": [],
+        "duplicates": [],
+        "missing": []
+      },
       "grades": [
         {
           "id": "dev-het-01",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "record(3)",
+            "selected": "/rɪ.ˈkɔrd/",
+            "rendered": "/rə.ˈkɔrd/",
+            "compatible": true
+          },
           "ipa": "wrong",
           "example": null,
           "identity": true,
@@ -1856,6 +2321,15 @@
         {
           "id": "dev-het-02",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "wind",
+            "selected": "/ˈwaɪnd/",
+            "rendered": "/ˈwaɪnd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -1869,6 +2343,15 @@
         {
           "id": "dev-het-03",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "lead",
+            "selected": "/ˈlɛd/",
+            "rendered": "/ˈlɛd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -1882,6 +2365,7 @@
         {
           "id": "dev-poly-03",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -1922,10 +2406,26 @@
       "cached": null,
       "reasoning": null,
       "subsetHash": "921fc56e098b31f6cdc6f9191a79e68dc3415c728a68a6840b39c4b8d52f3165",
+      "association": {
+        "pairs": 4,
+        "invalid": [],
+        "unknown": [],
+        "duplicates": [],
+        "missing": []
+      },
       "grades": [
         {
           "id": "dev-het-01",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "record(3)",
+            "selected": "/rɪ.ˈkɔrd/",
+            "rendered": "/rə.ˈkɔrd/",
+            "compatible": true
+          },
           "ipa": "wrong",
           "example": null,
           "identity": true,
@@ -1939,6 +2439,15 @@
         {
           "id": "dev-het-02",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "wind",
+            "selected": "/ˈwaɪnd/",
+            "rendered": "/ˈwaɪnd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -1952,6 +2461,15 @@
         {
           "id": "dev-het-03",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "lead",
+            "selected": "/ˈlɛd/",
+            "rendered": "/ˈlɛd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -1965,6 +2483,7 @@
         {
           "id": "dev-poly-03",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -2005,10 +2524,26 @@
       "cached": null,
       "reasoning": null,
       "subsetHash": "921fc56e098b31f6cdc6f9191a79e68dc3415c728a68a6840b39c4b8d52f3165",
+      "association": {
+        "pairs": 4,
+        "invalid": [],
+        "unknown": [],
+        "duplicates": [],
+        "missing": []
+      },
       "grades": [
         {
           "id": "dev-het-01",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "record",
+            "selected": "/rə.ˈkɔrd/",
+            "rendered": "/rə.ˈkɔrd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -2022,6 +2557,15 @@
         {
           "id": "dev-het-02",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "wind",
+            "selected": "/ˈwaɪnd/",
+            "rendered": "/ˈwaɪnd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -2035,6 +2579,15 @@
         {
           "id": "dev-het-03",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": false,
+            "key": "lead",
+            "selected": "/ˈlɛd/",
+            "rendered": "/ˈlɛd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -2048,6 +2601,7 @@
         {
           "id": "dev-poly-03",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -2088,10 +2642,26 @@
       "cached": 6912,
       "reasoning": 0,
       "subsetHash": "921fc56e098b31f6cdc6f9191a79e68dc3415c728a68a6840b39c4b8d52f3165",
+      "association": {
+        "pairs": 4,
+        "invalid": [],
+        "unknown": [],
+        "duplicates": [],
+        "missing": []
+      },
       "grades": [
         {
           "id": "dev-het-01",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "record(3)",
+            "selected": "/rɪ.ˈkɔrd/",
+            "rendered": "/rə.ˈkɔrd/",
+            "compatible": true
+          },
           "ipa": "wrong",
           "example": null,
           "identity": true,
@@ -2105,6 +2675,15 @@
         {
           "id": "dev-het-02",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "wind",
+            "selected": "/ˈwaɪnd/",
+            "rendered": "/ˈwaɪnd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -2118,6 +2697,15 @@
         {
           "id": "dev-het-03",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "lead",
+            "selected": "/ˈlɛd/",
+            "rendered": "/ˈlɛd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -2131,6 +2719,7 @@
         {
           "id": "dev-poly-03",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
@@ -2171,10 +2760,26 @@
       "cached": 3159,
       "reasoning": null,
       "subsetHash": "921fc56e098b31f6cdc6f9191a79e68dc3415c728a68a6840b39c4b8d52f3165",
+      "association": {
+        "pairs": 4,
+        "invalid": [],
+        "unknown": [],
+        "duplicates": [],
+        "missing": []
+      },
       "grades": [
         {
           "id": "dev-het-01",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "record(3)",
+            "selected": "/rɪ.ˈkɔrd/",
+            "rendered": "/rə.ˈkɔrd/",
+            "compatible": true
+          },
           "ipa": "wrong",
           "example": null,
           "identity": true,
@@ -2188,6 +2793,15 @@
         {
           "id": "dev-het-02",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "wind",
+            "selected": "/ˈwaɪnd/",
+            "rendered": "/ˈwaɪnd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -2201,6 +2815,15 @@
         {
           "id": "dev-het-03",
           "sense": "acceptable",
+          "check": {
+            "visual": true,
+            "conflict": false,
+            "both": true,
+            "key": "lead",
+            "selected": "/ˈlɛd/",
+            "rendered": "/ˈlɛd/",
+            "compatible": true
+          },
           "ipa": "correct",
           "example": null,
           "identity": true,
@@ -2214,6 +2837,7 @@
         {
           "id": "dev-poly-03",
           "sense": "acceptable",
+          "check": null,
           "ipa": "not_applicable",
           "example": null,
           "identity": true,
