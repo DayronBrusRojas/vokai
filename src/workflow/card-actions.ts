@@ -27,7 +27,7 @@ import {
   COMMON_SYSTEM_PROMPT,
   loadPromptsV2,
   runStructured,
-} from "./generate.ts";
+} from "./generation/model-requests.ts";
 
 export async function searchImagesForCard(
   card: StudyCard,

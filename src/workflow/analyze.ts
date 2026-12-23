@@ -17,7 +17,8 @@ import {
 import type { LanguageModelProvider } from "../domain/providers.ts";
 import { normalizePassage, vocabularySentences } from "../domain/stages.ts";
 import { resolvePromptSpec } from "../../prompts/registry.mjs";
-import { loadPromptsV2, minePassage, runStructured } from "./generate.ts";
+import { loadPromptsV2, runStructured } from "./generation/model-requests.ts";
+import { minePassage } from "./generation/vocabulary-mining.ts";
 import {
   detectLanguage,
   recoverWebDocument,

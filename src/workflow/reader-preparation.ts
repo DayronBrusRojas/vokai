@@ -12,7 +12,10 @@ import {
   finishReaderAudio,
   finishSavedTerms,
 } from "../storage/reader-preparation.ts";
-import { parseCombinedEntry, requestCombinedEntries } from "./generate.ts";
+import {
+  parseCombinedEntry,
+  requestCombinedEntries,
+} from "./generation/model-requests.ts";
 
 export async function prepareSavedTerms(signal: AbortSignal) {
   const { token, terms } = await claimSavedTerms();
