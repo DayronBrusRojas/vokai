@@ -1,6 +1,8 @@
 // Run only in a one-off release worker with the central ledger mounted.
 // No deck or review writes. Routing and generation are the released code.
 import { agentFailureKind } from "../../src/domain/agent-runtime.ts";
+import { channel } from "node:diagnostics_channel";
+import { appendFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { access, writeFile, mkdir } from "node:fs/promises";
 import { pilotLanguageModel, pilotCall } from "../../src/agents/pilot.ts";
@@ -18,7 +20,7 @@ const words =
     " ",
   );
 const root = resolve("evals/results/local");
-const dir = resolve(root, "release-pr4-v2");
+const dir = resolve(root, "release-trace-v1");
 const owner = process.env.VOKAI_PERSONAL_WORKSPACE_ID;
 async function execute() {
   if (!owner || process.env.VOKAI_EVAL_COMMIT !== "50a070c")
@@ -27,24 +29,30 @@ async function execute() {
   await access(ledgerPath);
   const parent = createRequestBudget(GLOBAL_REQUEST_CEILING, { ledgerPath });
   try {
-    if (parent.pending().length || parent.snapshot().consumed !== 83)
+    if (parent.pending().length || parent.snapshot().consumed !== 115)
       throw Error("Wrong checkpoint");
     await mkdir(dir, { recursive: true });
-    const budget = createRequestBudget(16, {
-      parent,
-      ledgerPath: resolve(dir, "budget.json"),
-    });
-    try {
-      if (budget.snapshot().consumed) throw Error("Never replay spent slots");
-      const route = await resolveRoute(owner);
-      if (route.ref !== "codex" || route.mode !== "fast" || route.model)
-        throw Error("Routing changed");
-      await pilotCall("/check", "POST", undefined, undefined, route.ref);
-      const provider = await pilotLanguageModel(owner);
-      if (provider.id !== route.provider) throw Error("Unexpected provider");
-      const dispatch = provider.generate.bind(provider);
-      let stopped = false;
-      for (const size of [10, 25]) {
+    for (const size of [10, 25]) {
+      const budget = createRequestBudget(size === 10 ? 11 : 22, {
+        parent,
+        ledgerPath: resolve(dir, size + ".budget.json"),
+      });
+      try {
+        if (budget.snapshot().consumed) throw Error("Never replay spent slots");
+        const route = await resolveRoute(owner);
+        if (route.ref !== "codex" || route.mode !== "fast" || route.model)
+          throw Error("Routing changed");
+        await pilotCall("/check", "POST", undefined, undefined, route.ref);
+        const provider = await pilotLanguageModel(owner);
+        if (
+          provider.id !== route.provider ||
+          provider.billingMode !== "existing-plan" ||
+          provider.requiresApiKey
+        )
+          throw Error("Unexpected provider");
+        const dispatch = provider.generate.bind(provider);
+        let stopped = false;
+
         const text = words
           .slice(0, size)
           .map((word) => "I found the old " + word + " near the gate.")
@@ -57,16 +65,35 @@ async function execute() {
         const calls: { task: string; ms: number; ok: boolean }[] = [];
         provider.generate = async (input, signal) => {
           if (stopped) throw Error("Arm stopped");
+          const activity = await pilotCall<{ busy: boolean }>(
+            "/activity",
+            "GET",
+            undefined,
+            undefined,
+            route.ref,
+          );
+          if (activity.busy !== false) {
+            stopped = true;
+            throw Error("Service in use");
+          }
           const task = input.prompt?.taskId ?? learningTask(input.outputSchema);
           const claim = budget.claim(
-            "release-pr4-" + size + "-" + task,
+            "release-trace-" + size + "-" + task,
             provider.id,
           );
           const start = performance.now();
           let ok = false;
+          let response: unknown = null;
+          const observed: unknown[] = [];
+          const usage = channel("vokai.benchmark.usage");
+          const collect = (value: unknown) => {
+            observed.push(value);
+          };
+          usage.subscribe(collect);
           let errorKind: string | null = null;
           try {
             const data = await dispatch(input, signal);
+            response = data;
             ok = true;
             return data;
           } catch (error) {
@@ -74,8 +101,26 @@ async function execute() {
             stopped = errorKind !== "invalid";
             throw error;
           } finally {
+            usage.unsubscribe(collect);
+            const ms = Math.round(performance.now() - start);
             budget.settle(claim, { ok, errorKind });
-            calls.push({ task, ok, ms: Math.round(performance.now() - start) });
+            calls.push({ task, ok, ms });
+            await appendFile(
+              resolve(dir, "attempts.jsonl"),
+              JSON.stringify({
+                attempt: claim.parentAttempt,
+                at: new Date().toISOString(),
+                size,
+                task,
+                ok,
+                ms,
+                errorKind,
+                input: input.data,
+                response,
+                observed,
+              }) + "\n",
+              { mode: 0o600 },
+            );
           }
         };
         const start = performance.now();
@@ -133,9 +178,18 @@ async function execute() {
         });
         console.log(JSON.stringify(row));
         if (stopped) break;
+      } catch (error) {
+        if (
+          budget.snapshot().remaining !== 0 ||
+          !budget
+            .claims()
+            .every((c) => c.outcome === "ok" || c.errorKind === "invalid")
+        )
+          throw error;
+        console.log("Arm capped", size);
+      } finally {
+        budget.release();
       }
-    } finally {
-      budget.release();
     }
   } finally {
     parent.release();

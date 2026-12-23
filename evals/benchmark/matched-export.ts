@@ -8,6 +8,11 @@ import { comparisonCandidates } from "../runners/live-compare.ts";
 import { replayDeck } from "../runners/occurrence-ablation.ts";
 import { repairInputs, scoreRepair } from "./repair.ts";
 import { loadLanguageCases } from "./language.ts";
+import {
+  screenOccurrence,
+  compatibleVariant,
+  assessEnvelope,
+} from "./occurrence-checks.ts";
 import { combinedSchema } from "../../src/workflow/generation/model-requests.ts";
 
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -132,9 +137,30 @@ for (const study of ["matched-2026-v1", "reader-2026-v1"]) {
       const entry = valid.data?.entries.find((e) => e.candidate === j + 1);
       const grade = scoreCase(c, responses[j]);
       const card = replay?.published[j];
+      const selected = responses[j]?.pronunciation;
+      const check =
+        entry && c.expectedPronunciation
+          ? {
+              ...screenOccurrence(
+                c.id,
+                entry.visualDescription,
+                entry.spanishOriginal,
+              ),
+              key: selected?.entryKey ?? null,
+              selected: selected?.ipa ?? null,
+              rendered: card?.ipa ?? null,
+              compatible: compatibleVariant(
+                c.id,
+                selected?.entryKey,
+                selected?.ipa,
+                grade.linguistic.contextualPronunciation === "correct",
+              ),
+            }
+          : null;
       return {
         id: c.id,
         sense: grade.linguistic.senseMatch,
+        check,
         ipa: grade.linguistic.contextualPronunciation,
         example: grade.linguistic.exampleCoherence.autoParticleOrRootOk,
         identity: grade.deterministic.candidateIdentityValid,
@@ -146,7 +172,15 @@ for (const study of ["matched-2026-v1", "reader-2026-v1"]) {
         strategy: entry?.visualStrategy ?? null,
       };
     });
-    rows.push({ ...common, subsetHash, grades });
+    rows.push({
+      ...common,
+      subsetHash,
+      association: assessEnvelope(
+        r.rawData,
+        cases.map((_, j) => j + 1),
+      ),
+      grades,
+    });
   }
   await writeFile(
     "docs/benchmark/2026/" + study + ".json",
