@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 422" width="880" height="422" role="img" aria-label="Reported tokens per exact replayed card (low effort)">
+  <title>Reported tokens per exact replayed card (low effort)</title>
+  <desc>Human-accepted useful card denominator is unavailable. Cache-read tokens are included once; tokenizers differ by provider.</desc>
+  <rect x="0.5" y="0.5" width="879" height="421" rx="10" fill="#FFFFFF" stroke="#CBD5E1" />
+  <rect x="28" y="22" width="4" height="14" rx="1" fill="#2563EB" />
+  <text x="40" y="33" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" letter-spacing="0.08em" fill="#2563EB">LIVE INFERENCE · STRUCTURAL DENOMINATOR (16 EXACT CARDS / MODEL)</text>
+  <text x="28" y="59" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#0F172A">Reported tokens per exact replayed card (low effort)</text>
+  <text x="28" y="79" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">Human-accepted useful card denominator is unavailable. Cache-read tokens are included once; tokenizers differ by provider.</text>
+  <line x1="28" y1="92" x2="852" y2="92" stroke="#E2E8F0" stroke-width="1" />
+  <rect x="28" y="111" width="12" height="10" rx="2" fill="#1E3A8A" />
+  <text x="46" y="120" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500" fill="#334155">Uncached input / card</text>
+  <rect x="213" y="111" width="12" height="10" rx="2" fill="#2563EB" />
+  <text x="231" y="120" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500" fill="#334155">Cached input / card</text>
+  <rect x="398" y="111" width="12" height="10" rx="2" fill="#0D9488" />
+  <text x="416" y="120" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500" fill="#334155">Output / card</text>
+  <rect x="583" y="111" width="12" height="10" rx="2" fill="#F1F5F9" stroke="#94A3B8" stroke-dasharray="3 2" />
+  <text x="601" y="120" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500" fill="#334155">Unavailable</text>
+  <line x1="205.0" y1="142" x2="205.0" y2="352" stroke="#E2E8F0" stroke-width="1" />
+  <text x="205.0" y="368" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#64748B">0</text>
+  <line x1="333.8" y1="142" x2="333.8" y2="352" stroke="#E2E8F0" stroke-width="1" />
+  <text x="333.8" y="368" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#64748B">700</text>
+  <line x1="462.5" y1="142" x2="462.5" y2="352" stroke="#E2E8F0" stroke-width="1" />
+  <text x="462.5" y="368" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#64748B">1,400</text>
+  <line x1="591.3" y1="142" x2="591.3" y2="352" stroke="#E2E8F0" stroke-width="1" />
+  <text x="591.3" y="368" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#64748B">2,100</text>
+  <line x1="720.0" y1="142" x2="720.0" y2="352" stroke="#E2E8F0" stroke-width="1" />
+  <text x="720.0" y="368" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#64748B">2,800</text>
+  <text x="193" y="164" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#0F172A">claude-sonnet-5-5</text>
+  <text x="193" y="178" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#64748B">Claude Code</text>
+  <rect x="205" y="152" width="77.6" height="26" fill="#1E3A8A" />
+  <rect x="282.6" y="152" width="61.8" height="26" fill="#2563EB" />
+  <rect x="344.4" y="152" width="72.2" height="26" fill="#0D9488" />
+  <text x="424.6" y="169" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="700" fill="#0F172A">1,151 tok/card</text>
+  <text x="193" y="218" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#0F172A">gpt-6.3-astra</text>
+  <text x="193" y="232" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#64748B">Codex CLI</text>
+  <rect x="205" y="206" width="86.7" height="26" fill="#1E3A8A" />
+  <rect x="291.7" y="206" width="317.8" height="26" fill="#2563EB" />
+  <rect x="609.5" y="206" width="37.5" height="26" fill="#0D9488" />
+  <text x="655.0" y="223" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="700" fill="#0F172A">2,403 tok/card</text>
+  <text x="193" y="272" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#0F172A">gemini-4-hydrogen</text>
+  <text x="193" y="286" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#64748B">Antigravity ACP</text>
+  <rect x="205" y="260" width="340" height="26" rx="4" fill="#F1F5F9" stroke="#94A3B8" stroke-dasharray="4 3" />
+  <text x="215" y="277" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#64748B">Not reported by provider (ACP exposes context occupancy only)</text>
+  <text x="193" y="326" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#0F172A">gemini-helium</text>
+  <text x="193" y="340" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#64748B">Antigravity ACP</text>
+  <rect x="205" y="314" width="340" height="26" rx="4" fill="#F1F5F9" stroke="#94A3B8" stroke-dasharray="4 3" />
+  <text x="215" y="331" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#64748B">Not reported by provider (ACP exposes context occupancy only)</text>
+  <line x1="28" y1="388" x2="852" y2="388" stroke="#E2E8F0" stroke-width="1" />
+  <text x="28" y="408" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#64748B">Source: docs/benchmark/2026/matched-2026-v1.json &amp; counters.json · Missing ACP counts are shown as unavailable, never zero.</text>
+</svg>

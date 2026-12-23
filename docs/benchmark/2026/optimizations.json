@@ -1,0 +1,68 @@
+{
+  "edition": "2026.1",
+  "date": "2026-12-20",
+  "note": "Each panel originates from a distinct workload and measurement regime; do not combine live subtask timings, controlled offline replays, and local CPU probes into a single composite speedup.",
+  "liveTranslationRepair": {
+    "evidenceKind": "live_inference",
+    "source": "docs/benchmark/repair.md",
+    "dataset": "docs/benchmark/2026/captures.json",
+    "commit": "2a9fa8e",
+    "provider": "antigravity",
+    "harness": "antigravity-acp 1.6.0",
+    "reportedModel": "Gemini Helium · low",
+    "sample": "2 counterbalanced rounds (6 live calls, translations@v2)",
+    "serialMedianMs": 4795,
+    "groupedMedianMs": 2463.5,
+    "rounds": [
+      { "round": 1, "serialMs": 4689, "groupedMs": 2412 },
+      { "round": 2, "serialMs": 4901, "groupedMs": 2515 }
+    ]
+  },
+  "offlineBoundedRepair": {
+    "evidenceKind": "controlled_offline_replay",
+    "source": "docs/engineering/generation-performance.md",
+    "script": "scripts/benchmark-generation.ts",
+    "baselineCommit": "3727fd5",
+    "optimizedCommit": "4b9d6d1",
+    "sample": "7 runs after warmup, 4 missing pairs, 25 ms scripted response delay",
+    "callsBefore": 9,
+    "callsAfter": 3,
+    "firstCardMsBefore": 277,
+    "firstCardMsAfter": 91,
+    "endMsBefore": 278,
+    "endMsAfter": 92
+  },
+  "kokoroOnnxThreading": {
+    "evidenceKind": "local_cpu_benchmark",
+    "source": "docs/PERFORMANCE.md#phase-51--smart-reader",
+    "sample": "Same real-chapter utterances, q8 Kokoro model, 2 intra-op threads + idle spinning off vs ONNX default",
+    "metrics": [
+      {
+        "label": "Model load (s)",
+        "unit": "s",
+        "before": 4.01,
+        "after": 2.06
+      },
+      {
+        "label": "Warm word (s)",
+        "unit": "s",
+        "before": 7.63,
+        "after": 3.95
+      },
+      {
+        "label": "Warm sentence (s)",
+        "unit": "s",
+        "before": 16.5,
+        "after": 11.68
+      },
+      {
+        "label": "CPU / sentence (s)",
+        "unit": "s",
+        "before": 43.38,
+        "after": 14.8
+      }
+    ],
+    "rssMiBBefore": 448,
+    "rssMiBAfter": 398
+  }
+}

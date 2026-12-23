@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 438" width="880" height="438" role="img" aria-label="Effect of requested reasoning effort on latency and cue hits">
+  <title>Effect of requested reasoning effort on latency and cue hits</title>
+  <desc>Increasing effort raised latency across both studies without monotonic gains in heuristic sense-cue agreement.</desc>
+  <rect x="0.5" y="0.5" width="879" height="437" rx="10" fill="#FFFFFF" stroke="#CBD5E1" />
+  <rect x="28" y="22" width="4" height="14" rx="1" fill="#1E3A8A" />
+  <text x="40" y="33" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" letter-spacing="0.08em" fill="#1E3A8A">LIVE INFERENCE · TWO SEPARATE STUDIES (DO NOT POOL)</text>
+  <text x="28" y="59" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#0F172A">Effect of requested reasoning effort on latency and cue hits</text>
+  <text x="28" y="79" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#64748B">Increasing effort raised latency across both studies without monotonic gains in heuristic sense-cue agreement.</text>
+  <line x1="28" y1="92" x2="852" y2="92" stroke="#E2E8F0" stroke-width="1" />
+  <text x="28" y="118" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">A. Matched explicit models (paired batch 0)</text>
+  <text x="28" y="133" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#64748B">Blue = low · Amber = medium (2 calls each on identical 4 targets)</text>
+  <text x="455" y="118" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#0F172A">B. Historical defaults (8 dev cases, n=2)</text>
+  <text x="455" y="133" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#64748B">Sense cues in parentheses · Higher effort ≠ higher hits</text>
+  <line x1="442" y1="106" x2="442" y2="392" stroke="#E2E8F0" />
+  <text x="165" y="186" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#0F172A">gemini-4-hydrogen</text>
+  <rect x="175" y="166" width="84.8" height="14" rx="2" fill="#2563EB" />
+  <text x="265.8" y="177" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#0F172A">9,256 ms</text>
+  <rect x="175" y="183" width="115.0" height="14" rx="2" fill="#D97706" />
+  <text x="296.0" y="194" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#334155">12,547 ms</text>
+  <text x="165" y="240" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#0F172A">gemini-helium</text>
+  <rect x="175" y="220" width="72.4" height="14" rx="2" fill="#2563EB" />
+  <text x="253.4" y="231" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#0F172A">7,903 ms</text>
+  <rect x="175" y="237" width="118.1" height="14" rx="2" fill="#D97706" />
+  <text x="299.1" y="248" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#334155">12,886 ms</text>
+  <text x="165" y="294" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#0F172A">claude-sonnet-5-5</text>
+  <rect x="175" y="274" width="127.4" height="14" rx="2" fill="#2563EB" />
+  <text x="308.4" y="285" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#0F172A">13,901 ms</text>
+  <rect x="175" y="291" width="133.6" height="14" rx="2" fill="#D97706" />
+  <text x="314.6" y="302" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#B91C1C">14,574 ms (1 err)</text>
+  <text x="165" y="348" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#0F172A">gpt-6.3-astra</text>
+  <rect x="175" y="328" width="182.0" height="14" rx="2" fill="#2563EB" />
+  <text x="363.0" y="339" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#0F172A">19,852 ms</text>
+  <rect x="175" y="345" width="154.8" height="14" rx="2" fill="#D97706" />
+  <text x="335.8" y="356" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#334155">16,891 ms</text>
+  <text x="555" y="180" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#0F172A">AG · fast (low)</text>
+  <rect x="565" y="168" width="52.5" height="15" rx="2" fill="#2563EB" />
+  <text x="622.5" y="179" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#334155">6,888 ms (6/8)</text>
+  <text x="555" y="216" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#0F172A">AG · balanced</text>
+  <rect x="565" y="204" width="73.4" height="15" rx="2" fill="#0D9488" />
+  <text x="643.4" y="215" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#334155">9,627 ms (8/8)</text>
+  <text x="555" y="252" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#0F172A">AG · advanced</text>
+  <rect x="565" y="240" width="161.1" height="15" rx="2" fill="#1E3A8A" />
+  <text x="731.1" y="251" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#334155">21,129 ms (6/8)</text>
+  <text x="555" y="288" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#0F172A">Codex · fast</text>
+  <rect x="565" y="276" width="111.8" height="15" rx="2" fill="#2563EB" />
+  <text x="681.8" y="287" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#334155">14,663 ms (5/8)</text>
+  <text x="555" y="324" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#0F172A">Codex · balanced</text>
+  <rect x="565" y="312" width="105.0" height="15" rx="2" fill="#0D9488" />
+  <text x="675.0" y="323" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#334155">13,771 ms (6/8)</text>
+  <text x="555" y="360" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" fill="#0F172A">Codex · advanced</text>
+  <rect x="565" y="348" width="163.9" height="15" rx="2" fill="#1E3A8A" />
+  <text x="733.9" y="359" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#334155">21,493 ms (6/8)</text>
+  <line x1="28" y1="404" x2="852" y2="404" stroke="#E2E8F0" stroke-width="1" />
+  <text x="28" y="424" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" fill="#64748B">Source: docs/benchmark/2026/matched-2026-v1.json (Panel A) &amp; captures.json (Panel B) · Codex effort is CLI arg only.</text>
+</svg>
