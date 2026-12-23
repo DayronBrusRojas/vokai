@@ -1,37 +1,77 @@
 # Architecture
 
+Vokai is a modular monolith built with Next.js 16 (App Router), TypeScript, and UTF-8 PostgreSQL, paired with an independent background worker and isolated provider pilot services. The domain model (`src/domain/`) stays independent of Next.js, PostgreSQL, and vendor SDKs.
+
 ```mermaid
 flowchart LR
-  UI[Next.js Spanish UI] --> API[Session-scoped API]
-  API --> DB[(PostgreSQL UTF-8)]
-  DB --> W[Single leased worker]
-  W --> RT[Agent runtime]
-  RT --> LLM[Approved provider]
-  W --> PH[CMUdict + Phonemizer IPA]
-  W --> KO[Kokoro CPU + Spliced Phonemes]
-  W --> IMG[Commons + Wikipedia + Openverse]
-  W --> FS[(Durable media volume)]
+  UI[Next.js Spanish UI\napp/] --> API[Session-Scoped API\napp/api/]
+  API --> MOD[Domain Modules\nsrc/modules/]
+  API --> WF[Workflow Coordinators\nsrc/workflow/]
+  MOD --> DB[(PostgreSQL UTF-8\n28 migrations)]
+  WF --> DB
+  DB -->|FOR UPDATE SKIP LOCKED\nlease + fencing token| W[Background Worker\nscripts/worker.ts]
+  W --> GEN[Modular Generation Pipeline\nsrc/workflow/generation/]
+  GEN --> RT[Agent Connections & Pilot Client\nsrc/agents/ + src/modules/agent-connections/]
+  RT --> PILOT[Isolated Provider Services\ndeploy/antigravity, codex, claude]
+  GEN --> PH[CMUdict + Heteronym Phonetics\nsrc/domain/phonetics/]
+  GEN --> KO[Kokoro Local CPU TTS\nsrc/providers/kokoro*.ts]
+  GEN --> IMG[Hybrid Visual Engine\nsrc/domain/visuals/]
+  GEN --> FS[(Durable Media Volume\nsrc/storage/media.ts)]
   API --> FS
-  Panel[deska/spike paused] -. Preserved outside critical path .-> W
+  Panel[deska/spike\npaused prototype] -. Preserved outside critical path .-> WF
 ```
 
-Next.js validates requests and reports progressive job state. PostgreSQL locks a job and issues a lease. The worker checks the lease every five seconds and stores the selected passage and candidates as a generation plan. Valid linguistic cards become visible before images and audio. Each media queue persists its own completion marker. Clean shutdown returns leased work to the queue. Pausing revokes the lease and keeps checkpoints.
+## Core Engineering Pillars (Post-D69)
 
-The founder's existing Oracle Cloud VPS and Dokploy are the deployment target. The Compose configuration separates web, worker, migrations and UTF-8 PostgreSQL and shares durable media storage. Keep a staging environment and run the VPS benchmark before public exposure. Connected accounts require the additional runtime isolation described separately. [Deployment](DOKPLOY_DEPLOYMENT.md) · [Agent security](AGENT_SECURITY.md)
-## Source and media boundaries
+### 1. Separation of Responsibilities
+- **Pure domain (`src/domain/`)**: Contracts, Zod schemas, UTF-16 occurrence identity (`study-evidence.ts`), typed error policies (`agent-runtime.ts`), visual lexicon/scoring (`visuals/lexicon.ts`, `visuals/scoring.ts`), and phonetic tables/ARPAbet rendering (`phonetics/tables.ts`, `phonetics/arpabet.ts`) with zero framework or database imports.
+- **Vertical domain modules (`src/modules/`)**: Cohesive boundaries for `agent-connections/` and `preferences/`, exposing explicit `policy.ts` (client/server pure rules), `server.ts` (server-only orchestration), and `schemas/` entry points.
+- **Workflow orchestration (`src/workflow/`)**: Coordinates multi-stage ingestion, web navigation (`web-navigation.ts`), reading lookups (`reading-vocabulary.ts`), and deck generation (`generate.ts`) while keeping HTTP routes (`app/api/`) thin validation and session boundaries.
+- **Persistence (`src/storage/`)**: Isolated PostgreSQL repositories behind stable facades (`decks.ts`, `readings.ts`, `media.ts`), with zero raw SQL inside Next.js Route Handlers.
 
-URL creation first enqueues a session-scoped job in `vokai_document_analysis`. Migration `005_document_analysis.sql` supplies a recoverable lease and one active analysis per workspace. The same worker persists each real analysis stage and stores the classified excerpt, paragraph offsets and grounded candidates. A successful preview can be reopened for the same URL and level for 24 hours, with explicit refresh available. Confirmation references the analysis ID and sends selected candidate identifiers and settings. Its separate idempotency key allows multiple decks from the same reading and safe retransmission of the same request.
+### 2. Modular Generation Pipeline (D69)
+`src/workflow/generate.ts` acts as a thin coordinator over focused stage modules under `src/workflow/generation/`:
+- `metrics.ts`: stage clocks, visual coverage, progress snapshots, and `[10, 30, 50, 70, 100]` publication milestones.
+- `candidate-preparation.ts`: passage extraction, UTF-16 occurrence resolution, resume deduplication, and progressive batch partitioning (`4`/`8` combined vs `2`/`3` split).
+- `vocabulary-mining.ts` & `model-requests.ts`: versioned prompt dispatch and structured output parsing.
+- `entry-association.ts`: atomic candidate ID pairing (H01), duplicate/unknown ID rejection, and cache-vs-fresh disjointness.
+- `linguistic-batch.ts`: CMUdict variant hints, combined/split enrichment, example-root checks, bounded 4-item group repair with singleton fallback, and Spanish localization validation.
+- `card-assembly.ts`: sense deduplication, visual strategy routing, phonetic resolution, prepared-audio reuse, `studyCardSchema` validation, and `validateDeckResult` provenance checks.
+- `media-audio.ts` & `media-images.ts`: independent, checkpointed multimedia queues.
 
-The extractor uses LinkeDOM for structural cleanup and Mozilla Readability when paragraph structure is sparse. The public fetcher validates HTTPS and DNS, connects using only the approved IP addresses for each hop while retaining TLS hostname verification, caps bytes and time, and enforces an optional allowlist on every hop. The document model receives bounded plain text blocks and can return only IDs and categories. JavaScript rendering would require an isolated, credential-free renderer with equivalent network controls for subresources. The current server reports that JavaScript is needed and offers paste.
+### 3. Persistence & Storage Boundaries
+- **Deck storage (`src/storage/decks.ts` + `src/storage/decks/`)**: 40-line facade over 8 subdomain modules (`types.ts`, `queries.ts`, `lifecycle.ts`, `jobs.ts`, `media-state.ts`, `card-edits.ts`, `card-operations.ts`, `reviews.ts`).
+- **Reading & dictionary storage**: `src/storage/readings.ts` (with subdomain split), PostgreSQL-backed 62,409-headword FreeDict+WikDict contextual dictionary (`CC BY-SA 4.0`), chapter annotations (highlights, notes, strokes anchored by paragraph index and UTF-16 offset), and cached Spanish audiobook translations.
+- **Migrations (`db/001`–`db/028`)**: Additive UTF-8 PostgreSQL schema verified for both clean installs and populated upgrades via `npm run test:postgres`.
 
-The URL path (`src/workflow/source.ts` + `src/http/public-fetch.ts`) enforces SSRF-safe public HTTPS resolution (blocking `localhost`, RFC1918 private networks, loopback, link-local metadata `169.254.169.254`, non-443 ports, and disallowed redirects with DNS/IP validation) and parses bounded readable article text and title. Setting `VOKAI_STRICT_ARTICLE_HOSTS=1` restricts URLs strictly to `VOKAI_ARTICLE_HOSTS`; setting `VOKAI_DISABLE_URLS=1` restricts creation to pasted text. Imported passages and model output are untrusted data validated via Zod and exact UTF-16 slice alignment. Media downloads (`src/storage/media.ts`) enforce public HTTPS + magic-byte validation (`JPEG`/`PNG`/`WebP`, max 2 MB) for both retrieved thumbnails and user uploads.
+### 4. AI Providers & Isolation
+- **Authoritative prompt registry (`prompts/registry.mjs`)**: Versions all tasks and templates, computing SHA-256 `templateHash` and `assembledHash` per attempt (H04).
+- **Shared pilot boundary (`deploy/shared/pilot-handler.mjs`)**: Antigravity ACP (`deploy/antigravity/`), Codex CLI (`deploy/codex/`), and opt-in Claude Code (`deploy/claude/`) run in isolated containers on existing operator-authenticated profiles (zero API-key collection, zero tool execution during learning turns, no silent paid fallback).
+- **First-class connections (`src/modules/agent-connections/`)**: UUID-backed profiles, single primary per owner, per-task routes (`decks`, `reader`, `translation`), and job-pinned routing so interrupted jobs pause on session/quota loss instead of silently switching accounts (D63). [Agent runtime](AGENT_RUNTIME.md) · [Authentication](AGENT_AUTHENTICATION.md) · [Security](AGENT_SECURITY.md)
 
-## Reasoning and study in Phase 4.2
+### 5. Owner-Scoped Preferences (D62)
+`src/modules/preferences/` resolves voice, narration, contextual lookup engine, and study settings with explicit precedence: **explicit reading/deck override → owner PostgreSQL sparse patch → typed defaults**. Concurrent updates use atomic field comparison and per-scope revisions while keeping existing queued jobs immutable. [Shared preferences](engineering/shared-preferences.md)
 
-The worker receives a verified workspace-scoped connected agent for document analysis and generation. Card field regeneration resolves the same account, while phonetic regeneration remains deterministic. Previously configured text adapters and their settings endpoint are retired. Existing decks, cards, progress, media and review events retain their storage formats. Connected visual generation uses the independent capability boundary. The current pilot exposes text, while verified reusable image search and manual uploads remain available.
+### 6. Deterministic Validation & Network Safety
+- **Untrusted data boundaries**: Imported HTML/files and LLM responses are validated with Zod (`studyCardSchema`, `combinedOutputSchema`), exact UTF-16 slice alignment (`resolveCandidateOccurrence`, H02), and atomic ID checks (`indexCombinedBatch`, H01).
+- **SSRF-safe public fetch (`src/http/public-fetch.ts` + `src/workflow/source.ts`)**: Enforces public HTTPS (port 443), validates DNS/IP per redirect hop (blocking loopback, RFC1918, and cloud metadata `169.254.169.254`), caps bytes/time, and supports optional strict host allowlists (`VOKAI_STRICT_ARTICLE_HOSTS`).
+- **Media safety (`src/storage/media.ts`)**: Enforces public HTTPS and magic-byte validation (`JPEG`/`PNG`/`WebP`, max 2 MB) for retrieved images and uploads.
 
-The structured-run boundary records execution metadata before and after each worker request. An execution belongs to an analysis or a generation job. Usage queries associate the original analysis with later decks without copying records. The account history can also show an analysis that never produced a deck. [Execution telemetry](AGENT_USAGE.md)
+### 7. Asynchronous Processing, Leases & Fencing
+- **Worker coordination (`scripts/worker.ts` + `src/storage/decks/jobs.ts`)**: Claims queued deck jobs and document analyses with `FOR UPDATE SKIP LOCKED`, issues a 5-second renewable lease and monotonic `lease_token`.
+- **Fencing & edit preservation**: Every checkpoint, media update, and job completion checks `lease_token`, rejecting stale workers after crash or pause. User edits use optimistic card revisions (`card-edits.ts`) and survive background media updates and job retries.
+- **Typed failure policies (`src/domain/agent-runtime.ts`, H06)**: Classifies 11 failure kinds (`quota`, `session`, `busy`, `timeout`, `unavailable`, `network`, `bad_gateway`, `invalid`, `insufficient_content`, `storage_failure`, `cancelled`) governing retry, pause, and HTTP status mapping (`db/025_error_kind.sql`).
 
-## Modular backend boundaries (D69)
+### 8. Multimedia Resolution & Recovery (H05)
+- **Pronunciation & TTS**: Deterministic CMUdict + heteronym rules (`src/domain/phonetics/`) with local CPU Kokoro synthesis (`en-US`, `en-GB`, plus Spanish audiobook voices `ef_dora`/`em_alex`/`em_santa` paired with local `Xenova/opus-mt-en-es`). Worker defaults to 2 ONNX intra-op threads with idle spinning disabled to curb CPU contention.
+- **Hybrid visual engine (`src/domain/visuals/`)**: Pure classifier/scorer (`lexicon.ts`, `scoring.ts`) routes concrete physical senses to licensed Wikimedia Commons, Wikipedia PageImages, and Openverse search (`resolver.ts`), reuses `vokai_approved_visual`, and keeps unverified/abstract items honestly `pending` or `omitted`.
+- **7-state partial media recovery**: `mediaCheckpoint` tracks `pending`, `available`, `partial`, `retryable_failure`, `permanent_failure`, `omitted`, and `exhausted` with bounded exponential backoff so clip-only audio resume never overwrites valid clips or user edits. [Partial media recovery](engineering/partial-media-recovery.md)
 
-Core backend hubs expose stable facades over cohesive submodules: `src/workflow/generate.ts` coordinates stage modules under `src/workflow/generation/` (`metrics`, `candidate-preparation`, `linguistic-batch`, `card-assembly`, `entry-association`, `model-requests`, `vocabulary-mining`, `media-images`, `media-audio`), `src/storage/decks.ts` re-exports eight PostgreSQL persistence subdomains under `src/storage/decks/` (`types`, `queries`, `lifecycle`, `jobs`, `media-state`, `card-edits`, `card-operations`, `reviews`), and `src/domain/visuals.ts` and `src/domain/phonetics.ts` separate pure policy/tables from multi-provider or contextual resolution. Pure DOM/URL navigation lives in `src/workflow/web-navigation.ts` (zero backend circular imports), and reading vocabulary orchestration lives in `src/workflow/reading-vocabulary.ts`. [Maintainability refactoring](engineering/maintainability-refactoring.md)
+### 9. Testing, Evals & Reproducibility
+- **Automated suite (`npm test`)**: 230+ Node 24 tests covering domain invariants, PGlite storage/transactions, provider contracts, D69 characterization tests, and benchmark/chart consistency.
+- **Native PostgreSQL 17.9 (`npm run test:postgres`)**: Spins up an isolated temporary UTF-8 cluster verifying all 28 migrations, populated upgrades, competing `SKIP LOCKED` claims, expired lease takeover, fencing-token rejection, and edit preservation.
+- **Vokai Evals & Language Benchmark**: 40-case `pilot-v1` (20 dev / 20 holdout) + 16-case `language-2026.1` offline suite, drift-checked tables and SVG charts (`npm run benchmark:check`), and the zero-credential offline Lantern demo (`npm run demo`).
+
+## Deployment Target
+
+The founder's Oracle Cloud VPS with Dokploy runs separate `web`, `worker`, `migrate`, UTF-8 `postgres`, and isolated provider pilot containers sharing a durable media volume. [Deployment guide](DOKPLOY_DEPLOYMENT.md) · [Maintainability audit (D69)](engineering/maintainability-refactoring.md)

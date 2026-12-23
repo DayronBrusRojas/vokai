@@ -4,13 +4,13 @@ This directory documents verifiable engineering improvements to Vokai's reading-
 
 Every report separates **verified behavior**, **synthetic offline validation**, and **pending live experiments** so developers, reviewers, and researchers can reproduce claims without guessing.
 
-[Vokai Language Benchmark · 2026 Edition](../benchmark/2026/README.md) links the per-call evidence, live repair measurement, controlled deck runs and approval budget. See the [engineering report and outstanding checks](../benchmark/README.md).
+[Vokai Language Benchmark · 2026 Edition](../benchmark/2026/README.md) publishes all verified tables, **11 reproducible SVG charts**, per-call metadata, token counters (`counters.json`), controlled deck runs, and request accounting. See the [complete experimental evidence matrix and protocol](../benchmark/README.md).
 
 Start with the [offline walkthrough, native database check and evidence matrix](release-replay.md).
 
 ## Maintainability and modularization · 2026-12-20
 
-- [Maintainability audit and modularization (D69)](maintainability-refactoring.md): before/after metrics, cohesive decomposition of `src/workflow/generate.ts`, `src/storage/decks.ts`, `src/domain/visuals.ts`, `src/domain/phonetics.ts`, elimination of all three backend circular dependencies, thinned vocabulary route handler, native PostgreSQL 17.9 verification, and characterization tests (`208/208` passing on `main`).
+- [Maintainability audit and modularization (D69)](maintainability-refactoring.md): before/after metrics, cohesive decomposition of `src/workflow/generate.ts`, `src/storage/decks.ts`, `src/domain/visuals.ts`, `src/domain/phonetics.ts`, elimination of all three backend circular dependencies, thinned vocabulary route handler, native PostgreSQL 17.9 verification, and characterization tests (PR #6 merged into `main`).
 
 ## Live results and release · 2026-12-20
 
