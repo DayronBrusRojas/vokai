@@ -23,7 +23,8 @@ import { resolveCandidateOccurrence } from "../src/domain/study-evidence.ts";
 import { combinedOutputSchema } from "../src/workflow/generation/model-requests.ts";
 
 test("createRequestBudget enforces hard cap across retries and rejects invalid caps", () => {
-  assert.throws(() => createRequestBudget(53));
+  assert.equal(createRequestBudget(148).snapshot().limit, 148);
+  assert.throws(() => createRequestBudget(149));
   assert.throws(() => createRequestBudget(-1));
 
   const budget = createRequestBudget(2);

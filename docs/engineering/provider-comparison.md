@@ -78,3 +78,7 @@ node --experimental-strip-types evals/runners/ablation-replay-cli.ts       # off
 ```
 
 Raw captures, budget ledgers and the review key stay in `evals/results/local/` and on the private host. They are not committed: the per-case outputs would reveal the providers before the blind review.
+
+## 2026 evidence update
+
+This report preserves its original checkpoint. See the [versioned inventory](../benchmark/README.md), [per-call study metadata](../benchmark/2026/captures.json) and [later repair experiment and cumulative budget](../benchmark/2026/README.md#translation-repair). Missing model IDs and effort fields remain unknown.

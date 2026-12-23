@@ -4,6 +4,8 @@ This directory documents verifiable engineering improvements to Vokai's reading-
 
 Every report separates **verified behavior**, **synthetic offline validation**, and **pending live experiments** so developers, reviewers, and researchers can reproduce claims without guessing.
 
+[Vokai Language Benchmark · 2026 Edition](../benchmark/2026/README.md) links the per-call evidence, live repair measurement, controlled deck runs and approval budget. See the [engineering report and outstanding checks](../benchmark/README.md).
+
 Start with the [offline walkthrough, native database check and evidence matrix](release-replay.md).
 
 ## Maintainability and modularization · 2026-12-20
@@ -69,7 +71,7 @@ The [original H03 reproduction](../../tests/repro/baseline-h01-h06.test.ts) show
 
 The [selector change](occurrence-ablation.md) closes one source of ambiguity. A [partial blind review](review-findings.md) traced four wrong-occurrence proposals to ambiguous legacy inputs. General contextual accuracy remains unknown. The full v3 instructions still need live evaluation.
 
-The [updated register](mining-comparison.md#cumulative-request-register) accounts for 41/52 slots including application reservations.
+The [mining checkpoint](mining-comparison.md#cumulative-request-register) accounted for 41/52 slots including application reservations. The [translation study](../benchmark/2026/README.md#experimental-budget) brings the ledger to 47/52.
 
 ## Related Existing Docs
 

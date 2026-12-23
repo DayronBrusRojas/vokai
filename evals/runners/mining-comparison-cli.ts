@@ -1,3 +1,4 @@
+import { requireBenchmarkCheckpoint } from "./budget-ledger.ts";
 import { mkdir, appendFile, readFile, access } from "node:fs/promises";
 import { resolve } from "node:path";
 import {
@@ -105,6 +106,7 @@ if (args.includes("--score")) {
   const parent = createRequestBudget(GLOBAL_REQUEST_CEILING, {
     ledgerPath: parentPath,
   });
+  requireBenchmarkCheckpoint(parent);
   try {
     const budget = createRequestBudget(plan.length, {
       ledgerPath: resolve(dir, "budget.json"),

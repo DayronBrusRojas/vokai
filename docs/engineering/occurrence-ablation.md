@@ -58,3 +58,7 @@ node evals/runners/occurrence-ablation-cli.ts evals/experiments/h03-occurrence-v
 ```
 
 For live collection follow the [ledger protocol](live-evaluation.md) with authorization and the existing shared budget. These two one-request studies have spent their limits. Never reset the ledgers to repeat a study.
+
+## 2026 evidence update
+
+This report preserves its original checkpoint. See the [versioned inventory](../benchmark/README.md), [per-call study metadata](../benchmark/2026/captures.json) and [later repair experiment and cumulative budget](../benchmark/2026/README.md#translation-repair). Missing model IDs and effort fields remain unknown.

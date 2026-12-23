@@ -57,12 +57,34 @@ flowchart LR
 
 The operator provisions isolated Antigravity, Codex or opt-in Claude Code profiles. The connection manager supports priority, per-task routing and settings pinned to an in-progress job. Quota or session failure does not rotate accounts. Model and reasoning options depend on the adapter. A requested preference is not proof of a particular model or comparable compute. See [contracts and limits](docs/engineering/provider-contracts.md), [authentication](docs/AGENT_AUTHENTICATION.md), [security](docs/AGENT_SECURITY.md) and [telemetry](docs/AGENT_USAGE.md).
 
+<!-- benchmark:start -->
+## Vokai Language Benchmark — 2026 Edition
+
+20 December 2026 UTC · Explicit selection · Four low-effort calls per row, 16 target slots across 12 distinct development cases. Each request contains four targets. The two calls on repeated words are replicates. Sonnet is the reported resolution of the sonnet alias. GPT is the CLI argument only. The two Gemini IDs were confirmed by ACP. Exact cards count published cards with matching evidence in offline replay. Cue hits screen Spanish glosses. Human usefulness is unknown.
+
+| Requested configuration | Harness | Calls | Cue hits | Exact cards | Median ms | Tokens / exact card |
+| --- | --- | --- | --- | --- | --- | --- |
+| gemini-4-hydrogen | antigravity-acp 1.6.0 | 4 | 16/16 | 16/16 | 7566 | — |
+| gemini-helium | antigravity-acp 1.6.0 | 4 | 16/16 | 16/16 | 7728.5 | — |
+| claude-sonnet-5-5 | claude-code 2.1.318 | 4 | 16/16 | 16/16 | 10724.5 | 1151 |
+| gpt-6.3-astra | codex-cli 0.177.3 | 4 | 14/16 | 16/16 | 19591 | 2403 |
+
+```text
+gemini-4-hydrogen    ████████ 7566 ms
+gemini-helium        ████████ 7728.5 ms
+claude-sonnet-5-5    ███████████ 10724.5 ms
+gpt-6.3-astra        ████████████████████ 19591 ms
+```
+
+Two matched rounds of translation repair took a median **4795 ms** for two serial calls and **2463.5 ms** for one batch of two (−48.6%). This measures service time for a subtask. The [full leaderboard](docs/benchmark/2026/README.md) separates contextual fit, mining, cards, decks, media and efficiency. [Reproduce the evidence](docs/benchmark/README.md) with `npm run benchmark:check`. [Provider capabilities](docs/benchmark/providers.md) and [request accounting](docs/benchmark/2026/README.md#experimental-budget) explain which comparisons remain open.
+<!-- benchmark:end -->
+
 ## What we measured
 
 | Evidence | Observation | Interpretation |
 | --- | --- | --- |
 | [Chapter run](docs/PERFORMANCE.md) | 96 of 100 requested cards published, 96 exact citations | Source alignment on one run |
-| [Three effort modes](docs/engineering/effort-comparison.md) | 12 live requests, 48 entries across Antigravity and Codex | Exploratory dev comparison. Claude has no signed-in result |
+| [Three effort modes](docs/engineering/effort-comparison.md) | 12 live requests, 48 entries across Antigravity and Codex | Exploratory dev comparison. Claude was absent from this earlier comparison |
 | [Repeated words](docs/engineering/occurrence-ablation.md) | Supplying the selected occurrence changed heuristic sense matches from 1/3 to 3/3 | A small fixed-order intervention. The targeted arm lacks human ratings |
 | [Blind review](docs/engineering/review-findings.md) | 20/54 proposals reviewed. Four alternate senses traced to ambiguous legacy inputs | Recorded choices cannot establish contextual accuracy |
 | [Mining experiment](docs/engineering/mining-comparison.md) | Both output contracts located 8/8 targets over four live calls | Same v2 prompt. No observed gain in span coverage |

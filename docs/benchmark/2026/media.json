@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "benchmark": "vokai-media-offline-2026",
+  "capturedAt": "2026-12-20T16:00:50.741Z",
+  "synthetic": {
+    "sourceKind": "synthetic_offline_fixture",
+    "visual": {
+      "passed": 7,
+      "total": 7,
+      "cases": [
+        {
+          "id": "concrete-license-provenance",
+          "expected": "attach",
+          "observed": "attached",
+          "score": 19.75,
+          "queryCount": 4,
+          "rightsContractValid": true
+        },
+        {
+          "id": "polysemy-wrong-sense",
+          "expected": "no-image",
+          "observed": "no-image",
+          "score": -100,
+          "queryCount": 2,
+          "rightsContractValid": true
+        },
+        {
+          "id": "weak-query-boundary",
+          "expected": "no-image",
+          "observed": "no-image",
+          "score": 4,
+          "queryCount": 4,
+          "rightsContractValid": true
+        },
+        {
+          "id": "missing-rights-provenance",
+          "expected": "no-image",
+          "observed": "no-image",
+          "queryCount": 4,
+          "rightsContractValid": false
+        }
+      ],
+      "strategyCasesPassed": 3,
+      "strategyCasesTotal": 3
+    },
+    "pronunciation": {
+      "passed": 6,
+      "total": 6,
+      "verifiedCmuDictionaryCases": [
+        {
+          "id": "read-past",
+          "ipa": "/ˈrɛd/",
+          "matchedByContext": true
+        },
+        {
+          "id": "read-present",
+          "ipa": "/ˈriːd/",
+          "matchedByContext": true
+        },
+        {
+          "id": "record-noun",
+          "ipa": "/ˈrɛ.kərd/",
+          "matchedByContext": true
+        },
+        {
+          "id": "record-verb",
+          "ipa": "/rə.ˈkɔrd/",
+          "matchedByContext": true
+        }
+      ],
+      "ambiguousHeteronymFlagged": true,
+      "ambiguousSpeechPlanRefused": true,
+      "contextualSpeechPlan": "phonemes"
+    },
+    "audioRecovery": {
+      "existingClipPreserved": true,
+      "duplicateClipRemoved": true,
+      "transientError": "temporary",
+      "permanentError": "permanent",
+      "firstRetryDelayMs": 1000,
+      "beforeRetryDue": false,
+      "atRetryDue": true
+    }
+  },
+  "real": {
+    "sourceKind": "real_offline_synthesis",
+    "status": "completed",
+    "cacheAvailable": true,
+    "model": "onnx-community/Kokoro-82M-v1.0-ONNX q8 CPU",
+    "modelBytes": 92361116,
+    "voice": "af_heart",
+    "speed": 1,
+    "remoteModelAccess": false,
+    "sampleCount": 2,
+    "elapsedMs": 4672,
+    "samples": [
+      {
+        "id": "heteronym-read-past",
+        "text": "I read the letter yesterday.",
+        "speechPlan": "contextual phonemes",
+        "durationMs": 2848,
+        "generated": true,
+        "synthesized": true,
+        "cacheHit": false
+      },
+      {
+        "id": "ordinary-word",
+        "text": "The brass lantern lit the alley.",
+        "speechPlan": "text",
+        "durationMs": 1823,
+        "generated": true,
+        "synthesized": true,
+        "cacheHit": false
+      }
+    ],
+    "output": "WAV assets written to local application media storage; keys omitted"
+  }
+}

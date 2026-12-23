@@ -23,6 +23,13 @@
     "eval:live": "node --experimental-strip-types --disable-warning=ExperimentalWarning evals/runners/live-pilot-cli.ts",
     "eval:score": "node --experimental-strip-types --disable-warning=ExperimentalWarning evals/runners/live-score-cli.ts",
     "eval:report": "node --experimental-strip-types --disable-warning=ExperimentalWarning evals/runners/report-cli.ts",
+    "benchmark:language": "node evals/benchmark/language-cli.ts",
+    "benchmark:decks": "node evals/benchmark/decks-cli.ts",
+    "benchmark:media": "node evals/benchmark/media-cli.ts",
+    "benchmark:report": "node evals/benchmark/report-cli.ts",
+    "benchmark:check": "node evals/benchmark/report-cli.ts --check",
+    "benchmark:plan": "node evals/benchmark/report-cli.ts --plan",
+    "benchmark:inventory": "node evals/benchmark/inventory-cli.ts --check",
     "demo": "node scripts/demo/run.ts",
     "test:postgres": "node scripts/test-postgres.ts"
   },

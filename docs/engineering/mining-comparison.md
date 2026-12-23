@@ -25,3 +25,7 @@ Run `node evals/runners/mining-comparison-cli.ts` to inspect the plan and add `-
 ### Cumulative request register
 
 The [previous register](functional-validation.md#ledger-reconciliation) counted 31 observed attempts and six excess reservations. Four new observed calls bring the total to **35 observed, 41 charged against 52, 11 available**. Failures stay charged. The six uncertain reservations cannot be reused. No Claude inference has run. Keep using the single shared ledger, avoid simultaneous application jobs and stop on uncertain outcome. The empty-profile checks and offline replays issued no inference.
+
+## 2026 evidence update
+
+This report preserves its original checkpoint. See the [versioned inventory](../benchmark/README.md), [per-call study metadata](../benchmark/2026/captures.json) and [later repair experiment and cumulative budget](../benchmark/2026/README.md#translation-repair). Missing model IDs and effort fields remain unknown.

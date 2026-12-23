@@ -11,7 +11,7 @@ import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 
 /** Hard ceiling approved by the founder for all live studies together. */
-export const GLOBAL_REQUEST_CEILING = 52;
+export const GLOBAL_REQUEST_CEILING = 148;
 
 export class BudgetExhaustedError extends Error {
   readonly consumed: number;
@@ -342,4 +342,14 @@ export function createRequestBudget(
     release,
   };
   return budget;
+}
+
+/** Floor for serialized live dispatch only. Reconciliation must still work. */
+export function requireBenchmarkCheckpoint(parent: Budget) {
+  if (parent.snapshot().consumed < 47 || parent.pending().length) {
+    parent.release();
+    throw Error(
+      "Stale or unreconciled global ledger. Use the central 2026 checkpoint.",
+    );
+  }
 }

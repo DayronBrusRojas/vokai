@@ -1,0 +1,692 @@
+{
+  "study": "reader-2026-v1",
+  "digest": "ca11bb532a0cd4979d02a76bd0bcbe0e587262ec7dc89d5de8ba60c28adb494c",
+  "rows": [
+    {
+      "commit": "72235fb",
+      "slot": 1,
+      "at": "2026-12-20T16:59:53.828Z",
+      "provider": "codex",
+      "harness": "codex-cli",
+      "version": "0.177.3",
+      "requested": "gpt-6.3-astra",
+      "transmitted": "gpt-6.3-astra",
+      "reported": null,
+      "preference": "fast",
+      "flag": "low",
+      "level": null,
+      "task": "readerSentences",
+      "prompt": "v2",
+      "templateHash": "68145164925716e793ad32633f2c918c780915360503012a6df2cd5402e3768e",
+      "assembledHash": "ad14d6dcca9ce6c1dee89fba3a3433f6db1880559ba7e6c40f3b621793bfc36a",
+      "batch": 0,
+      "inputHash": "fa5f16bf6ecec60d5275594607dd438e44263e60fe58d3e15cee5094d088fab4",
+      "ms": 6855,
+      "ok": true,
+      "error": null,
+      "input": 8378,
+      "output": 186,
+      "tokens": 8564,
+      "cached": 6912,
+      "reasoning": 0,
+      "grades": [
+        {
+          "id": "lang-translation-simple-01",
+          "covered": true,
+          "hits": 2,
+          "cues": 2,
+          "flags": 0
+        },
+        {
+          "id": "lang-translation-complex-01",
+          "covered": true,
+          "hits": 3,
+          "cues": 5,
+          "flags": 0
+        },
+        {
+          "id": "lang-dialogue-01",
+          "covered": true,
+          "hits": 1,
+          "cues": 2,
+          "flags": 0
+        },
+        {
+          "id": "lang-literary-ambiguity-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-idiom-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-repeated-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-polysemy-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-phrasal-verb-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        }
+      ]
+    },
+    {
+      "commit": "72235fb",
+      "slot": 2,
+      "at": "2026-12-20T17:00:02.049Z",
+      "provider": "antigravity",
+      "harness": "antigravity-acp",
+      "version": "1.6.0",
+      "requested": "gemini-helium",
+      "transmitted": "gemini-helium",
+      "reported": "gemini-helium",
+      "preference": "fast",
+      "flag": "low",
+      "level": "low",
+      "task": "readerSentences",
+      "prompt": "v2",
+      "templateHash": "68145164925716e793ad32633f2c918c780915360503012a6df2cd5402e3768e",
+      "assembledHash": "ad14d6dcca9ce6c1dee89fba3a3433f6db1880559ba7e6c40f3b621793bfc36a",
+      "batch": 0,
+      "inputHash": "fa5f16bf6ecec60d5275594607dd438e44263e60fe58d3e15cee5094d088fab4",
+      "ms": 4195,
+      "ok": true,
+      "error": null,
+      "input": null,
+      "output": null,
+      "tokens": null,
+      "cached": null,
+      "reasoning": null,
+      "grades": [
+        {
+          "id": "lang-translation-simple-01",
+          "covered": true,
+          "hits": 2,
+          "cues": 2,
+          "flags": 0
+        },
+        {
+          "id": "lang-translation-complex-01",
+          "covered": true,
+          "hits": 3,
+          "cues": 5,
+          "flags": 0
+        },
+        {
+          "id": "lang-dialogue-01",
+          "covered": true,
+          "hits": 2,
+          "cues": 2,
+          "flags": 0
+        },
+        {
+          "id": "lang-literary-ambiguity-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-idiom-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-repeated-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-polysemy-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-phrasal-verb-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        }
+      ]
+    },
+    {
+      "commit": "72235fb",
+      "slot": 3,
+      "at": "2026-12-20T17:00:08.703Z",
+      "provider": "antigravity",
+      "harness": "antigravity-acp",
+      "version": "1.6.0",
+      "requested": "gemini-4-hydrogen",
+      "transmitted": "gemini-4-hydrogen",
+      "reported": "gemini-4-hydrogen",
+      "preference": "fast",
+      "flag": "low",
+      "level": "low",
+      "task": "readerSentences",
+      "prompt": "v2",
+      "templateHash": "68145164925716e793ad32633f2c918c780915360503012a6df2cd5402e3768e",
+      "assembledHash": "ad14d6dcca9ce6c1dee89fba3a3433f6db1880559ba7e6c40f3b621793bfc36a",
+      "batch": 0,
+      "inputHash": "fa5f16bf6ecec60d5275594607dd438e44263e60fe58d3e15cee5094d088fab4",
+      "ms": 3917,
+      "ok": true,
+      "error": null,
+      "input": null,
+      "output": null,
+      "tokens": null,
+      "cached": null,
+      "reasoning": null,
+      "grades": [
+        {
+          "id": "lang-translation-simple-01",
+          "covered": true,
+          "hits": 2,
+          "cues": 2,
+          "flags": 0
+        },
+        {
+          "id": "lang-translation-complex-01",
+          "covered": true,
+          "hits": 4,
+          "cues": 5,
+          "flags": 0
+        },
+        {
+          "id": "lang-dialogue-01",
+          "covered": true,
+          "hits": 2,
+          "cues": 2,
+          "flags": 0
+        },
+        {
+          "id": "lang-literary-ambiguity-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-idiom-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-repeated-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-polysemy-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-phrasal-verb-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        }
+      ]
+    },
+    {
+      "commit": "72235fb",
+      "slot": 4,
+      "at": "2026-12-20T17:00:12.913Z",
+      "provider": "claude",
+      "harness": "claude-code",
+      "version": "2.1.318",
+      "requested": "sonnet",
+      "transmitted": "sonnet",
+      "reported": "claude-sonnet-5-5",
+      "preference": "fast",
+      "flag": "low",
+      "level": null,
+      "task": "readerSentences",
+      "prompt": "v2",
+      "templateHash": "68145164925716e793ad32633f2c918c780915360503012a6df2cd5402e3768e",
+      "assembledHash": "ad14d6dcca9ce6c1dee89fba3a3433f6db1880559ba7e6c40f3b621793bfc36a",
+      "batch": 0,
+      "inputHash": "fa5f16bf6ecec60d5275594607dd438e44263e60fe58d3e15cee5094d088fab4",
+      "ms": 2901,
+      "ok": true,
+      "error": null,
+      "input": 2316,
+      "output": 300,
+      "tokens": 2616,
+      "cached": 1109,
+      "reasoning": null,
+      "grades": [
+        {
+          "id": "lang-translation-simple-01",
+          "covered": true,
+          "hits": 2,
+          "cues": 2,
+          "flags": 0
+        },
+        {
+          "id": "lang-translation-complex-01",
+          "covered": true,
+          "hits": 3,
+          "cues": 5,
+          "flags": 0
+        },
+        {
+          "id": "lang-dialogue-01",
+          "covered": true,
+          "hits": 2,
+          "cues": 2,
+          "flags": 0
+        },
+        {
+          "id": "lang-literary-ambiguity-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-idiom-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-repeated-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-polysemy-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-phrasal-verb-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        }
+      ]
+    },
+    {
+      "commit": "72235fb",
+      "slot": 5,
+      "at": "2026-12-20T17:00:16.104Z",
+      "provider": "claude",
+      "harness": null,
+      "version": null,
+      "requested": "sonnet",
+      "transmitted": null,
+      "reported": null,
+      "preference": "fast",
+      "flag": null,
+      "level": null,
+      "task": "readerSentences",
+      "prompt": "v2",
+      "templateHash": "68145164925716e793ad32633f2c918c780915360503012a6df2cd5402e3768e",
+      "assembledHash": null,
+      "batch": 1,
+      "inputHash": "d7feae3e4650cf43122fda267292e7a808a8d91357a1d99fc89a115a95f4ff1f",
+      "ms": 4450,
+      "ok": false,
+      "error": "invalid",
+      "input": null,
+      "output": null,
+      "tokens": null,
+      "grades": [
+        {
+          "id": "lang-level-a2-01",
+          "covered": false,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-level-b2-01",
+          "covered": false,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-context-01",
+          "covered": false,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-detail-omission-01",
+          "covered": false,
+          "hits": 0,
+          "cues": 4,
+          "flags": 0
+        },
+        {
+          "id": "lang-example-01",
+          "covered": false,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-ambiguity-underspecified-01",
+          "covered": false,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-occurrence-pilot-01",
+          "covered": false,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-dialogue-idiom-01",
+          "covered": false,
+          "hits": 0,
+          "cues": 3,
+          "flags": 0
+        }
+      ]
+    },
+    {
+      "commit": "6a13ece",
+      "slot": 6,
+      "at": "2026-12-20T17:01:58.086Z",
+      "provider": "antigravity",
+      "harness": "antigravity-acp",
+      "version": "1.6.0",
+      "requested": "gemini-4-hydrogen",
+      "transmitted": "gemini-4-hydrogen",
+      "reported": "gemini-4-hydrogen",
+      "preference": "fast",
+      "flag": "low",
+      "level": "low",
+      "task": "readerSentences",
+      "prompt": "v2",
+      "templateHash": "68145164925716e793ad32633f2c918c780915360503012a6df2cd5402e3768e",
+      "assembledHash": "ad14d6dcca9ce6c1dee89fba3a3433f6db1880559ba7e6c40f3b621793bfc36a",
+      "batch": 1,
+      "inputHash": "d7feae3e4650cf43122fda267292e7a808a8d91357a1d99fc89a115a95f4ff1f",
+      "ms": 3769,
+      "ok": true,
+      "error": null,
+      "input": null,
+      "output": null,
+      "tokens": null,
+      "cached": null,
+      "reasoning": null,
+      "grades": [
+        {
+          "id": "lang-level-a2-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-level-b2-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-context-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-detail-omission-01",
+          "covered": true,
+          "hits": 3,
+          "cues": 4,
+          "flags": 0
+        },
+        {
+          "id": "lang-example-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-ambiguity-underspecified-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-occurrence-pilot-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-dialogue-idiom-01",
+          "covered": true,
+          "hits": 2,
+          "cues": 3,
+          "flags": 0
+        }
+      ]
+    },
+    {
+      "commit": "6a13ece",
+      "slot": 7,
+      "at": "2026-12-20T17:02:01.901Z",
+      "provider": "antigravity",
+      "harness": "antigravity-acp",
+      "version": "1.6.0",
+      "requested": "gemini-helium",
+      "transmitted": "gemini-helium",
+      "reported": "gemini-helium",
+      "preference": "fast",
+      "flag": "low",
+      "level": "low",
+      "task": "readerSentences",
+      "prompt": "v2",
+      "templateHash": "68145164925716e793ad32633f2c918c780915360503012a6df2cd5402e3768e",
+      "assembledHash": "ad14d6dcca9ce6c1dee89fba3a3433f6db1880559ba7e6c40f3b621793bfc36a",
+      "batch": 1,
+      "inputHash": "d7feae3e4650cf43122fda267292e7a808a8d91357a1d99fc89a115a95f4ff1f",
+      "ms": 3291,
+      "ok": true,
+      "error": null,
+      "input": null,
+      "output": null,
+      "tokens": null,
+      "cached": null,
+      "reasoning": null,
+      "grades": [
+        {
+          "id": "lang-level-a2-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-level-b2-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-context-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-detail-omission-01",
+          "covered": true,
+          "hits": 3,
+          "cues": 4,
+          "flags": 0
+        },
+        {
+          "id": "lang-example-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-ambiguity-underspecified-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-occurrence-pilot-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-dialogue-idiom-01",
+          "covered": true,
+          "hits": 2,
+          "cues": 3,
+          "flags": 0
+        }
+      ]
+    },
+    {
+      "commit": "6a13ece",
+      "slot": 8,
+      "at": "2026-12-20T17:02:05.268Z",
+      "provider": "codex",
+      "harness": "codex-cli",
+      "version": "0.177.3",
+      "requested": "gpt-6.3-astra",
+      "transmitted": "gpt-6.3-astra",
+      "reported": null,
+      "preference": "fast",
+      "flag": "low",
+      "level": null,
+      "task": "readerSentences",
+      "prompt": "v2",
+      "templateHash": "68145164925716e793ad32633f2c918c780915360503012a6df2cd5402e3768e",
+      "assembledHash": "ad14d6dcca9ce6c1dee89fba3a3433f6db1880559ba7e6c40f3b621793bfc36a",
+      "batch": 1,
+      "inputHash": "d7feae3e4650cf43122fda267292e7a808a8d91357a1d99fc89a115a95f4ff1f",
+      "ms": 7177,
+      "ok": true,
+      "error": null,
+      "input": 8369,
+      "output": 179,
+      "tokens": 8548,
+      "cached": 6912,
+      "reasoning": 0,
+      "grades": [
+        {
+          "id": "lang-level-a2-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-level-b2-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-context-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-detail-omission-01",
+          "covered": true,
+          "hits": 3,
+          "cues": 4,
+          "flags": 0
+        },
+        {
+          "id": "lang-example-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-ambiguity-underspecified-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-occurrence-pilot-01",
+          "covered": true,
+          "hits": 0,
+          "cues": 0,
+          "flags": 0
+        },
+        {
+          "id": "lang-dialogue-idiom-01",
+          "covered": true,
+          "hits": 2,
+          "cues": 3,
+          "flags": 0
+        }
+      ]
+    }
+  ]
+}
